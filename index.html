@@ -260,7 +260,7 @@
                         <p class="text-slate-500 text-sm mt-2">Выберите упражнение</p>
                     </div>
                     <div class="mt-6 pt-4 border-t border-slate-100 flex justify-between items-center text-sm font-semibold text-cyan-700">
-                        <span>1 упражнение</span>
+                        <span>2 упражнения</span>
                         <span>Старт &rarr;</span>
                     </div>
                 </div>
@@ -581,6 +581,11 @@
                     <h3 class="font-bold text-slate-800 text-xl">10.1 Родительный падеж</h3>
                     <p class="text-slate-500 text-sm mt-2">Напишите слово в родительном падеже</p>
                 </div>
+                <div onclick="startQuiz(102)" class="bg-white p-6 rounded-2xl border border-slate-100 pixar-card cursor-pointer text-center">
+                    <div class="h-14 rounded-2xl bg-amber-100 text-amber-800 flex items-center justify-center font-bold text-lg mb-4">✍️ но́вая шко́ла → но́вой шко́лы</div>
+                    <h3 class="font-bold text-slate-800 text-xl">10.2 Прилагательное + существительное</h3>
+                    <p class="text-slate-500 text-sm mt-2">Өгүүлбэр доторх холбоо үгийг Р.п дээр бичнэ</p>
+                </div>
             </div>
 
             <div class="bg-white rounded-3xl border border-slate-100 shadow-md overflow-hidden">
@@ -600,6 +605,8 @@
                             <tr><td class="p-4 font-bold text-slate-700">г, к, х, ж, ш, щ, ч + -а</td><td class="p-4 font-extrabold text-cyan-700">-и (ы бичихгүй)</td><td class="p-4 text-slate-600">апте́ка → апте́ки, ка́ша → ка́ши</td></tr>
                             <tr><td class="p-4 font-bold text-slate-700">Гээгдэх эгшиг</td><td class="p-4 font-extrabold text-cyan-700">о / ё унана</td><td class="p-4 text-slate-600">ры́нок → ры́нка, кошелёк → кошелька́</td></tr>
                             <tr><td class="p-4 font-bold text-slate-700">Хувирдаггүй үг</td><td class="p-4 font-extrabold text-cyan-700">өөрчлөгдөхгүй</td><td class="p-4 text-slate-600">кафе́, метро́</td></tr>
+                            <tr><td class="p-4 font-bold text-slate-700">Тэмдэг нэр: эр, дунд род</td><td class="p-4 font-extrabold text-cyan-700">-ого / -его</td><td class="p-4 text-slate-600">но́вый дом → но́вого до́ма, хоро́ший парк → хоро́шего па́рка</td></tr>
+                            <tr><td class="p-4 font-bold text-slate-700">Тэмдэг нэр: эм род</td><td class="p-4 font-extrabold text-cyan-700">-ой / -ей</td><td class="p-4 text-slate-600">но́вая шко́ла → но́вой шко́лы, хоро́шая апте́ка → хоро́шей апте́ки</td></tr>
                         </tbody>
                     </table>
                 </div>
@@ -1090,6 +1097,92 @@
             return "эр род: гийгүүлэгч + -а";
         }
 
+        // 10.2: нэр үг бүрийн Р.п шаардсан өгүүлбэр ({} = тодруулах холбоо үг)
+        const genitiveSentences = {
+            1: "Около {} растёт дерево.",
+            2: "У нас нет {}.",
+            3: "Он вышел из {}.",
+            4: "Мама вышла из {}.",
+            5: "В квартире нет {}.",
+            6: "Снег падает с {}.",
+            7: "В доме нет {}.",
+            8: "Около {} стоит машина.",
+            9: "Дети вышли из {}.",
+            10: "У туристов нет {}.",
+            11: "В комнате нет {}.",
+            12: "Около {} стоит стул.",
+            13: "У студента нет {}.",
+            14: "У дедушки нет {}.",
+            15: "На кухне нет {}.",
+            16: "Дома нет {}.",
+            17: "Дома нет {}.",
+            18: "На столе нет {}.",
+            19: "На столе нет {}.",
+            20: "У ребёнка нет {}.",
+            21: "Он не ел {}.",
+            22: "Утром я не ел {}.",
+            23: "Мы не ели {}.",
+            24: "В доме нет {}.",
+            25: "У меня нет {}.",
+            26: "У неё нет {}.",
+            27: "У брата нет {}.",
+            28: "На рубашке нет {}.",
+            29: "У него нет {}.",
+            30: "У мальчика нет {}.",
+            31: "У девочки нет {}.",
+            32: "Мой дом около {}.",
+            33: "Автобус едет из {}.",
+            34: "Студент идёт из {}.",
+            35: "Врач вышел из {}.",
+            36: "Мы живём далеко от {}.",
+            37: "Туристы вышли из {}.",
+            38: "Он приехал из {}.",
+            39: "Брат вернулся из {}.",
+            40: "Мы вышли из {}.",
+            41: "Она идёт из {}.",
+            42: "Мой дом около {}.",
+            43: "Гости приехали из {}.",
+            44: "Мы вышли из {}.",
+            45: "Турист идёт из {}.",
+            46: "Дети идут из {}.",
+            47: "Около дома нет {}.",
+            48: "Он приехал из {}.",
+            49: "Бабушка идёт из {}.",
+            50: "Мы живём недалеко от {}.",
+            51: "Папа вышел из {}.",
+            52: "Нет ничего дороже {}.",
+            53: "Спортсмены приехали из {}.",
+            54: "Мама идёт с {}.",
+            55: "Дети гуляют около {}.",
+            56: "Мой дом далеко от {}.",
+            57: "Гости приехали из {}.",
+            58: "Это флаг {}.",
+            59: "Зрители выходят из {}.",
+            60: "В городе нет {}.",
+            61: "Студенты идут из {}.",
+            62: "Ученики идут из {}.",
+        };
+        // Тэмдэг нэрийн Р.п: эр/дунд → -ого/-его, эм → -ой/-ей
+        function genitiveAdjective(adj, key) {
+            const soft = /[жшщч]ий$/.test(adj.word);
+            const end = key === 'f' ? (soft ? "ей" : "ой") : (soft ? "его" : "ого");
+            if (adj.accent.endsWith("о́й")) return adj.accent.slice(0, -3) + (key === 'f' ? "о́й" : "о́го");
+            return adj.accent.slice(0, -2) + end;
+        }
+        let currentPhrase = null;
+        function setupGenitivePhrase(noun) {
+            const key = { "м.р.": "m", "ж.р.": "f", "ср.р.": "n" }[noun.gender] || "m";
+            const adjs = getAgreementAdjectives(noun, vocabularyData.filter(v => v.pos === 'adj'));
+            const adj = adjs[Math.floor(Math.random() * adjs.length)];
+            const nominative = `${adj.forms[key]} ${noun.word}`;
+            const answer = `${genitiveAdjective(adj, key)} ${genitiveForms[noun.id]}`;
+            const sentence = genitiveSentences[noun.id];
+            currentPhrase = { adj, noun, nominative, answer, full: sentence.replace('{}', answer) };
+            document.getElementById('question-target').innerHTML = sentence.replace('{}',
+                `<span class="inline-block bg-amber-100 text-amber-900 border-b-4 border-amber-400 rounded-lg px-2">(${nominative})</span>`);
+            document.getElementById('question-subtext').textContent = `${adj.mn} · ${noun.mn} — тодруулсан холбоо үгийг Р.п дээр бичнэ үү`;
+        }
+
         // 6-р дасгал: үгийн род сонгох (4 тогтмол сонголт)
         const genderLabels = {
             "м.р.": "Мужской род",
@@ -1227,7 +1320,7 @@
 
             // 1–5-р дасгалд үйл үг орохгүй (тэд 9-р хэсэгт тусдаа)
             let pool = vocabularyData.filter(v => v.pos !== 'verb');
-            if (mode === 6 || mode === 7 || mode === 8 || mode === 101) {
+            if (mode === 6 || mode === 7 || mode === 8 || mode === 101 || mode === 102) {
                 // Род болон зохицлын дасгал зөвхөн нэр үгээр
                 pool = vocabularyData.filter(v => v.pos === 'noun');
             }
@@ -1302,7 +1395,8 @@
                 92: "9.2 Глаголы: монгольский → русский",
                 93: "9.3 Управление глаголов",
                 94: "9.4 Вставьте глагол",
-                101: "10.1 Родительный падеж"
+                101: "10.1 Родительный падеж",
+                102: "10.2 Р.п: прилагательное + существительное"
             };
             document.getElementById('quiz-mode-title').textContent = examCtx
                 ? (examCtx.kind === 'retake' ? '🔁 Дахин шалгалт · ' : '📝 ') + examCtx.exam.title
@@ -1321,7 +1415,7 @@
             promptContainer.classList.remove('hide-question-text');
             document.getElementById('user-text-input').placeholder = "Введите ответ здесь";
             // 9.4-д өгүүлбэр урт тул үсгийн хэмжээг бага зэрэг жижигсгэнэ
-            document.getElementById('question-target').className = currentQuizMode === 94
+            document.getElementById('question-target').className = (currentQuizMode === 94 || currentQuizMode === 102)
                 ? "text-2xl sm:text-4xl leading-snug font-extrabold text-slate-900 mt-4 font-comfortaa"
                 : "text-4xl sm:text-5xl font-extrabold text-slate-900 mt-4 font-comfortaa";
 
@@ -1378,6 +1472,14 @@
                 vinp.value = '';
                 vinp.placeholder = "Введите глагол в нужной форме";
                 vinp.focus();
+            } else if (currentQuizMode === 102) {
+                document.getElementById('prompt-badge').textContent = "Родительный падеж · словосочетание";
+                setupGenitivePhrase(q);
+                textInputContainer.classList.remove('hidden');
+                const pinp = document.getElementById('user-text-input');
+                pinp.value = '';
+                pinp.placeholder = "Напишите оба слова в Р.п.";
+                pinp.focus();
             } else if (currentQuizMode === 101) {
                 document.getElementById('prompt-badge').textContent = "Родительный падеж";
                 document.getElementById('question-target').textContent = q.accent;
@@ -1796,6 +1898,16 @@
                 showFeedback(isCorrect, q, isCorrect
                     ? `${q.task.full} — ${q.mn}`
                     : `Зөв хариулт: ${q.task.full}`);
+                return;
+            }
+
+            if (currentQuizMode === 102) {
+                const normP = s => cleanRu(s).replace(/ё/g, 'е').replace(/[.!?,()]/g, '').replace(/\s+/g, ' ').trim();
+                const { nominative, answer, full } = currentPhrase;
+                isCorrect = normP(val) === normP(answer);
+                showFeedback(isCorrect, q, isCorrect
+                    ? `${full} (${nominative} → ${answer})`
+                    : `Зөв хариулт: ${full} (${nominative} → ${answer})`);
                 return;
             }
 
@@ -2259,6 +2371,7 @@
             7: '7. Зохицол (сонгох)', 8: '8. Зохицол (бичих)', 91: '9.1 Үйл үг: орос → монгол',
             92: '9.2 Үйл үг: монгол → орос', 93: '9.3 Үйл үгийн управление', 94: '9.4 Үйл үг нөхөх',
             101: '10.1 Родительный падеж (бичих)',
+            102: '10.2 Р.п: тэмдэг нэр + нэр үг (бичих)',
             err: 'Алдаан дээр ажиллах'
         };
         const NOUN_TOPICS = {
@@ -2707,11 +2820,11 @@
         const ALL_TOPIC_KEYS = [...NOUN_KEYS, 'ADJ', ...VERB_KEYS];
         const wordsByTopic = {};
         vocabularyData.forEach(v => { const k = topicKeyOf(v); (wordsByTopic[k] = wordsByTopic[k] || []).push(v); });
-        const EXAM_MODES = [1, 2, 3, 4, 6, 7, 8, 91, 92, 93, 94, 101];
+        const EXAM_MODES = [1, 2, 3, 4, 6, 7, 8, 91, 92, 93, 94, 101, 102];
 
         function modeOK(item, m) {
             if (m <= 4) return true;
-            if (m === 6 || m === 7 || m === 8 || m === 101) return item.pos === 'noun';
+            if (m === 6 || m === 7 || m === 8 || m === 101 || m === 102) return item.pos === 'noun';
             if (item.pos !== 'verb') return false;
             if (m === 91 || m === 92) return !!(item.nsv || item.sv);
             if (m === 93) return (item.pats || []).some(p => p[2]);
