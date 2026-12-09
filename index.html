@@ -86,6 +86,9 @@
                 <button id="nav-vocab" onclick="showScreen('vocab')" class="bg-sky-50 hover:bg-sky-100 text-sky-800 px-4 py-2 rounded-xl font-bold text-sm transition flex items-center gap-1.5 border border-sky-200">
                     <span>📖 Словарь</span>
                 </button>
+                <button id="nav-padezhi" onclick="showScreen('padezhi')" class="bg-cyan-50 hover:bg-cyan-100 text-cyan-800 px-4 py-2 rounded-xl font-bold text-sm transition flex items-center gap-1.5 border border-cyan-200">
+                    <span>🧩 Падежи</span>
+                </button>
                 <button id="nav-stats" onclick="showScreen('stats')" class="bg-indigo-50 hover:bg-indigo-100 text-indigo-700 px-4 py-2 rounded-xl font-bold text-sm transition flex items-center gap-1.5 border border-indigo-200">
                     <span>📊 Мои достижения</span>
                 </button>
@@ -246,6 +249,18 @@
                     </div>
                     <div class="mt-6 pt-4 border-t border-slate-100 flex justify-between items-center text-sm font-semibold text-lime-700">
                         <span>4 упражнения</span>
+                        <span>Старт &rarr;</span>
+                    </div>
+                </div>
+
+                <div onclick="showScreen('padezhi')" class="bg-white p-6 rounded-2xl border border-slate-100 pixar-card cursor-pointer flex flex-col justify-between group">
+                    <div>
+                        <div class="h-14 px-4 rounded-2xl bg-cyan-100 text-cyan-700 flex items-center justify-center font-bold text-xl mb-4 group-hover:scale-110 transition-transform">кого? · чего?</div>
+                        <h3 class="font-bold text-slate-800 text-xl">10. Падежи</h3>
+                        <p class="text-slate-500 text-sm mt-2">Выберите упражнение</p>
+                    </div>
+                    <div class="mt-6 pt-4 border-t border-slate-100 flex justify-between items-center text-sm font-semibold text-cyan-700">
+                        <span>1 упражнение</span>
                         <span>Старт &rarr;</span>
                     </div>
                 </div>
@@ -545,6 +560,47 @@
                             </tr>
                         </thead>
                         <tbody id="verbs-table-body" class="divide-y divide-slate-100"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- ПАДЕЖИ -->
+        <div id="screen-padezhi" class="hidden space-y-6">
+            <div class="flex justify-between items-center gap-3">
+                <div>
+                    <h2 class="text-3xl font-extrabold text-slate-900 font-comfortaa">10. Падежи</h2>
+                    <p class="text-sm text-slate-500 mt-1">Дасгалаа сонгоод эхлүүл (нэг дасгал 20 тест)</p>
+                </div>
+                <button onclick="showScreen('home')" class="bg-white border border-slate-200 text-slate-600 px-5 py-2.5 rounded-xl text-sm font-bold hover:bg-slate-50 transition">&larr; Буцах</button>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                <div onclick="startQuiz(101)" class="bg-white p-6 rounded-2xl border border-slate-100 pixar-card cursor-pointer text-center">
+                    <div class="h-14 rounded-2xl bg-cyan-100 text-cyan-700 flex items-center justify-center font-bold text-xl mb-4">✍️ шко́ла → шко́лы</div>
+                    <h3 class="font-bold text-slate-800 text-xl">10.1 Родительный падеж</h3>
+                    <p class="text-slate-500 text-sm mt-2">Напишите слово в родительном падеже</p>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-3xl border border-slate-100 shadow-md overflow-hidden">
+                <div class="p-6 bg-slate-50/50 border-b border-slate-100">
+                    <h3 class="font-bold text-slate-800 text-lg">Шпаргалка: Родительный падеж (кого? чего?) · ганц тоо</h3>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-sm">
+                        <thead class="bg-slate-100/70 text-slate-500 uppercase text-xs">
+                            <tr><th class="p-4">Үгийн төрөл</th><th class="p-4">Төгсгөл</th><th class="p-4">Жишээ</th></tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100">
+                            <tr><td class="p-4 font-bold text-slate-700">Эр. гийгүүлэгч / Дунд -о</td><td class="p-4 font-extrabold text-cyan-700">-а</td><td class="p-4 text-slate-600">стол → стола́, окно́ → окна́</td></tr>
+                            <tr><td class="p-4 font-bold text-slate-700">Эр. -й, -ь</td><td class="p-4 font-extrabold text-cyan-700">-я</td><td class="p-4 text-slate-600">музе́й → музе́я, оте́ль → оте́ля</td></tr>
+                            <tr><td class="p-4 font-bold text-slate-700">Эм. -а</td><td class="p-4 font-extrabold text-cyan-700">-ы</td><td class="p-4 text-slate-600">шко́ла → шко́лы</td></tr>
+                            <tr><td class="p-4 font-bold text-slate-700">Эм. -я, -ь, -ия</td><td class="p-4 font-extrabold text-cyan-700">-и / -ии</td><td class="p-4 text-slate-600">ку́хня → ку́хни, дверь → две́ри, Росси́я → Росси́и</td></tr>
+                            <tr><td class="p-4 font-bold text-slate-700">г, к, х, ж, ш, щ, ч + -а</td><td class="p-4 font-extrabold text-cyan-700">-и (ы бичихгүй)</td><td class="p-4 text-slate-600">апте́ка → апте́ки, ка́ша → ка́ши</td></tr>
+                            <tr><td class="p-4 font-bold text-slate-700">Гээгдэх эгшиг</td><td class="p-4 font-extrabold text-cyan-700">о / ё унана</td><td class="p-4 text-slate-600">ры́нок → ры́нка, кошелёк → кошелька́</td></tr>
+                            <tr><td class="p-4 font-bold text-slate-700">Хувирдаггүй үг</td><td class="p-4 font-extrabold text-cyan-700">өөрчлөгдөхгүй</td><td class="p-4 text-slate-600">кафе́, метро́</td></tr>
+                        </tbody>
                     </table>
                 </div>
             </div>
@@ -1005,6 +1061,35 @@
             52:"L", 53:"L", 54:"O", 55:"O", 56:"T", 57:"L", 58:"L", 59:"B", 60:"O", 61:"B", 62:"B"
         };
 
+        // 10.1 Родительный падеж (ганц тоо): нэр үгийн id → өргөлттэй хэлбэр
+        const genitiveForms = {
+            1: "до́ма", 2: "кварти́ры", 3: "ко́мнаты", 4: "ку́хни", 5: "балко́на", 6: "кры́ши",
+            7: "этажа́", 8: "избы́", 9: "ю́рты", 10: "пала́тки", 11: "окна́", 12: "две́ри",
+            13: "стола́", 14: "топора́", 15: "кастрю́ли", 16: "крупы́", 17: "ма́сла", 18: "со́ли",
+            19: "хле́ба", 20: "ло́жки", 21: "ка́ши", 22: "бутербро́да", 23: "шашлыка́", 24: "воды́",
+            25: "пода́рка", 26: "кошелька́", 27: "зо́нтика", 28: "пу́говицы", 29: "оде́жды", 30: "ша́пки",
+            31: "ша́рфа", 32: "апте́ки", 33: "аэропо́рта", 34: "библиоте́ки", 35: "больни́цы", 36: "го́рода",
+            37: "гости́ницы", 38: "дере́вни", 39: "институ́та", 40: "кафе́", 41: "магази́на", 42: "метро́",
+            43: "Москвы́", 44: "музе́я", 45: "оте́ля", 46: "па́рка", 47: "парко́вки", 48: "Петербу́рга",
+            49: "поликли́ники", 50: "проспе́кта", 51: "рестора́на", 52: "ро́дины", 53: "Росси́и", 54: "ры́нка",
+            55: "са́да", 56: "ста́нции", 57: "столи́цы", 58: "страны́", 59: "теа́тра", 60: "у́лицы",
+            61: "университе́та", 62: "шко́лы",
+        };
+        function genitiveRule(noun) {
+            const w = noun.word.toLowerCase();
+            const g = cleanRu(genitiveForms[noun.id]);
+            if (g === w) return "хувирдаггүй үг";
+            if (["подарок", "кошелёк", "рынок"].includes(w)) return "гээгдэх эгшиг: о / ё унаж, -а залгана";
+            if (w.endsWith("ия")) return "-ия → -ии";
+            if (/[гкхжшщч]а$/.test(w)) return "г, к, х, ж, ш, щ, ч-ийн дараа ы биш и бичнэ";
+            if (w.endsWith("а")) return "-а → -ы";
+            if (w.endsWith("я")) return "-я → -и";
+            if (w.endsWith("о")) return "дунд род: -о → -а";
+            if (w.endsWith("й")) return "-й → -я";
+            if (w.endsWith("ь")) return noun.gender === "ж.р." ? "эм род: -ь → -и" : "эр род: -ь → -я";
+            return "эр род: гийгүүлэгч + -а";
+        }
+
         // 6-р дасгал: үгийн род сонгох (4 тогтмол сонголт)
         const genderLabels = {
             "м.р.": "Мужской род",
@@ -1142,7 +1227,7 @@
 
             // 1–5-р дасгалд үйл үг орохгүй (тэд 9-р хэсэгт тусдаа)
             let pool = vocabularyData.filter(v => v.pos !== 'verb');
-            if (mode === 6 || mode === 7 || mode === 8) {
+            if (mode === 6 || mode === 7 || mode === 8 || mode === 101) {
                 // Род болон зохицлын дасгал зөвхөн нэр үгээр
                 pool = vocabularyData.filter(v => v.pos === 'noun');
             }
@@ -1216,7 +1301,8 @@
                 91: "9.1 Глаголы: русский → монгольский",
                 92: "9.2 Глаголы: монгольский → русский",
                 93: "9.3 Управление глаголов",
-                94: "9.4 Вставьте глагол"
+                94: "9.4 Вставьте глагол",
+                101: "10.1 Родительный падеж"
             };
             document.getElementById('quiz-mode-title').textContent = examCtx
                 ? (examCtx.kind === 'retake' ? '🔁 Дахин шалгалт · ' : '📝 ') + examCtx.exam.title
@@ -1292,6 +1378,15 @@
                 vinp.value = '';
                 vinp.placeholder = "Введите глагол в нужной форме";
                 vinp.focus();
+            } else if (currentQuizMode === 101) {
+                document.getElementById('prompt-badge').textContent = "Родительный падеж";
+                document.getElementById('question-target').textContent = q.accent;
+                document.getElementById('question-subtext').textContent = `${q.mn} · Нет (кого? чего?) — напишите слово в Р.п. (ед. ч.)`;
+                textInputContainer.classList.remove('hidden');
+                const ginp = document.getElementById('user-text-input');
+                ginp.value = '';
+                ginp.placeholder = "Введите форму Р.п.";
+                ginp.focus();
             } else if (currentQuizMode === 8) {
                 document.getElementById('prompt-badge').textContent = "Существительное";
                 setupAgreementText(q);
@@ -1704,6 +1799,15 @@
                 return;
             }
 
+            if (currentQuizMode === 101) {
+                const normG = s => cleanRu(s).replace(/ё/g, 'е').replace(/[.!?,]/g, '').replace(/\s+/g, ' ').trim().replace(/^нет /, '');
+                const form = genitiveForms[q.id];
+                isCorrect = normG(val) === normG(form);
+                const line = `${q.accent} → ${form} (${genitiveRule(q)})`;
+                showFeedback(isCorrect, q, isCorrect ? line : `Зөв хариулт: ${line}`);
+                return;
+            }
+
             if (currentQuizMode === 8) {
                 const norm =s => s.toLowerCase().replace(/́/g, '').replace(/ё/g, 'е').replace(/\s+/g, ' ').trim();
                 const { noun, correct, key } = currentAgreement;
@@ -2077,6 +2181,7 @@
             document.getElementById('user-chip-icon').textContent = user.role === 'teacher' ? '👩‍🏫' : '🎓';
             const isStudent = user.role === 'student';
             document.getElementById('nav-stats').classList.toggle('hidden', !isStudent);
+            document.getElementById('nav-padezhi').classList.toggle('hidden', !isStudent);
             document.getElementById('nav-error').classList.toggle('hidden', !isStudent);
             document.getElementById('nav-teacher').classList.toggle('hidden', isStudent);
             document.getElementById('nav-exam-label').textContent = isStudent ? '📝 Шалгалт' : '📝 Шалгалт зарлах';
@@ -2153,6 +2258,7 @@
             4: '4. Орос руу орчуулах (бичих)', 5: '5. Зурагтай ажил', 6: '6. Нэр үгийн род',
             7: '7. Зохицол (сонгох)', 8: '8. Зохицол (бичих)', 91: '9.1 Үйл үг: орос → монгол',
             92: '9.2 Үйл үг: монгол → орос', 93: '9.3 Үйл үгийн управление', 94: '9.4 Үйл үг нөхөх',
+            101: '10.1 Родительный падеж (бичих)',
             err: 'Алдаан дээр ажиллах'
         };
         const NOUN_TOPICS = {
@@ -2601,11 +2707,11 @@
         const ALL_TOPIC_KEYS = [...NOUN_KEYS, 'ADJ', ...VERB_KEYS];
         const wordsByTopic = {};
         vocabularyData.forEach(v => { const k = topicKeyOf(v); (wordsByTopic[k] = wordsByTopic[k] || []).push(v); });
-        const EXAM_MODES = [1, 2, 3, 4, 6, 7, 8, 91, 92, 93, 94];
+        const EXAM_MODES = [1, 2, 3, 4, 6, 7, 8, 91, 92, 93, 94, 101];
 
         function modeOK(item, m) {
             if (m <= 4) return true;
-            if (m === 6 || m === 7 || m === 8) return item.pos === 'noun';
+            if (m === 6 || m === 7 || m === 8 || m === 101) return item.pos === 'noun';
             if (item.pos !== 'verb') return false;
             if (m === 91 || m === 92) return !!(item.nsv || item.sv);
             if (m === 93) return (item.pats || []).some(p => p[2]);
