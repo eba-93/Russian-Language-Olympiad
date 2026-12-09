@@ -260,7 +260,7 @@
                         <p class="text-slate-500 text-sm mt-2">Выберите упражнение</p>
                     </div>
                     <div class="mt-6 pt-4 border-t border-slate-100 flex justify-between items-center text-sm font-semibold text-cyan-700">
-                        <span>2 упражнения</span>
+                        <span>4 упражнения</span>
                         <span>Старт &rarr;</span>
                     </div>
                 </div>
@@ -586,6 +586,16 @@
                     <h3 class="font-bold text-slate-800 text-xl">10.2 Прилагательное + существительное</h3>
                     <p class="text-slate-500 text-sm mt-2">Өгүүлбэр доторх холбоо үгийг Р.п дээр бичнэ</p>
                 </div>
+                <div onclick="startQuiz(103)" class="bg-white p-6 rounded-2xl border border-slate-100 pixar-card cursor-pointer text-center">
+                    <div class="h-14 rounded-2xl bg-violet-100 text-violet-700 flex items-center justify-center font-bold text-lg mb-4">✍️ шко́ла → шко́ле</div>
+                    <h3 class="font-bold text-slate-800 text-xl">10.3 Дательный падеж</h3>
+                    <p class="text-slate-500 text-sm mt-2">Напишите слово в дательном падеже</p>
+                </div>
+                <div onclick="startQuiz(104)" class="bg-white p-6 rounded-2xl border border-slate-100 pixar-card cursor-pointer text-center">
+                    <div class="h-14 rounded-2xl bg-rose-100 text-rose-700 flex items-center justify-center font-bold text-lg mb-4">✍️ но́вая шко́ла → но́вой шко́ле</div>
+                    <h3 class="font-bold text-slate-800 text-xl">10.4 Д.п: прилагательное + существительное</h3>
+                    <p class="text-slate-500 text-sm mt-2">Өгүүлбэр доторх холбоо үгийг Д.п дээр бичнэ</p>
+                </div>
             </div>
 
             <div class="bg-white rounded-3xl border border-slate-100 shadow-md overflow-hidden">
@@ -611,6 +621,31 @@
                             <tr><td class="p-4 font-bold text-slate-700">Олон тоо: эм, дунд род</td><td class="p-4 font-extrabold text-cyan-700">тэг төгсгөл</td><td class="p-4 text-slate-600">шко́ла → школ, ло́жка → ло́жек, окно́ → о́кон</td></tr>
                             <tr><td class="p-4 font-bold text-slate-700">Олон тоо: -ь, -ия</td><td class="p-4 font-extrabold text-cyan-700">-ей / -ий</td><td class="p-4 text-slate-600">дверь → двере́й, ста́нция → ста́нций</td></tr>
                             <tr><td class="p-4 font-bold text-slate-700">Тэмдэг нэр: олон тоо</td><td class="p-4 font-extrabold text-cyan-700">-ых / -их</td><td class="p-4 text-slate-600">но́вые → но́вых, хоро́шие → хоро́ших</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-3xl border border-slate-100 shadow-md overflow-hidden">
+                <div class="p-6 bg-slate-50/50 border-b border-slate-100">
+                    <h3 class="font-bold text-slate-800 text-lg">Шпаргалка: Дательный падеж (кому? чему?)</h3>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-sm">
+                        <thead class="bg-slate-100/70 text-slate-500 uppercase text-xs">
+                            <tr><th class="p-4">Үгийн төрөл</th><th class="p-4">Төгсгөл</th><th class="p-4">Жишээ</th></tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100">
+                            <tr><td class="p-4 font-bold text-slate-700">Эр. гийгүүлэгч / Дунд -о</td><td class="p-4 font-extrabold text-violet-700">-у</td><td class="p-4 text-slate-600">стол → столу́, окно́ → окну́</td></tr>
+                            <tr><td class="p-4 font-bold text-slate-700">Эр. -й, -ь</td><td class="p-4 font-extrabold text-violet-700">-ю</td><td class="p-4 text-slate-600">музе́й → музе́ю, оте́ль → оте́лю</td></tr>
+                            <tr><td class="p-4 font-bold text-slate-700">Эм. -а, -я</td><td class="p-4 font-extrabold text-violet-700">-е</td><td class="p-4 text-slate-600">шко́ла → шко́ле, ку́хня → ку́хне</td></tr>
+                            <tr><td class="p-4 font-bold text-slate-700">Эм. -ь, -ия</td><td class="p-4 font-extrabold text-violet-700">-и / -ии</td><td class="p-4 text-slate-600">дверь → две́ри, Росси́я → Росси́и</td></tr>
+                            <tr><td class="p-4 font-bold text-slate-700">Гээгдэх эгшиг</td><td class="p-4 font-extrabold text-violet-700">о / ё унана</td><td class="p-4 text-slate-600">ры́нок → ры́нку, кошелёк → кошельку́</td></tr>
+                            <tr><td class="p-4 font-bold text-slate-700">Хувирдаггүй үг</td><td class="p-4 font-extrabold text-violet-700">өөрчлөгдөхгүй</td><td class="p-4 text-slate-600">кафе́, метро́</td></tr>
+                            <tr><td class="p-4 font-bold text-slate-700">Олон тоо: бүх род</td><td class="p-4 font-extrabold text-violet-700">-ам / -ям</td><td class="p-4 text-slate-600">стол → стола́м, музе́й → музе́ям</td></tr>
+                            <tr><td class="p-4 font-bold text-slate-700">Тэмдэг нэр: эр, дунд род</td><td class="p-4 font-extrabold text-violet-700">-ому / -ему</td><td class="p-4 text-slate-600">но́вый → но́вому, хоро́ший → хоро́шему</td></tr>
+                            <tr><td class="p-4 font-bold text-slate-700">Тэмдэг нэр: эм род</td><td class="p-4 font-extrabold text-violet-700">-ой / -ей</td><td class="p-4 text-slate-600">но́вая → но́вой, хоро́шая → хоро́шей</td></tr>
+                            <tr><td class="p-4 font-bold text-slate-700">Тэмдэг нэр: олон тоо</td><td class="p-4 font-extrabold text-violet-700">-ым / -им</td><td class="p-4 text-slate-600">но́вые → но́вым, хоро́шие → хоро́шим</td></tr>
                         </tbody>
                     </table>
                 </div>
@@ -1174,18 +1209,18 @@
             return adj.accent.slice(0, -2) + end;
         }
         let currentPhrase = null;
-        function setupGenitivePhrase(noun) {
+        function setupCasePhrase(noun, c) {
             const key = { "м.р.": "m", "ж.р.": "f", "ср.р.": "n" }[noun.gender] || "m";
             const adjs = getAgreementAdjectives(noun, vocabularyData.filter(v => v.pos === 'adj'));
             const adj = adjs[Math.floor(Math.random() * adjs.length)];
             const pl = noun._pl ? pluralData[noun.id] : null;
             const nominative = pl ? `${adj.forms.pl} ${cleanRu(pl[0]) === cleanRu(noun.word) ? noun.word : pl[0].replace(/\u0301/g, '')}` : `${adj.forms[key]} ${noun.word}`;
-            const answer = pl ? `${genitivePluralAdjective(adj)} ${pl[1]}` : `${genitiveAdjective(adj, key)} ${genitiveForms[noun.id]}`;
-            const sentence = pl ? pl[2] : genitiveSentences[noun.id];
+            const answer = `${c.adj(adj, pl ? 'pl' : key)} ${pl ? c.plForm(noun) : c.form(noun)}`;
+            const sentence = pl ? c.plSentence(noun) : c.sentence(noun);
             currentPhrase = { adj, noun, nominative, answer, full: sentence.replace('{}', answer) };
             document.getElementById('question-target').innerHTML = sentence.replace('{}',
                 `<span class="inline-block bg-amber-100 text-amber-900 border-b-4 border-amber-400 rounded-lg px-2">(${nominative})</span>`);
-            document.getElementById('question-subtext').textContent = `${adj.mn} · ${noun.mn} (${pl ? 'олон тоо' : 'ганц тоо'}) — тодруулсан холбоо үгийг Р.п дээр бичнэ үү`;
+            document.getElementById('question-subtext').textContent = `${adj.mn} · ${noun.mn} (${pl ? 'олон тоо' : 'ганц тоо'}) — тодруулсан холбоо үгийг ${c.short} дээр бичнэ үү`;
         }
 
         // Олон тоо: id → [Им.п, Р.п, өгүүлбэр]. Энд байхгүй үг зөвхөн ганц тоогоор асуугдана.
@@ -1243,7 +1278,7 @@
         };
         // Падежийн дасгал: 20 асуултын 12 нь ганц тоо, 8 нь олон тоо (40%)
         const PLURAL_SHARE = 0.4;
-        const isCaseMode = m => m === 101 || m === 102;
+        const isCaseMode = m => m >= 101 && m <= 104;
         function buildCaseQuestions(total = 20) {
             const nouns = vocabularyData.filter(v => v.pos === 'noun');
             const plural = shuffle(nouns.filter(v => pluralData[v.id])).slice(0, Math.round(total * PLURAL_SHARE))
@@ -1274,6 +1309,182 @@
             if (adj.accent.endsWith("о́й")) return adj.accent.slice(0, -3) + (i ? "и́х" : "ы́х");
             return adj.accent.slice(0, -2) + (i ? "их" : "ых");
         }
+
+        // ===== Дательный падеж =====
+        const dativeForms = {
+            1: "до́му", 2: "кварти́ре", 3: "ко́мнате", 4: "ку́хне", 5: "балко́ну", 6: "кры́ше",
+            7: "этажу́", 8: "избе́", 9: "ю́рте", 10: "пала́тке", 11: "окну́", 12: "две́ри",
+            13: "столу́", 14: "топору́", 15: "кастрю́ле", 16: "крупе́", 17: "ма́слу", 18: "со́ли",
+            19: "хле́бу", 20: "ло́жке", 21: "ка́ше", 22: "бутербро́ду", 23: "шашлыку́", 24: "воде́",
+            25: "пода́рку", 26: "кошельку́", 27: "зо́нтику", 28: "пу́говице", 29: "оде́жде", 30: "ша́пке",
+            31: "ша́рфу", 32: "апте́ке", 33: "аэропо́рту", 34: "библиоте́ке", 35: "больни́це", 36: "го́роду",
+            37: "гости́нице", 38: "дере́вне", 39: "институ́ту", 40: "кафе́", 41: "магази́ну", 42: "метро́",
+            43: "Москве́", 44: "музе́ю", 45: "оте́лю", 46: "па́рку", 47: "парко́вке", 48: "Петербу́ргу",
+            49: "поликли́нике", 50: "проспе́кту", 51: "рестора́ну", 52: "ро́дине", 53: "Росси́и", 54: "ры́нку",
+            55: "са́ду", 56: "ста́нции", 57: "столи́це", 58: "стране́", 59: "теа́тру", 60: "у́лице",
+            61: "университе́ту", 62: "шко́ле",
+        };
+        const dativeSentences = {
+            1: "Мы подошли к {}.",
+            2: "Мы привыкли к {}.",
+            3: "Он подошёл к {}.",
+            4: "Мама идёт к {}.",
+            5: "Кошка идёт к {}.",
+            6: "Птица летит к {}.",
+            7: "Мы поднимаемся к {}.",
+            8: "Дети бегут к {}.",
+            9: "Гости подходят к {}.",
+            10: "Туристы идут к {}.",
+            11: "Он подошёл к {}.",
+            12: "Она подошла к {}.",
+            13: "Учитель подошёл к {}.",
+            14: "Дедушка подошёл к {}.",
+            15: "Мама подошла к {}.",
+            16: "Мы привыкли к {}.",
+            17: "Мы привыкли к {}.",
+            18: "Кот подошёл к {}.",
+            19: "Мы привыкли к {}.",
+            20: "Ребёнок тянется к {}.",
+            21: "Дети привыкли к {}.",
+            22: "Он потянулся к {}.",
+            23: "Мы рады {}.",
+            24: "Цветы рады {}.",
+            25: "Мальчик рад {}.",
+            26: "Он привык к {}.",
+            27: "Она привыкла к {}.",
+            28: "Нитка подходит к {}.",
+            29: "Мы привыкли к {}.",
+            30: "Эта куртка подходит к {}.",
+            31: "Этот цвет подходит к {}.",
+            32: "Он идёт к {}.",
+            33: "Автобус едет к {}.",
+            34: "Студент идёт к {}.",
+            35: "Машина подъехала к {}.",
+            36: "Поезд подъезжает к {}.",
+            37: "Туристы подошли к {}.",
+            38: "Мы едем к {}.",
+            39: "Студент идёт к {}.",
+            40: "Мы подошли к {}.",
+            41: "Он идёт к {}.",
+            42: "Пассажиры идут к {}.",
+            43: "Мы летим к {}.",
+            44: "Туристы идут к {}.",
+            45: "Такси подъехало к {}.",
+            46: "Дети идут к {}.",
+            47: "Машина едет к {}.",
+            48: "Поезд подъезжает к {}.",
+            49: "Бабушка идёт к {}.",
+            50: "Мы идём по {}.",
+            51: "Папа подошёл к {}.",
+            52: "Он пишет стихи о любви к {}.",
+            53: "Мы гуляем по {}.",
+            54: "Мама идёт по {}.",
+            55: "Дети гуляют по {}.",
+            56: "Поезд подходит к {}.",
+            57: "Мы гуляем по {}.",
+            58: "Мы путешествуем по {}.",
+            59: "Зрители идут к {}.",
+            60: "Он идёт по {}.",
+            61: "Студенты идут к {}.",
+            62: "Ученики идут к {}.",
+        };
+        // id → [Д.п олон тоо, өгүүлбэр]
+        const dativePlural = {
+            1: ["дома́м", "Почтальон ходит по {}."],
+            2: ["кварти́рам", "Врач ходит по {}."],
+            3: ["ко́мнатам", "Дети бегают по {}."],
+            4: ["ку́хням", "Повар ходит по {}."],
+            5: ["балко́нам", "Птицы летят к {}."],
+            6: ["кры́шам", "Кошки гуляют по {}."],
+            7: ["этажа́м", "Мы ходим по {}."],
+            8: ["и́збам", "Туристы идут к {}."],
+            9: ["ю́ртам", "Гости подъезжают к {}."],
+            10: ["пала́ткам", "Туристы идут к {}."],
+            11: ["о́кнам", "Дети подошли к {}."],
+            12: ["дверя́м", "Мы подошли к {}."],
+            13: ["стола́м", "Гости идут к {}."],
+            14: ["топора́м", "Рабочие подошли к {}."],
+            15: ["кастрю́лям", "Повар подошёл к {}."],
+            20: ["ло́жкам", "Ребёнок тянется к {}."],
+            22: ["бутербро́дам", "Дети тянутся к {}."],
+            23: ["шашлыка́м", "Гости идут к {}."],
+            25: ["пода́ркам", "Дети рады {}."],
+            26: ["кошелька́м", "Покупатели подошли к {}."],
+            27: ["зо́нтикам", "Люди подошли к {}."],
+            28: ["пу́говицам", "Эти нитки подходят к {}."],
+            30: ["ша́пкам", "Покупатели идут к {}."],
+            31: ["ша́рфам", "Эти перчатки подходят к {}."],
+            32: ["апте́кам", "Он ходит по {}."],
+            33: ["аэропо́ртам", "Автобусы едут к {}."],
+            34: ["библиоте́кам", "Студенты ходят по {}."],
+            35: ["больни́цам", "Врач ездит по {}."],
+            36: ["города́м", "Мы путешествуем по {}."],
+            37: ["гости́ницам", "Туристы едут к {}."],
+            38: ["деревня́м", "Мы ездим по {}."],
+            39: ["институ́там", "Он ходит по {}."],
+            40: ["кафе́", "Друзья ходят по {}."],
+            41: ["магази́нам", "Мама ходит по {}."],
+            44: ["музе́ям", "Туристы ходят по {}."],
+            45: ["оте́лям", "Автобус ездит по {}."],
+            46: ["па́ркам", "Мы гуляем по {}."],
+            47: ["парко́вкам", "Машины едут к {}."],
+            49: ["поликли́никам", "Он ходит по {}."],
+            50: ["проспе́ктам", "Мы гуляем по {}."],
+            51: ["рестора́нам", "Гости ходят по {}."],
+            54: ["ры́нкам", "Папа ходит по {}."],
+            55: ["сада́м", "Мы гуляем по {}."],
+            56: ["ста́нциям", "Поезд идёт по {}."],
+            57: ["столи́цам", "Мы путешествуем по {}."],
+            58: ["стра́нам", "Они путешествуют по {}."],
+            59: ["теа́трам", "Она любит ходить по {}."],
+            60: ["у́лицам", "Мы гуляем по {}."],
+            61: ["университе́там", "Студенты ездят по {}."],
+            62: ["шко́лам", "Директор ездит по {}."],
+        };
+        function dativeRule(noun) {
+            const w = noun.word.toLowerCase();
+            if (cleanRu(dativeForms[noun.id]) === w) return "хувирдаггүй үг";
+            if (["подарок", "кошелёк", "рынок"].includes(w)) return "гээгдэх эгшиг: о / ё унаж, -у залгана";
+            if (w.endsWith("ия")) return "-ия → -ии";
+            if (/[ая]$/.test(w)) return "эм род: -а, -я → -е";
+            if (w.endsWith("о")) return "дунд род: -о → -у";
+            if (w.endsWith("й")) return "-й → -ю";
+            if (w.endsWith("ь")) return noun.gender === "ж.р." ? "эм род: -ь → -и" : "эр род: -ь → -ю";
+            return "эр род: гийгүүлэгч + -у";
+        }
+        function dativePluralRule(noun) {
+            const g = cleanRu(dativePlural[noun.id][0]);
+            if (g === noun.word) return "хувирдаггүй үг";
+            return g.endsWith("ям") ? "олон тоо: -ям" : "олон тоо: -ам";
+        }
+        // Тэмдэг нэрийн Д.п: эр/дунд → -ому/-ему, эм → -ой/-ей, олон → -ым/-им
+        function dativeAdjective(adj, key) {
+            if (key === 'pl') {
+                const i = /[гкхжшщч](ий|ой)$/.test(adj.word);
+                if (adj.accent.endsWith("о́й")) return adj.accent.slice(0, -3) + (i ? "и́м" : "ы́м");
+                return adj.accent.slice(0, -2) + (i ? "им" : "ым");
+            }
+            if (key === 'f') return genitiveAdjective(adj, 'f');
+            if (adj.accent.endsWith("о́й")) return adj.accent.slice(0, -3) + "о́му";
+            return adj.accent.slice(0, -2) + (/[жшщч]ий$/.test(adj.word) ? "ему" : "ому");
+        }
+
+        // Падеж бүрийн тохиргоо (101–102: Р.п, 103–104: Д.п)
+        const CASE_GEN = {
+            name: "Родительный падеж", short: "Р.п", ask: "Нет (кого? чего?)",
+            form: n => genitiveForms[n.id], sentence: n => genitiveSentences[n.id], rule: n => genitiveRule(n),
+            plForm: n => pluralData[n.id][1], plSentence: n => pluralData[n.id][2], plRule: n => genitivePluralRule(n),
+            adj: (a, key) => key === 'pl' ? genitivePluralAdjective(a) : genitiveAdjective(a, key)
+        };
+        const CASE_DAT = {
+            name: "Дательный падеж", short: "Д.п", ask: "Подойти к (кому? чему?)",
+            form: n => dativeForms[n.id], sentence: n => dativeSentences[n.id], rule: n => dativeRule(n),
+            plForm: n => dativePlural[n.id][0], plSentence: n => dativePlural[n.id][1], plRule: n => dativePluralRule(n),
+            adj: (a, key) => dativeAdjective(a, key)
+        };
+        const caseOf = m => m >= 103 ? CASE_DAT : CASE_GEN;
+        const isWordMode = m => m === 101 || m === 103;
+        const isPhraseMode = m => m === 102 || m === 104;
 
         // 6-р дасгал: үгийн род сонгох (4 тогтмол сонголт)
         const genderLabels = {
@@ -1497,7 +1708,9 @@
                 93: "9.3 Управление глаголов",
                 94: "9.4 Вставьте глагол",
                 101: "10.1 Родительный падеж",
-                102: "10.2 Р.п: прилагательное + существительное"
+                102: "10.2 Р.п: прилагательное + существительное",
+                103: "10.3 Дательный падеж",
+                104: "10.4 Д.п: прилагательное + существительное"
             };
             document.getElementById('quiz-mode-title').textContent = examCtx
                 ? (examCtx.kind === 'retake' ? '🔁 Дахин шалгалт · ' : '📝 ') + examCtx.exam.title
@@ -1516,7 +1729,7 @@
             promptContainer.classList.remove('hide-question-text');
             document.getElementById('user-text-input').placeholder = "Введите ответ здесь";
             // 9.4-д өгүүлбэр урт тул үсгийн хэмжээг бага зэрэг жижигсгэнэ
-            document.getElementById('question-target').className = (currentQuizMode === 94 || currentQuizMode === 102)
+            document.getElementById('question-target').className = (currentQuizMode === 94 || isPhraseMode(currentQuizMode))
                 ? "text-2xl sm:text-4xl leading-snug font-extrabold text-slate-900 mt-4 font-comfortaa"
                 : "text-4xl sm:text-5xl font-extrabold text-slate-900 mt-4 font-comfortaa";
 
@@ -1573,23 +1786,22 @@
                 vinp.value = '';
                 vinp.placeholder = "Введите глагол в нужной форме";
                 vinp.focus();
-            } else if (currentQuizMode === 102) {
-                document.getElementById('prompt-badge').textContent = `Родительный падеж · ${q._pl ? 'множественное число' : 'единственное число'}`;
-                setupGenitivePhrase(q);
+            } else if (isPhraseMode(currentQuizMode)) {
+                document.getElementById('prompt-badge').textContent = `${caseOf(currentQuizMode).name} · ${q._pl ? 'множественное число' : 'единственное число'}`;
+                setupCasePhrase(q, caseOf(currentQuizMode));
                 textInputContainer.classList.remove('hidden');
                 const pinp = document.getElementById('user-text-input');
                 pinp.value = '';
-                pinp.placeholder = "Напишите оба слова в Р.п.";
+                pinp.placeholder = `Напишите оба слова в ${caseOf(currentQuizMode).short}.`;
                 pinp.focus();
-            } else if (currentQuizMode === 101) {
-                document.getElementById('prompt-badge').textContent = "Родительный падеж";
-                document.getElementById('prompt-badge').textContent = `Родительный падеж · ${q._pl ? 'множественное число' : 'единственное число'}`;
+            } else if (isWordMode(currentQuizMode)) {
+                document.getElementById('prompt-badge').textContent = `${caseOf(currentQuizMode).name} · ${q._pl ? 'множественное число' : 'единственное число'}`;
                 document.getElementById('question-target').textContent = q._pl ? pluralData[q.id][0] : q.accent;
-                document.getElementById('question-subtext').textContent = `${q.mn} (${q._pl ? 'олон тоо' : 'ганц тоо'}) · Нет (кого? чего?) — напишите в Р.п.`;
+                document.getElementById('question-subtext').textContent = `${q.mn} (${q._pl ? 'олон тоо' : 'ганц тоо'}) · ${caseOf(currentQuizMode).ask} — напишите в ${caseOf(currentQuizMode).short}.`;
                 textInputContainer.classList.remove('hidden');
                 const ginp = document.getElementById('user-text-input');
                 ginp.value = '';
-                ginp.placeholder = "Введите форму Р.п.";
+                ginp.placeholder = `Введите форму ${caseOf(currentQuizMode).short}.`;
                 ginp.focus();
             } else if (currentQuizMode === 8) {
                 document.getElementById('prompt-badge').textContent = "Существительное";
@@ -2003,7 +2215,7 @@
                 return;
             }
 
-            if (currentQuizMode === 102) {
+            if (isPhraseMode(currentQuizMode)) {
                 const normP = s => cleanRu(s).replace(/ё/g, 'е').replace(/[.!?,()]/g, '').replace(/\s+/g, ' ').trim();
                 const { nominative, answer, full } = currentPhrase;
                 isCorrect = normP(val) === normP(answer);
@@ -2013,11 +2225,12 @@
                 return;
             }
 
-            if (currentQuizMode === 101) {
-                const normG = s => cleanRu(s).replace(/ё/g, 'е').replace(/[.!?,]/g, '').replace(/\s+/g, ' ').trim().replace(/^нет /, '');
-                const form = q._pl ? pluralData[q.id][1] : genitiveForms[q.id];
+            if (isWordMode(currentQuizMode)) {
+                const normG = s => cleanRu(s).replace(/ё/g, 'е').replace(/[.!?,]/g, '').replace(/\s+/g, ' ').trim().replace(/^(нет|к) /, '');
+                const c = caseOf(currentQuizMode);
+                const form = q._pl ? c.plForm(q) : c.form(q);
                 isCorrect = normG(val) === normG(form);
-                const line = `${q._pl ? pluralData[q.id][0] : q.accent} → ${form} (${q._pl ? genitivePluralRule(q) : genitiveRule(q)})`;
+                const line = `${q._pl ? pluralData[q.id][0] : q.accent} → ${form} (${q._pl ? c.plRule(q) : c.rule(q)})`;
                 showFeedback(isCorrect, q, isCorrect ? line : `Зөв хариулт: ${line}`);
                 return;
             }
@@ -2474,6 +2687,8 @@
             92: '9.2 Үйл үг: монгол → орос', 93: '9.3 Үйл үгийн управление', 94: '9.4 Үйл үг нөхөх',
             101: '10.1 Родительный падеж (бичих)',
             102: '10.2 Р.п: тэмдэг нэр + нэр үг (бичих)',
+            103: '10.3 Дательный падеж (бичих)',
+            104: '10.4 Д.п: тэмдэг нэр + нэр үг (бичих)',
             err: 'Алдаан дээр ажиллах'
         };
         const NOUN_TOPICS = {
@@ -2922,11 +3137,11 @@
         const ALL_TOPIC_KEYS = [...NOUN_KEYS, 'ADJ', ...VERB_KEYS];
         const wordsByTopic = {};
         vocabularyData.forEach(v => { const k = topicKeyOf(v); (wordsByTopic[k] = wordsByTopic[k] || []).push(v); });
-        const EXAM_MODES = [1, 2, 3, 4, 6, 7, 8, 91, 92, 93, 94, 101, 102];
+        const EXAM_MODES = [1, 2, 3, 4, 6, 7, 8, 91, 92, 93, 94, 101, 102, 103, 104];
 
         function modeOK(item, m) {
             if (m <= 4) return true;
-            if (m === 6 || m === 7 || m === 8 || m === 101 || m === 102) return item.pos === 'noun';
+            if (m === 6 || m === 7 || m === 8 || isCaseMode(m)) return item.pos === 'noun';
             if (item.pos !== 'verb') return false;
             if (m === 91 || m === 92) return !!(item.nsv || item.sv);
             if (m === 93) return (item.pats || []).some(p => p[2]);
