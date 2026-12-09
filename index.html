@@ -570,7 +570,7 @@
             <div class="flex justify-between items-center gap-3">
                 <div>
                     <h2 class="text-3xl font-extrabold text-slate-900 font-comfortaa">10. Падежи</h2>
-                    <p class="text-sm text-slate-500 mt-1">Дасгалаа сонгоод эхлүүл (нэг дасгал 20 тест)</p>
+                    <p class="text-sm text-slate-500 mt-1">Дасгалаа сонгоод эхлүүл (нэг дасгал 20 тест: 12 ганц тоо + 8 олон тоо)</p>
                 </div>
                 <button onclick="showScreen('home')" class="bg-white border border-slate-200 text-slate-600 px-5 py-2.5 rounded-xl text-sm font-bold hover:bg-slate-50 transition">&larr; Буцах</button>
             </div>
@@ -590,7 +590,7 @@
 
             <div class="bg-white rounded-3xl border border-slate-100 shadow-md overflow-hidden">
                 <div class="p-6 bg-slate-50/50 border-b border-slate-100">
-                    <h3 class="font-bold text-slate-800 text-lg">Шпаргалка: Родительный падеж (кого? чего?) · ганц тоо</h3>
+                    <h3 class="font-bold text-slate-800 text-lg">Шпаргалка: Родительный падеж (кого? чего?)</h3>
                 </div>
                 <div class="overflow-x-auto">
                     <table class="w-full text-left text-sm">
@@ -607,6 +607,10 @@
                             <tr><td class="p-4 font-bold text-slate-700">Хувирдаггүй үг</td><td class="p-4 font-extrabold text-cyan-700">өөрчлөгдөхгүй</td><td class="p-4 text-slate-600">кафе́, метро́</td></tr>
                             <tr><td class="p-4 font-bold text-slate-700">Тэмдэг нэр: эр, дунд род</td><td class="p-4 font-extrabold text-cyan-700">-ого / -его</td><td class="p-4 text-slate-600">но́вый дом → но́вого до́ма, хоро́ший парк → хоро́шего па́рка</td></tr>
                             <tr><td class="p-4 font-bold text-slate-700">Тэмдэг нэр: эм род</td><td class="p-4 font-extrabold text-cyan-700">-ой / -ей</td><td class="p-4 text-slate-600">но́вая шко́ла → но́вой шко́лы, хоро́шая апте́ка → хоро́шей апте́ки</td></tr>
+                            <tr><td class="p-4 font-bold text-slate-700">Олон тоо: эр род</td><td class="p-4 font-extrabold text-cyan-700">-ов / -ев / -ей</td><td class="p-4 text-slate-600">стол → столо́в, музе́й → музе́ев, эта́ж → этаже́й</td></tr>
+                            <tr><td class="p-4 font-bold text-slate-700">Олон тоо: эм, дунд род</td><td class="p-4 font-extrabold text-cyan-700">тэг төгсгөл</td><td class="p-4 text-slate-600">шко́ла → школ, ло́жка → ло́жек, окно́ → о́кон</td></tr>
+                            <tr><td class="p-4 font-bold text-slate-700">Олон тоо: -ь, -ия</td><td class="p-4 font-extrabold text-cyan-700">-ей / -ий</td><td class="p-4 text-slate-600">дверь → двере́й, ста́нция → ста́нций</td></tr>
+                            <tr><td class="p-4 font-bold text-slate-700">Тэмдэг нэр: олон тоо</td><td class="p-4 font-extrabold text-cyan-700">-ых / -их</td><td class="p-4 text-slate-600">но́вые → но́вых, хоро́шие → хоро́ших</td></tr>
                         </tbody>
                     </table>
                 </div>
@@ -1174,13 +1178,101 @@
             const key = { "м.р.": "m", "ж.р.": "f", "ср.р.": "n" }[noun.gender] || "m";
             const adjs = getAgreementAdjectives(noun, vocabularyData.filter(v => v.pos === 'adj'));
             const adj = adjs[Math.floor(Math.random() * adjs.length)];
-            const nominative = `${adj.forms[key]} ${noun.word}`;
-            const answer = `${genitiveAdjective(adj, key)} ${genitiveForms[noun.id]}`;
-            const sentence = genitiveSentences[noun.id];
+            const pl = noun._pl ? pluralData[noun.id] : null;
+            const nominative = pl ? `${adj.forms.pl} ${cleanRu(pl[0]) === cleanRu(noun.word) ? noun.word : pl[0].replace(/\u0301/g, '')}` : `${adj.forms[key]} ${noun.word}`;
+            const answer = pl ? `${genitivePluralAdjective(adj)} ${pl[1]}` : `${genitiveAdjective(adj, key)} ${genitiveForms[noun.id]}`;
+            const sentence = pl ? pl[2] : genitiveSentences[noun.id];
             currentPhrase = { adj, noun, nominative, answer, full: sentence.replace('{}', answer) };
             document.getElementById('question-target').innerHTML = sentence.replace('{}',
                 `<span class="inline-block bg-amber-100 text-amber-900 border-b-4 border-amber-400 rounded-lg px-2">(${nominative})</span>`);
-            document.getElementById('question-subtext').textContent = `${adj.mn} · ${noun.mn} — тодруулсан холбоо үгийг Р.п дээр бичнэ үү`;
+            document.getElementById('question-subtext').textContent = `${adj.mn} · ${noun.mn} (${pl ? 'олон тоо' : 'ганц тоо'}) — тодруулсан холбоо үгийг Р.п дээр бичнэ үү`;
+        }
+
+        // Олон тоо: id → [Им.п, Р.п, өгүүлбэр]. Энд байхгүй үг зөвхөн ганц тоогоор асуугдана.
+        const pluralData = {
+            1: ["дома́", "домо́в", "На нашей улице много {}."],
+            2: ["кварти́ры", "кварти́р", "В этом доме нет {}."],
+            3: ["ко́мнаты", "ко́мнат", "В квартире нет {}."],
+            4: ["ку́хни", "ку́хонь", "В этом общежитии нет {}."],
+            5: ["балко́ны", "балко́нов", "У этого дома нет {}."],
+            6: ["кры́ши", "крыш", "С {} падает снег."],
+            7: ["этажи́", "этаже́й", "В этом здании пять {}."],
+            8: ["и́збы", "изб", "В деревне много {}."],
+            9: ["ю́рты", "юрт", "В степи несколько {}."],
+            10: ["пала́тки", "пала́ток", "У реки много {}."],
+            11: ["о́кна", "о́кон", "В комнате нет {}."],
+            12: ["две́ри", "двере́й", "В коридоре пять {}."],
+            13: ["столы́", "столо́в", "В классе много {}."],
+            14: ["топоры́", "топоро́в", "У туристов нет {}."],
+            15: ["кастрю́ли", "кастрю́ль", "На кухне несколько {}."],
+            20: ["ло́жки", "ло́жек", "На столе нет {}."],
+            22: ["бутербро́ды", "бутербро́дов", "На тарелке пять {}."],
+            23: ["шашлыки́", "шашлыко́в", "В меню много {}."],
+            25: ["пода́рки", "пода́рков", "У детей много {}."],
+            26: ["кошельки́", "кошелько́в", "В магазине нет {}."],
+            27: ["зо́нтики", "зо́нтиков", "У нас нет {}."],
+            28: ["пу́говицы", "пу́говиц", "На пальто нет {}."],
+            30: ["ша́пки", "ша́пок", "В шкафу много {}."],
+            31: ["ша́рфы", "ша́рфов", "У неё несколько {}."],
+            32: ["апте́ки", "апте́к", "В городе много {}."],
+            33: ["аэропо́рты", "аэропо́ртов", "В стране несколько {}."],
+            34: ["библиоте́ки", "библиоте́к", "В районе нет {}."],
+            35: ["больни́цы", "больни́ц", "В городе пять {}."],
+            36: ["города́", "городо́в", "В стране много {}."],
+            37: ["гости́ницы", "гости́ниц", "В центре несколько {}."],
+            38: ["дере́вни", "дереве́нь", "Около города много {}."],
+            39: ["институ́ты", "институ́тов", "В столице много {}."],
+            40: ["кафе́", "кафе́", "На проспекте много {}."],
+            41: ["магази́ны", "магази́нов", "Около дома нет {}."],
+            44: ["музе́и", "музе́ев", "В Москве много {}."],
+            45: ["оте́ли", "оте́лей", "У моря много {}."],
+            46: ["па́рки", "па́рков", "В городе мало {}."],
+            47: ["парко́вки", "парко́вок", "Около театра нет {}."],
+            49: ["поликли́ники", "поликли́ник", "В районе нет {}."],
+            50: ["проспе́кты", "проспе́ктов", "В городе несколько {}."],
+            51: ["рестора́ны", "рестора́нов", "В центре много {}."],
+            54: ["ры́нки", "ры́нков", "В городе пять {}."],
+            55: ["сады́", "садо́в", "Около деревни много {}."],
+            56: ["ста́нции", "ста́нций", "В метро много {}."],
+            57: ["столи́цы", "столи́ц", "Туристы приехали из разных {}."],
+            58: ["стра́ны", "стран", "Гости приехали из многих {}."],
+            59: ["теа́тры", "теа́тров", "В городе несколько {}."],
+            60: ["у́лицы", "у́лиц", "В деревне мало {}."],
+            61: ["университе́ты", "университе́тов", "В стране много {}."],
+            62: ["шко́лы", "школ", "В городе много {}."],
+        };
+        // Падежийн дасгал: 20 асуултын 12 нь ганц тоо, 8 нь олон тоо (40%)
+        const PLURAL_SHARE = 0.4;
+        const isCaseMode = m => m === 101 || m === 102;
+        function buildCaseQuestions(total = 20) {
+            const nouns = vocabularyData.filter(v => v.pos === 'noun');
+            const plural = shuffle(nouns.filter(v => pluralData[v.id])).slice(0, Math.round(total * PLURAL_SHARE))
+                .map(v => Object.assign({}, v, { _pl: true }));
+            const used = new Set(plural.map(v => v.id));
+            const singular = shuffle(nouns.filter(v => !used.has(v.id))).slice(0, total - plural.length);
+            return shuffle(singular.concat(plural));
+        }
+        // Шалгалтад мөн адил харьцааг баримтална
+        function markExamPlurals(list) {
+            const cases = list.filter(q => isCaseMode(q._mode));
+            shuffle(cases.filter(q => pluralData[q.id])).slice(0, Math.round(cases.length * PLURAL_SHARE))
+                .forEach(q => { q._pl = true; });
+        }
+        function genitivePluralRule(noun) {
+            const g = cleanRu(pluralData[noun.id][1]);
+            if (g === noun.word) return "хувирдаггүй үг"; if (/[ая]$/.test(noun.word) && g === noun.word.slice(0, -1)) return "эм род: -а унана (тэг төгсгөл)";
+            if (/(ов|ев)$/.test(g)) return "эр род: -ов / -ев";
+            if (g.endsWith("ей")) return "-ей төгсгөл";
+            if (g.endsWith("ий")) return "-ия → -ий";
+            if (/(ок|ек|он|онь|ень)$/.test(g)) return "төгсгөл унаж, гийгүүлэгчийн хооронд о / е нэмнэ";
+            if (g.endsWith("ь")) return "-я → -ь";
+            return "эм род: -а унана (тэг төгсгөл)";
+        }
+        // Тэмдэг нэрийн Р.п олон тоо: -ых / -их
+        function genitivePluralAdjective(adj) {
+            const i = /[гкхжшщч](ий|ой)$/.test(adj.word);
+            if (adj.accent.endsWith("о́й")) return adj.accent.slice(0, -3) + (i ? "и́х" : "ы́х");
+            return adj.accent.slice(0, -2) + (i ? "их" : "ых");
         }
 
         // 6-р дасгал: үгийн род сонгох (4 тогтмол сонголт)
@@ -1318,9 +1410,18 @@
                 return;
             }
 
+            // 10-р хэсэг: падежийн дасгалууд (12 ганц + 8 олон тоо)
+            if (isCaseMode(mode)) {
+                quizQuestions = buildCaseQuestions();
+                showScreen('quiz');
+                beginSession(mode);
+                loadQuestion();
+                return;
+            }
+
             // 1–5-р дасгалд үйл үг орохгүй (тэд 9-р хэсэгт тусдаа)
             let pool = vocabularyData.filter(v => v.pos !== 'verb');
-            if (mode === 6 || mode === 7 || mode === 8 || mode === 101 || mode === 102) {
+            if (mode === 6 || mode === 7 || mode === 8) {
                 // Род болон зохицлын дасгал зөвхөн нэр үгээр
                 pool = vocabularyData.filter(v => v.pos === 'noun');
             }
@@ -1473,7 +1574,7 @@
                 vinp.placeholder = "Введите глагол в нужной форме";
                 vinp.focus();
             } else if (currentQuizMode === 102) {
-                document.getElementById('prompt-badge').textContent = "Родительный падеж · словосочетание";
+                document.getElementById('prompt-badge').textContent = `Родительный падеж · ${q._pl ? 'множественное число' : 'единственное число'}`;
                 setupGenitivePhrase(q);
                 textInputContainer.classList.remove('hidden');
                 const pinp = document.getElementById('user-text-input');
@@ -1482,8 +1583,9 @@
                 pinp.focus();
             } else if (currentQuizMode === 101) {
                 document.getElementById('prompt-badge').textContent = "Родительный падеж";
-                document.getElementById('question-target').textContent = q.accent;
-                document.getElementById('question-subtext').textContent = `${q.mn} · Нет (кого? чего?) — напишите слово в Р.п. (ед. ч.)`;
+                document.getElementById('prompt-badge').textContent = `Родительный падеж · ${q._pl ? 'множественное число' : 'единственное число'}`;
+                document.getElementById('question-target').textContent = q._pl ? pluralData[q.id][0] : q.accent;
+                document.getElementById('question-subtext').textContent = `${q.mn} (${q._pl ? 'олон тоо' : 'ганц тоо'}) · Нет (кого? чего?) — напишите в Р.п.`;
                 textInputContainer.classList.remove('hidden');
                 const ginp = document.getElementById('user-text-input');
                 ginp.value = '';
@@ -1913,9 +2015,9 @@
 
             if (currentQuizMode === 101) {
                 const normG = s => cleanRu(s).replace(/ё/g, 'е').replace(/[.!?,]/g, '').replace(/\s+/g, ' ').trim().replace(/^нет /, '');
-                const form = genitiveForms[q.id];
+                const form = q._pl ? pluralData[q.id][1] : genitiveForms[q.id];
                 isCorrect = normG(val) === normG(form);
-                const line = `${q.accent} → ${form} (${genitiveRule(q)})`;
+                const line = `${q._pl ? pluralData[q.id][0] : q.accent} → ${form} (${q._pl ? genitivePluralRule(q) : genitiveRule(q)})`;
                 showFeedback(isCorrect, q, isCorrect ? line : `Зөв хариулт: ${line}`);
                 return;
             }
@@ -2955,6 +3057,7 @@
             }
             if (!items.length) { alert('Энэ сэдвүүдэд үг олдсонгүй.'); return; }
             quizQuestions = items.map(w => buildExamQuestion(w, exam.modes));
+            markExamPlurals(quizQuestions);
             score = 0;
             currentQuestionIndex = 0;
             examCtx = { exam, kind };
