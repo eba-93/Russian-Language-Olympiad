@@ -99,6 +99,10 @@
                 <button onclick="doLogout()" class="bg-white hover:bg-rose-50 text-rose-600 px-4 py-2 rounded-xl font-bold text-sm transition border border-rose-200">Гарах</button>
             </div>
         </div>
+        <div id="preview-strip" class="hidden bg-amber-100 border-t border-amber-200 text-amber-900 text-sm font-bold text-center px-4 py-2">
+            👀 Сурагчийн харагдац — таны хариулт хадгалагдахгүй.
+            <button onclick="showScreen('teacher')" class="underline ml-2">Багшийн хяналт руу буцах</button>
+        </div>
     </header>
 
     <main class="max-w-6xl mx-auto px-4 mt-8 flex-grow w-full">
@@ -324,6 +328,7 @@
                     <h2 class="text-3xl font-extrabold text-slate-900 font-comfortaa">👩‍🏫 Багшийн хяналт</h2>
                     <p class="text-sm text-slate-500 mt-1">Сурагчдын хандалт, дасгал, хугацаа, сэдвийн мэдлэгийн дэлгэрэнгүй тайлан</p>
                 </div>
+                <button onclick="enterStudentPreview()" class="ml-auto bg-indigo-600 hover:bg-indigo-700 text-white px-5 py-2.5 rounded-xl text-sm font-bold shadow transition">👀 Сурагчаар харах</button>
                 <button onclick="renderTeacher()" class="bg-white border border-slate-200 text-slate-600 px-5 py-2.5 rounded-xl text-sm font-bold hover:bg-slate-50 transition">🔄 Шинэчлэх</button>
             </div>
             <div id="teacher-root" class="space-y-6"></div>
@@ -1578,9 +1583,35 @@
             }).map(Number);
         }
 
+        // Багш апп-ыг сурагч шиг харах горим (userData = null тул юу ч хадгалагдахгүй)
+        let studentPreview = false;
+        const isStudentView = () => !!currentUser && (currentUser.role === 'student' || studentPreview);
+
+        function applyRoleUI() {
+            const isStudent = isStudentView();
+            const isTeacher = !!currentUser && currentUser.role === 'teacher';
+            ['nav-padezhi', 'nav-stats', 'nav-error'].forEach(id => document.getElementById(id).classList.toggle('hidden', !isStudent));
+            document.getElementById('nav-teacher').classList.toggle('hidden', !isTeacher);
+            document.getElementById('preview-strip').classList.toggle('hidden', !studentPreview);
+            document.getElementById('nav-exam-label').textContent = isStudent ? '📝 Шалгалт' : '📝 Шалгалт зарлах';
+        }
+        function setStudentPreview(on) {
+            studentPreview = on;
+            userStats = {}; ensureStats();   // туршилтын статистикийг цэвэрлэнэ
+            applyRoleUI();
+            updateErrorBadge();
+            updateExamBadge();
+        }
+        function enterStudentPreview() {
+            if (!currentUser || currentUser.role !== 'teacher') return;
+            setStudentPreview(true);
+            showScreen('home');
+        }
+
         function showScreen(screenId) {
+            if (studentPreview && ['teacher', 'exam-admin'].includes(screenId)) setStudentPreview(false);
             if (!currentUser) screenId = 'login';
-            else if (currentUser.role === 'teacher') screenId = ['vocab', 'exam-admin'].includes(screenId) ? screenId : 'teacher';
+            else if (currentUser.role === 'teacher' && !studentPreview) screenId = ['vocab', 'exam-admin'].includes(screenId) ? screenId : 'teacher';
             else if (['login', 'teacher', 'exam-admin'].includes(screenId)) screenId = 'home';
             if (screenId !== 'quiz') { endSession(false); stopExamUI(); }
             document.querySelectorAll('main > div').forEach(div => div.classList.add('hidden'));
@@ -2607,11 +2638,8 @@
             document.getElementById('user-chip-name').textContent = user.name;
             document.getElementById('user-chip-icon').textContent = user.role === 'teacher' ? '👩‍🏫' : '🎓';
             const isStudent = user.role === 'student';
-            document.getElementById('nav-stats').classList.toggle('hidden', !isStudent);
-            document.getElementById('nav-padezhi').classList.toggle('hidden', !isStudent);
-            document.getElementById('nav-error').classList.toggle('hidden', !isStudent);
-            document.getElementById('nav-teacher').classList.toggle('hidden', isStudent);
-            document.getElementById('nav-exam-label').textContent = isStudent ? '📝 Шалгалт' : '📝 Шалгалт зарлах';
+            studentPreview = false;
+            applyRoleUI();
             updateErrorBadge();
             examList = await Backend.getExams();
             updateExamBadge();
@@ -2623,6 +2651,8 @@
             persistNow();
             try { localStorage.removeItem('ru_session_email'); } catch (e) {}
             currentUser = null; userData = null; userStats = {}; ensureStats();
+            studentPreview = false;
+            document.getElementById('preview-strip').classList.add('hidden');
             document.getElementById('app-header').classList.add('hidden');
             showScreen('login');
         }
@@ -3194,13 +3224,13 @@
         function updateExamBadge() {
             const b = document.getElementById('exam-badge');
             if (!b) return;
-            const n = (currentUser && currentUser.role === 'student')
+            const n = isStudentView()
                 ? examList.filter(e => examStatus(e) === 'open' && !(myRec(e.id) && myRec(e.id).main)).length : 0;
             b.textContent = n;
             b.classList.toggle('hidden', n === 0);
         }
         function openExamsNav() {
-            if (currentUser && currentUser.role === 'teacher') { adminView = null; showScreen('exam-admin'); }
+            if (currentUser && currentUser.role === 'teacher' && !studentPreview) { adminView = null; showScreen('exam-admin'); }
             else { examView = null; showScreen('exams'); }
         }
 
@@ -3246,6 +3276,7 @@
             return shuffle(items);
         }
         function confirmStartExam(id) {
+            if (studentPreview) { alert('Сурагчийн харагдацад шалгалт эхлүүлэх боломжгүй.'); return; }
             const e = examList.find(x => x.id === id);
             if (!e) return;
             const n = Math.min(e.count, e.topics.reduce((s, k) => s + (wordsByTopic[k] || []).length, 0));
@@ -3333,7 +3364,7 @@
         function renderHomeExamBanner() {
             const box = document.getElementById('home-exam-banner');
             if (!box) return;
-            const open = (currentUser && currentUser.role === 'student') ? examList.filter(e => examStatus(e) === 'open' && !(myRec(e.id) && myRec(e.id).main)) : [];
+            const open = isStudentView() ? examList.filter(e => examStatus(e) === 'open' && !(myRec(e.id) && myRec(e.id).main)) : [];
             box.classList.toggle('hidden', !open.length);
             box.innerHTML = open.length ? `<div class="bg-rose-50 border border-rose-200 rounded-2xl p-5 space-y-3">
                 <div class="font-extrabold text-rose-800">📝 Таны өгөх шалгалт байна</div>
