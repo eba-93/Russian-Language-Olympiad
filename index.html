@@ -4368,7 +4368,650 @@
         if (l) l.textContent = `Нийт үг: ${vocabDisplayData.length}`;
     };
     updateErrorBadge();
+    window.__extraVocab = { extraNouns, extraAdj, extraVerbs };
 })();
     </script>
+    <script>
+/*
+ * extensions.js — index.html-д нэмэгдэх өргөтгөл
+ *   1) Словарьт байгаа нэмэлт үгсийг дасгал, шалгалтад холбоно
+ *   2) Шалгалтын одны оноо + тэргүүлэгчдийн самбар
+ *   3) Халз тулаан (battle) + багшийн хяналт
+ * Энэ файлыг index.html-ийн хамгийн сүүлийн <script>-ийн ДАРАА (</body>-ийн өмнө) холбоно.
+ */
+(function () {
+    const X = window.__extraVocab;
+    const esc = s => escH(s);
+
+    // =====================================================================
+    // 1) НЭМЭЛТ ҮГСИЙГ ДАСГАЛД ХОЛБОХ
+    // =====================================================================
+    const EXTRA_TOPICS = {
+        N: 'Байгаль, ургамал', E: 'Хоол хүнс, гэр ахуй', S: 'Төр, нийгэм, эдийн засаг',
+        A: 'Урлаг, соёл, спорт', P: 'Хүн, мэргэжил, амьдрал', Q: 'Бусад ойлголт', G: 'Хэл зүй, хичээлийн нэр томьёо'
+    };
+    Object.assign(VERB_GROUP_MN, { x1: 'Нэмэлт · үгсийн сан', x2: 'Нэмэлт · даалгаврын үйл үг', x3: 'Нэмэлт · өдөр тутмын үйл үг' });
+    genderLabels['мн.ч.'] = 'Множественное число';
+
+    const nounTopicName = k => NOUN_TOPICS[k] || EXTRA_TOPICS[k] || k;
+    const VK = /^V(\d|x\d)$/;
+
+    // --- падежийн хэлбэрийг дүрмээр үүсгэх (өргөлтгүй) ---
+    const SPECIAL_G = { 'время': 'времени', 'орёл': 'орла' };
+    const SPECIAL_D = { 'время': 'времени', 'орёл': 'орлу' };
+    function declGen(w, g) {
+        if (SPECIAL_G[w]) return SPECIAL_G[w];
+        const l1 = w.slice(-1), l2 = w.slice(-2), stem = w.slice(0, -1);
+        if (g === 'ж.р.') {
+            if (l2 === 'ия') return stem + 'и';
+            if (l1 === 'а') return stem + (/[гкхжшщч]$/.test(stem) ? 'и' : 'ы');
+            if (l1 === 'я' || l1 === 'ь') return stem + 'и';
+        } else if (g === 'м.р.') {
+            if (l1 === 'й' || l1 === 'ь') return stem + 'я';
+            if (l2 === 'ец') return w.slice(0, -2) + 'ца';
+            if (l2 === 'ок') return w.slice(0, -2) + 'ка';
+            if (/[бвгджзклмнпрстфхцчшщ]$/.test(w)) return w + 'а';
+        } else if (g === 'ср.р.') {
+            if (l1 === 'о') return stem + 'а';
+            if (l2 === 'ие') return w.slice(0, -2) + 'ия';
+            if (l2 === 'ье') return w.slice(0, -2) + 'ья';
+            if (l1 === 'е') return stem + 'я';
+        }
+        return null;
+    }
+    function declDat(w, g) {
+        if (SPECIAL_D[w]) return SPECIAL_D[w];
+        const l1 = w.slice(-1), l2 = w.slice(-2), stem = w.slice(0, -1);
+        if (g === 'ж.р.') {
+            if (l2 === 'ия') return stem + 'и';
+            if (l1 === 'а' || l1 === 'я') return stem + 'е';
+            if (l1 === 'ь') return stem + 'и';
+        } else if (g === 'м.р.') {
+            if (l1 === 'й' || l1 === 'ь') return stem + 'ю';
+            if (l2 === 'ец') return w.slice(0, -2) + 'цу';
+            if (l2 === 'ок') return w.slice(0, -2) + 'ку';
+            if (/[бвгджзклмнпрстфхцчшщ]$/.test(w)) return w + 'у';
+        } else if (g === 'ср.р.') {
+            if (l1 === 'о') return stem + 'у';
+            if (l2 === 'ие') return w.slice(0, -2) + 'ию';
+            if (l2 === 'ье') return w.slice(0, -2) + 'ью';
+            if (l1 === 'е') return stem + 'ю';
+        }
+        return null;
+    }
+
+    const plainOK = v => !/[()\/,—]/.test(v.accent) && !/[()]/.test(v.mn);
+    const singleWord = v => !/\s/.test(v.word);
+    const agreeOK = v => v.pos === 'noun' && v.gender !== 'мн.ч.' && singleWord(v);
+    const ADJ_FALLBACK = ['большой', 'маленький', 'новый', 'старый', 'хороший', 'плохой', 'красивый', 'прекрасный'];
+
+    if (X) {
+        const eligible = [].concat(X.extraNouns, X.extraAdj, X.extraVerbs).filter(plainOK);
+        eligible.forEach(v => {
+            // Монгол орчуулгыг таслалаар / ташуугаар салгаж, бичих дасгалд аль нэгийг нь зөвшөөрнө
+            const parts = v.mn.split(/[,\/]/).map(s => s.trim().toLowerCase()).filter(Boolean);
+            v.altMn = Array.from(new Set(parts.concat(v.mn.toLowerCase())));
+            if (v.pos === 'noun' && singleWord(v)) {
+                const g = declGen(v.word, v.gender), d = declDat(v.word, v.gender);
+                if (g && d) {
+                    genitiveForms[v.id] = g;      dativeForms[v.id] = d;
+                    genitiveSentences[v.id] = 'У нас нет {}.';
+                    dativeSentences[v.id] = 'Мы привыкли к {}.';
+                }
+            }
+            vocabularyData.push(v);
+            wordById[v.id] = v;
+        });
+    }
+
+    // --- сэдвийн түлхүүр, нэр ---
+    topicKeyOf = function (item) {
+        if (item.pos === 'verb') return 'V' + item.group;
+        if (item.pos === 'adj') return 'ADJ';
+        if (item.extra) return item.topic;
+        return (nounCats[item.id] || 'H')[0];
+    };
+    topicShort = function (key) {
+        if (key === 'ADJ') return 'Тэмдэг нэр';
+        if (VK.test(key)) return VERB_GROUP_MN[key.slice(1)] || key;
+        return nounTopicName(key);
+    };
+    topicLabel = function (key) {
+        if (key === 'ADJ') return 'Тэмдэг нэр';
+        if (VK.test(key)) return 'Үйл үг · ' + topicShort(key);
+        return 'Нэр үг · ' + topicShort(key);
+    };
+    const _topicOf = topicOf;
+    topicOf = function (item) {
+        if (item.pos === 'noun' && item.extra) return 'Нэр үг · ' + nounTopicName(item.topic);
+        return _topicOf(item);
+    };
+    openVocabTopic = function (key) {
+        vocabState.q = '';
+        const inp = document.getElementById('vocab-search'); if (inp) inp.value = '';
+        if (key === 'ADJ') { vocabState.pos = 'adj'; vocabState.sub = 'all'; }
+        else if (VK.test(key)) { vocabState.pos = 'verb'; vocabState.sub = 'v:' + key.slice(1); }
+        else { vocabState.pos = 'noun'; vocabState.sub = 't:' + key; }
+        showScreen('vocab');
+    };
+    // Шалгалтын сэдвийн жагсаалтыг шинэчлэх
+    Object.keys(EXTRA_TOPICS).forEach(k => { if (!NOUN_KEYS.includes(k)) NOUN_KEYS.push(k); });
+    ['x1', 'x2', 'x3'].forEach(g => { if (!VERB_KEYS.includes('V' + g)) VERB_KEYS.push('V' + g); });
+    ALL_TOPIC_KEYS.length = 0;
+    ALL_TOPIC_KEYS.push(...NOUN_KEYS, 'ADJ', ...VERB_KEYS);
+    Object.keys(wordsByTopic).forEach(k => delete wordsByTopic[k]);
+    vocabularyData.forEach(v => { const k = topicKeyOf(v); (wordsByTopic[k] = wordsByTopic[k] || []).push(v); });
+    ensureStats();
+
+    // --- шалгалтад асуултын төрөл тохирох эсэх ---
+    const _modeOK = modeOK;
+    modeOK = function (item, m) {
+        if (!item.extra) return _modeOK(item, m);
+        if (m <= 4) return true;
+        if (m === 6) return item.pos === 'noun';
+        if (m === 7 || m === 8) return agreeOK(item);
+        if (isCaseMode(m)) return item.pos === 'noun' && !!genitiveForms[item.id] && !!dativeForms[item.id];
+        return false;
+    };
+
+    // --- тэмдэг нэрийн зохицол: өөрийн жагсаалтгүй нэр үгэнд ерөнхий тэмдэг нэрс ---
+    const _gaa = getAgreementAdjectives;
+    getAgreementAdjectives = function (noun, adjs) {
+        if (nounAdjectives[noun.id]) return _gaa(noun, adjs);
+        return adjs.filter(a => ADJ_FALLBACK.includes(a.word));
+    };
+
+    // --- падежийн дасгал: форм нь бэлэн нэр үгсээс ---
+    buildCaseQuestions = function (set) {
+        const nouns = vocabularyData.filter(v => v.pos === 'noun' && genitiveForms[v.id] && dativeForms[v.id]);
+        const used = new Set();
+        const take = (pool, plural) => shuffle(pool.filter(v => !used.has(v.id))).slice(0, 10).map((v, i) => {
+            used.add(v.id);
+            return Object.assign({}, v, { _mode: CASE_SETS[set][i % 2], _pl: plural });
+        });
+        const pl = take(nouns.filter(v => pluralData[v.id]), true);
+        const mn = take(nouns.filter(v => v.gender !== 'ж.р.'), false);
+        const f = take(nouns.filter(v => v.gender === 'ж.р.'), false);
+        return shuffle([...mn, ...f, ...pl]);
+    };
+
+    // --- startQuiz: нэмэлт үгтэй тохирсон сан ---
+    startQuiz = async function (mode) {
+        lastStartedMode = mode;
+        currentQuizMode = mode;
+        score = 0;
+        currentQuestionIndex = 0;
+
+        if (mode >= 91 && mode <= 94) {
+            quizQuestions = buildVerbQuestions(mode);
+            showScreen('quiz'); beginSession(mode); loadQuestion(); return;
+        }
+        if (CASE_SETS[mode]) {
+            quizQuestions = buildCaseQuestions(mode);
+            showScreen('quiz'); beginSession(mode); loadQuestion(); return;
+        }
+        if (mode === 78) {
+            quizQuestions = shuffle(vocabularyData.filter(agreeOK)).slice(0, 20)
+                .map((v, i) => Object.assign({}, v, { _mode: i % 2 ? 8 : 7 }));
+            showScreen('quiz'); beginSession(mode); loadQuestion(); return;
+        }
+        let pool = vocabularyData.filter(v => v.pos !== 'verb');
+        if (mode === 6) pool = vocabularyData.filter(v => v.pos === 'noun');
+        if (mode === 5) {
+            pool = await getWordsWithImages(pool);
+            if (pool.length === 0) { alert('images/ хавтсанд зураг олдсонгүй. (images/<үг>.jpg)'); return; }
+        }
+        quizQuestions = shuffle(pool).slice(0, 20);
+        showScreen('quiz'); beginSession(mode); loadQuestion();
+    };
+
+    // =====================================================================
+    // 2) ШАЛГАЛТЫН ОД + ТЭРГҮҮЛЭГЧДИЙН САМБАР
+    // =====================================================================
+    const STAR_STEPS = [[90, 5], [80, 4], [70, 3], [60, 2], [40, 1]];
+    const starsOf = p => { for (const [min, s] of STAR_STEPS) if (p >= min) return s; return 0; };
+    const starStr = n => n ? '⭐'.repeat(n) : '<span class="text-slate-300">☆</span>';
+    const medal = r => ['🥇', '🥈', '🥉'][r - 1] || r;
+    const studentsOnly = () => ROSTER.filter(r => r.role === 'student');
+    const mainOf = (all, email, id) => { const d = all[email]; return d && d.exams && d.exams[id] && d.exams[id].main || null; };
+
+    function lbRows(examId, all) {
+        const rows = studentsOnly().map(st => {
+            const m = mainOf(all, st.email, examId);
+            return m ? { st, m, p: pct(m.c, m.n), stars: starsOf(pct(m.c, m.n)) } : null;
+        }).filter(Boolean).sort((a, b) => b.p - a.p || a.m.sec - b.m.sec);
+        rows.forEach((r, i) => { r.rank = (i && rows[i - 1].p === r.p && rows[i - 1].m.sec === r.m.sec) ? rows[i - 1].rank : i + 1; });
+        return rows;
+    }
+    function lbHtml(examId, all, meEmail) {
+        const rows = lbRows(examId, all);
+        const body = rows.map(r => `<tr class="${r.st.email === meEmail ? 'bg-indigo-50' : ''}">
+            <td class="p-3 text-center text-lg font-extrabold">${medal(r.rank)}</td>
+            <td class="p-3 font-bold text-slate-800">${esc(r.st.name)}${r.st.email === meEmail ? ' <span class="text-xs text-indigo-600">(та)</span>' : ''}</td>
+            <td class="p-3 text-center whitespace-nowrap">${starStr(r.stars)}</td>
+            <td class="p-3 text-center font-extrabold ${r.p >= 70 ? 'text-emerald-600' : 'text-amber-600'}">${r.p}%</td>
+            <td class="p-3 text-center text-slate-500 whitespace-nowrap">${r.m.c} / ${r.m.n}</td>
+            <td class="p-3 text-center text-slate-500 whitespace-nowrap">${fmtDur(r.m.sec)}</td></tr>`).join('');
+        return `<div class="bg-white rounded-3xl border border-amber-200 shadow-md overflow-hidden">
+            <div class="p-4 bg-amber-50 border-b border-amber-100"><h4 class="font-extrabold text-amber-900">🏆 Тэргүүлэгчид · ⭐ одны самбар</h4>
+            <p class="text-xs text-amber-800/80 mt-1">90%+ ⭐⭐⭐⭐⭐ · 80%+ ⭐⭐⭐⭐ · 70%+ ⭐⭐⭐ · 60%+ ⭐⭐ · 40%+ ⭐ — хувь тэнцвэл хугацаа бага нь өмнө.</p></div>
+            <div class="overflow-x-auto"><table class="w-full text-left text-sm"><thead class="bg-slate-100/70 text-slate-500 uppercase text-xs"><tr>
+                <th class="p-3 text-center">Байр</th><th class="p-3">Сурагч</th><th class="p-3 text-center">Од</th><th class="p-3 text-center">Хувь</th><th class="p-3 text-center">Оноо</th><th class="p-3 text-center">Хугацаа</th></tr></thead>
+                <tbody class="divide-y divide-slate-100">${body || '<tr><td class="p-4 text-slate-400" colspan="6">Хараахан шалгалт өгсөн сурагч алга</td></tr>'}</tbody></table></div></div>`;
+    }
+    function totalStarsHtml(all, meEmail) {
+        const rows = studentsOnly().map(st => {
+            let stars = 0, n = 0;
+            examList.forEach(e => { const m = mainOf(all, st.email, e.id); if (m) { n++; stars += starsOf(pct(m.c, m.n)); } });
+            return { st, stars, n };
+        }).filter(r => r.n > 0).sort((a, b) => b.stars - a.stars || a.st.name.localeCompare(b.st.name));
+        if (!rows.length) return '';
+        rows.forEach((r, i) => { r.rank = (i && rows[i - 1].stars === r.stars) ? rows[i - 1].rank : i + 1; });
+        return `<div class="bg-white rounded-3xl border border-amber-200 shadow-md overflow-hidden">
+            <div class="p-4 bg-amber-50 border-b border-amber-100"><h4 class="font-extrabold text-amber-900">⭐ Бүх шалгалтын нийт од</h4></div>
+            <table class="w-full text-left text-sm"><tbody class="divide-y divide-slate-100">${rows.map(r => `<tr class="${r.st.email === meEmail ? 'bg-indigo-50' : ''}">
+                <td class="p-3 text-center text-lg font-extrabold w-16">${medal(r.rank)}</td>
+                <td class="p-3 font-bold text-slate-800">${esc(r.st.name)}</td>
+                <td class="p-3 text-center text-slate-500 text-xs">${r.n} шалгалт</td>
+                <td class="p-3 text-right font-extrabold text-amber-700 whitespace-nowrap">⭐ ${r.stars}</td></tr>`).join('')}</tbody></table></div>`;
+    }
+
+    // Сурагч: шалгалтын үр дүнгийн дор самбар
+    const _edh = examDetailHtml;
+    examDetailHtml = function (id) {
+        const html = _edh(id);
+        const rec = myRec(id);
+        if (!(rec && rec.main)) return html;
+        setTimeout(async () => {
+            const el = document.getElementById('exam-lb');
+            if (!el) return;
+            const all = await Backend.getAll();
+            el.innerHTML = lbHtml(id, all, currentUser && currentUser.email);
+        }, 0);
+        const stars = starsOf(pct(rec.main.c, rec.main.n));
+        return `<div class="bg-amber-50 border border-amber-200 rounded-2xl p-4 text-center mb-4">
+            <div class="text-xs font-bold text-amber-700 uppercase">Таны авсан од</div>
+            <div class="text-3xl mt-1">${starStr(stars)}</div></div>` + html +
+            '<div id="exam-lb" class="mt-5"><div class="text-slate-400 text-sm text-center">Самбар ачаалж байна…</div></div>';
+    };
+    // Шалгалтын карт дээр од
+    const _ech = examCardHtml;
+    examCardHtml = function (e) {
+        const html = _ech(e);
+        const rec = myRec(e.id);
+        if (!(rec && rec.main)) return html;
+        const line = `<div class="text-xl pb-2">${starStr(starsOf(pct(rec.main.c, rec.main.n)))}</div>`;
+        return html.replace('<div class="pt-3 border-t border-slate-100">', line + '<div class="pt-3 border-t border-slate-100">');
+    };
+    // Сурагчийн шалгалтын жагсаалтын доор нийт од
+    const _res = renderExamsScreen;
+    renderExamsScreen = async function () {
+        await _res();
+        if (examView || !userData) return;
+        const taken = examList.some(e => myRec(e.id) && myRec(e.id).main);
+        if (!taken) return;
+        const all = await Backend.getAll();
+        const root = document.getElementById('exams-root');
+        if (root && !examView) root.insertAdjacentHTML('beforeend', `<div class="mt-2">${totalStarsHtml(all, currentUser.email)}</div>`);
+    };
+    // Багш: үр дүнгийн хуудас ба жагсаалт
+    const _erh = examResultsHtml;
+    examResultsHtml = function (id) {
+        const html = _erh(id);
+        return html ? html + `<div class="mt-5">${lbHtml(id, teacherCache, null)}</div>` : html;
+    };
+    const _eal = examAdminListHtml;
+    examAdminListHtml = function () {
+        return _eal() + `<div class="mt-5">${totalStarsHtml(teacherCache, null)}</div>`;
+    };
+
+    // =====================================================================
+    // 3) ХАЛЗ ТУЛААН (BATTLE)
+    // =====================================================================
+    const BATTLE_MODES = { 1: 'Орос → монгол (сонгох)', 2: 'Монгол → орос (сонгох)', 6: 'Нэр үгийн род' };
+    const B = { docs: {}, cfg: { enabled: true, qCount: 10, modes: [1, 2, 6] }, unsubs: [], play: null, waiting: null };
+    const cloudOK = () => Backend.mode === 'cloud' && Backend.db;
+    const bdoc = id => Backend.db.collection('students').doc('battle-' + id);
+    const bcfgDoc = () => Backend.db.collection('students').doc('config-battle');
+    const myMail = () => currentUser && currentUser.email;
+    const nameOf = e => (ROSTER.find(r => r.email === e) || {}).name || e;
+
+    // --- DOM: товчнууд, дэлгэцүүд ---
+    const navCls = 'px-4 py-2 rounded-xl font-bold text-sm transition flex items-center gap-1.5 border ';
+    const stats = document.getElementById('nav-stats');
+    stats.insertAdjacentHTML('beforebegin', `<button id="nav-battle" onclick="showScreen('battle')" class="${navCls}bg-orange-50 hover:bg-orange-100 text-orange-800 border-orange-200"><span>⚔️ Тулаан</span><span id="battle-badge" class="bg-orange-500 text-white text-xs px-2 py-0.5 rounded-full font-extrabold hidden">0</span></button>
+        <button id="nav-battle-admin" onclick="showScreen('battle-admin')" class="hidden ${navCls}bg-orange-50 hover:bg-orange-100 text-orange-800 border-orange-200"><span>⚔️ Тулаан хяналт</span></button>`);
+    const main = document.querySelector('main');
+    ['battle', 'battle-play', 'battle-admin'].forEach(n => main.insertAdjacentHTML('beforeend', `<div id="screen-${n}" class="hidden space-y-5"></div>`));
+    const errCard = document.querySelector('#screen-home [onclick="startErrorCorrectionMode()"]');
+    if (errCard) errCard.insertAdjacentHTML('beforebegin', `<div onclick="showScreen('battle')" class="sm:col-span-2 lg:col-span-3 bg-gradient-to-br from-orange-500 to-rose-600 text-white p-6 rounded-2xl pixar-card cursor-pointer flex justify-between items-center shadow-lg">
+        <div><div class="text-3xl mb-2">⚔️</div><h3 class="font-bold text-xl">Халз тулаан</h3><p class="text-orange-100 text-sm mt-1">Ангийн хүүхдээ урьж, ижил асуултаар өрсөлд.</p></div>
+        <span id="home-battle-label" class="font-bold">Тулаанд орох &rarr;</span></div>`);
+    const homeBanner = document.getElementById('home-exam-banner');
+    if (homeBanner) homeBanner.insertAdjacentHTML('afterend', '<div id="home-battle-banner" class="hidden"></div>');
+
+    const _apply = applyRoleUI;
+    applyRoleUI = function () {
+        _apply();
+        const teacher = !!currentUser && currentUser.role === 'teacher';
+        document.getElementById('nav-battle').classList.toggle('hidden', !isStudentView());
+        document.getElementById('nav-battle-admin').classList.toggle('hidden', !(teacher && !studentPreview));
+    };
+
+    const _show = showScreen;
+    showScreen = function (id) {
+        if (id === 'battle-admin' && currentUser && currentUser.role === 'teacher' && !studentPreview) {
+            endSession(false); stopExamUI();
+            document.querySelectorAll('main > div').forEach(d => d.classList.add('hidden'));
+            document.getElementById('screen-battle-admin').classList.remove('hidden');
+            renderBattleAdmin();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+            return;
+        }
+        if (id !== 'battle-play') B.play = null;
+        _show(id);
+        if (id === 'battle' && isStudentView()) renderBattle();
+        if (id === 'battle-play') renderPlay();
+        if (id === 'home') renderBattleBanner();
+    };
+
+    // --- кууч (listener) ---
+    function stopBattleListeners() { B.unsubs.forEach(f => { try { f(); } catch (e) {} }); B.unsubs = []; B.docs = {}; }
+    function startBattleListeners() {
+        stopBattleListeners();
+        if (!cloudOK() || !currentUser) return;
+        B.unsubs.push(Backend.db.collection('students').where('bType', '==', 'battle').onSnapshot(snap => {
+            const docs = {};
+            snap.forEach(d => { docs[d.data().id] = d.data(); });
+            B.docs = docs;
+            onBattleChange();
+        }, e => console.warn('battle listener', e)));
+        B.unsubs.push(bcfgDoc().onSnapshot(d => {
+            if (d.exists) B.cfg = Object.assign({ enabled: true, qCount: 10, modes: [1, 2, 6] }, d.data());
+            onBattleChange();
+        }, () => {}));
+    }
+    function onBattleChange() {
+        updateBattleBadge();
+        // Урисан хүн хүлээж байхад нөгөөх нь зөвшөөрвөл шууд орно
+        const w = B.waiting && B.docs[B.waiting];
+        if (w && w.status === 'active' && !B.play) { B.waiting = null; openBattle(w.id); return; }
+        const vis = id => { const el = document.getElementById('screen-' + id); return el && !el.classList.contains('hidden'); };
+        if (vis('battle') && !B.play) renderBattle();
+        else if (vis('battle-admin')) renderBattleAdmin();
+        else if (vis('battle-play')) renderPlay(true);
+        else if (vis('home')) renderBattleBanner();
+    }
+    const pendingFor = () => Object.values(B.docs).filter(d => d.bTo === myMail() && d.status === 'invited');
+    const activeMine = () => Object.values(B.docs).filter(d => d.status === 'active' && (d.bFrom === myMail() || d.bTo === myMail()) && !(d.bFrom === myMail() ? d.doneA : d.doneB));
+    function updateBattleBadge() {
+        const n = currentUser && isStudentView() && userData ? pendingFor().length + activeMine().length : 0;
+        const b = document.getElementById('battle-badge');
+        if (b) { b.textContent = n; b.classList.toggle('hidden', n === 0); }
+        const l = document.getElementById('home-battle-label');
+        if (l) l.innerHTML = n ? `<span class="bg-white text-orange-600 rounded-full px-3 py-1">${n} урилга / тулаан</span>` : 'Тулаанд орох &rarr;';
+    }
+    function renderBattleBanner() {
+        const box = document.getElementById('home-battle-banner');
+        if (!box) return;
+        const inv = isStudentView() && userData ? pendingFor() : [];
+        box.classList.toggle('hidden', !inv.length);
+        box.innerHTML = inv.length ? `<div class="bg-orange-50 border border-orange-200 rounded-2xl p-5 space-y-3"><div class="font-extrabold text-orange-800">⚔️ Танд тулааны урилга ирлээ</div>
+            ${inv.map(d => `<div class="flex flex-wrap items-center justify-between gap-3 bg-white rounded-xl p-3 border border-orange-100"><div class="font-bold text-slate-800">${esc(d.fromName)} <span class="text-xs text-slate-500 font-semibold">· ${esc(BATTLE_MODES[d.mode])} · ${d.qs.length} асуулт</span></div>
+            <button onclick="showScreen('battle')" class="bg-orange-500 hover:bg-orange-600 text-white font-bold px-4 py-2 rounded-xl text-sm">Харах &rarr;</button></div>`).join('')}</div>` : '';
+    }
+
+    // --- асуулт үүсгэх ---
+    function makeBattleQuestions(mode, n) {
+        const pool = shuffle(mode === 6 ? vocabularyData.filter(v => v.pos === 'noun') : vocabularyData.filter(v => v.pos !== 'verb')).slice(0, n);
+        return pool.map(w => {
+            if (mode === 6) return { w: w.id, m: 6, o: genderOptions.slice(), c: genderLabels[w.gender] };
+            const key = mode === 1 ? 'mn' : 'accent';
+            const d = [];
+            for (const v of shuffle(vocabularyData.filter(v => v.pos !== 'verb' && !overlapsMeaning(v, w)))) {
+                if (v[key] !== w[key] && !d.includes(v[key])) d.push(v[key]);
+                if (d.length === 3) break;
+            }
+            return { w: w.id, m: mode, o: shuffle([w[key], ...d]), c: w[key] };
+        });
+    }
+
+    // --- үйлдлүүд ---
+    async function battleInvite() {
+        if (!userData) return alert('Сурагчийн харагдацад тулаан хийх боломжгүй.');
+        const to = document.getElementById('bt-opp').value;
+        const mode = Number(document.getElementById('bt-mode').value);
+        if (!to) return alert('Өрсөлдөгчөө сонгоно уу.');
+        const id = 'b' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+        const doc = { bType: 'battle', id, bFrom: myMail(), bTo: to, fromName: currentUser.name, toName: nameOf(to), status: 'invited', mode,
+            qs: makeBattleQuestions(mode, B.cfg.qCount || 10), created: Date.now(), ansA: [], ansB: [], doneA: 0, doneB: 0 };
+        try { await bdoc(id).set(doc); B.docs[id] = doc; B.waiting = id; renderBattle(); }
+        catch (e) { alert('Урилга илгээж чадсангүй. Интернэт эсвэл Firebase-ийн эрхийг шалгана уу.'); console.warn(e); }
+    }
+    async function battleAccept(id) {
+        await bdoc(id).update({ status: 'active', startAt: Date.now() });
+        B.docs[id].status = 'active';
+        openBattle(id);
+    }
+    async function battleDecline(id) { await bdoc(id).update({ status: 'declined' }); }
+    async function battleCancel(id) { if (confirm('Урилгыг цуцлах уу?')) await bdoc(id).update({ status: 'cancelled', cancelledBy: myMail() }); }
+    function openBattle(id) {
+        const d = B.docs[id];
+        if (!d) return;
+        const side = d.bFrom === myMail() ? 'a' : 'b';
+        const have = (d['ans' + side.toUpperCase()] || []).length;
+        B.play = { id, side, idx: have, locked: false, t0: Date.now() };
+        showScreen('battle-play');
+    }
+
+    const keyOf = side => 'ans' + side.toUpperCase();
+    const doneKey = side => 'done' + side.toUpperCase();
+    function tally(arr) { return (arr || []).reduce((s, x) => { const [ok, ms] = x.split(':').map(Number); return { c: s.c + ok, t: s.t + ms }; }, { c: 0, t: 0 }); }
+    function winnerOf(d) {
+        const a = tally(d.ansA), b = tally(d.ansB);
+        if (a.c !== b.c) return a.c > b.c ? 'a' : 'b';
+        if (a.t !== b.t) return a.t < b.t ? 'a' : 'b';
+        return 'draw';
+    }
+    const isFinished = d => d.status === 'active' && d.doneA && d.doneB;
+
+    function renderPlay() {
+        const root = document.getElementById('screen-battle-play');
+        const p = B.play;
+        if (!root || !p) return;
+        const d = B.docs[p.id];
+        const back = `<button onclick="showScreen('battle')" class="bg-white border border-slate-200 text-slate-600 px-4 py-2 rounded-xl text-sm font-bold hover:bg-slate-50">&larr; Тулааны цэс</button>`;
+        if (!d) { root.innerHTML = back + '<div class="bg-white rounded-2xl p-8 text-center text-slate-400">Тулаан олдсонгүй (багш устгасан байж болзошгүй)</div>'; return; }
+        if (d.status === 'cancelled') { root.innerHTML = back + '<div class="bg-white rounded-2xl p-8 text-center text-rose-600 font-bold">Тулааныг цуцалсан байна.</div>'; return; }
+        const opp = p.side === 'a' ? 'b' : 'a';
+        const mine = d[keyOf(p.side)] || [], theirs = d[keyOf(opp)] || [];
+        const total = d.qs.length;
+        const oppName = p.side === 'a' ? d.toName : d.fromName;
+        const hud = `<div id="bp-hud" class="bg-white rounded-2xl border border-slate-100 shadow-sm p-4 grid grid-cols-2 gap-3 text-center">
+            <div><div class="text-xs font-bold text-indigo-500 uppercase">Та</div><div class="text-2xl font-extrabold text-indigo-700">${tally(mine).c}</div><div class="text-xs text-slate-400">${mine.length} / ${total}</div></div>
+            <div><div class="text-xs font-bold text-rose-500 uppercase">${esc(oppName)}</div><div class="text-2xl font-extrabold text-rose-600">${tally(theirs).c}</div><div class="text-xs text-slate-400">${theirs.length} / ${total}</div></div></div>`;
+        // HUD-ийг л шинэчлэх (асуулт дундуур дахин зурахгүй)
+        if (arguments[0] === true && mine.length < total) {
+            const h = document.getElementById('bp-hud');
+            if (h) { h.outerHTML = hud; return; }
+        }
+        if (mine.length >= total) {
+            let body;
+            if (isFinished(d)) {
+                const w = winnerOf(d), me = tally(mine), th = tally(theirs);
+                const title = w === 'draw' ? '🤝 Тэнцлээ' : w === p.side ? '🏆 Та хожлоо!' : '😔 Энэ удаа ялагдлаа';
+                body = `<div class="text-center space-y-3"><div class="text-4xl font-extrabold">${title}</div>
+                    <div class="text-slate-600 font-semibold">Та ${me.c} / ${total} (${(me.t / 1000).toFixed(1)} сек) · ${esc(oppName)} ${th.c} / ${total} (${(th.t / 1000).toFixed(1)} сек)</div>
+                    <p class="text-xs text-slate-400">Оноо тэнцвэл хугацаа бага нь хожно.</p></div>`;
+            } else body = `<div class="text-center space-y-2"><div class="text-4xl">⏳</div><div class="font-bold text-slate-700">Та дуусгалаа. ${esc(oppName)}-ийг хүлээж байна…</div><div class="text-sm text-slate-500">Таны оноо: ${tally(mine).c} / ${total}</div></div>`;
+            root.innerHTML = back + hud + `<div class="bg-white rounded-3xl border border-slate-100 shadow-xl p-8">${body}</div>`;
+            return;
+        }
+        const q = d.qs[p.idx];
+        const w = wordById[q.w];
+        const prompt = q.m === 2 ? w.mn : w.accent;
+        const sub = q.m === 6 ? 'Выберите род' : q.m === 1 ? 'Выберите монгольский перевод' : 'Выберите русский перевод';
+        p.t0 = Date.now(); p.locked = false;
+        root.innerHTML = back + hud + `<div class="bg-white rounded-3xl border border-slate-100 shadow-xl p-6 sm:p-10 text-center space-y-6">
+            <div class="text-sm font-bold text-slate-400">Асуулт ${p.idx + 1} / ${total}</div>
+            <h2 class="text-4xl sm:text-5xl font-extrabold text-slate-900 font-comfortaa break-words">${esc(prompt)}</h2>
+            <p class="text-sm text-slate-400 font-semibold">${sub}</p>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">${q.o.map((o, k) => `<button data-k="${k}" onclick="battlePick(${k})" class="p-5 rounded-2xl border-2 border-slate-100 bg-slate-50/50 hover:bg-indigo-50/50 hover:border-indigo-300 font-bold text-slate-700 transition text-lg btn-bounce shadow-sm">${esc(o)}</button>`).join('')}</div>
+            <button onclick="battleForfeit()" class="text-xs font-bold text-slate-400 hover:text-rose-600">Тулаанаас гарах</button></div>`;
+    }
+    function battlePick(k) {
+        const p = B.play;
+        if (!p || p.locked) return;
+        const d = B.docs[p.id];
+        const q = d.qs[p.idx];
+        p.locked = true;
+        const ok = q.o[k] === q.c ? 1 : 0;
+        const ms = Math.min(60000, Date.now() - p.t0);
+        document.querySelectorAll('#screen-battle-play button[data-k]').forEach(b => {
+            b.disabled = true;
+            const i = Number(b.dataset.k);
+            if (q.o[i] === q.c) b.className = 'p-5 rounded-2xl border-2 bg-emerald-500 text-white border-emerald-600 font-bold text-lg';
+            else if (i === k) b.className = 'p-5 rounded-2xl border-2 bg-rose-500 text-white border-rose-600 font-bold text-lg';
+        });
+        const arr = (d[keyOf(p.side)] || []).concat([`${ok}:${ms}`]);
+        d[keyOf(p.side)] = arr;
+        const done = arr.length >= d.qs.length ? 1 : 0;
+        d[doneKey(p.side)] = done;
+        bdoc(p.id).update({ [keyOf(p.side)]: arr, [doneKey(p.side)]: done }).catch(e => console.warn(e));
+        setTimeout(() => { if (B.play && B.play.id === p.id) { p.idx++; renderPlay(); } }, 700);
+    }
+    function battleForfeit() {
+        const p = B.play;
+        if (!p || !confirm('Гарвал үлдсэн асуултууд буруу гэж тооцогдоно. Гарах уу?')) return;
+        const d = B.docs[p.id];
+        const arr = (d[keyOf(p.side)] || []).slice();
+        while (arr.length < d.qs.length) arr.push('0:0');
+        d[keyOf(p.side)] = arr; d[doneKey(p.side)] = 1;
+        bdoc(p.id).update({ [keyOf(p.side)]: arr, [doneKey(p.side)]: 1 }).catch(() => {});
+        renderPlay();
+    }
+
+    // --- тулааны цэс (сурагч) ---
+    function winTable() {
+        const st = {};
+        studentsOnly().forEach(s => { st[s.email] = { w: 0, p: 0, d: 0 }; });
+        Object.values(B.docs).filter(isFinished).forEach(d => {
+            const w = winnerOf(d);
+            [['a', d.bFrom], ['b', d.bTo]].forEach(([side, e]) => {
+                if (!st[e]) return;
+                st[e].p++;
+                if (w === 'draw') st[e].d++; else if (w === side) st[e].w++;
+            });
+        });
+        return Object.keys(st).map(e => ({ e, ...st[e] })).filter(r => r.p).sort((a, b) => b.w - a.w || a.p - b.p);
+    }
+    const winTableHtml = () => {
+        const rows = winTable();
+        return `<div class="bg-white rounded-3xl border border-orange-200 shadow-md overflow-hidden"><div class="p-4 bg-orange-50 border-b border-orange-100 font-extrabold text-orange-900">🏆 Тулааны тэргүүлэгчид</div>
+            <table class="w-full text-sm"><tbody class="divide-y divide-slate-100">${rows.map((r, i) => `<tr class="${r.e === myMail() ? 'bg-indigo-50' : ''}"><td class="p-3 text-center font-extrabold w-14">${medal(i + 1)}</td>
+                <td class="p-3 font-bold text-slate-800">${esc(nameOf(r.e))}</td><td class="p-3 text-center text-xs text-slate-500">${r.p} тулаан</td><td class="p-3 text-right font-extrabold text-orange-700">${r.w} хожил</td></tr>`).join('') || '<tr><td class="p-4 text-slate-400">Хараахан дууссан тулаан алга</td></tr>'}</tbody></table></div>`;
+    };
+    function statusLine(d) {
+        const me = myMail(), mineSide = d.bFrom === me ? 'a' : 'b';
+        const opp = d.bFrom === me ? d.toName : d.fromName;
+        const mode = `${esc(BATTLE_MODES[d.mode])} · ${d.qs.length} асуулт`;
+        let right = '';
+        if (d.status === 'invited') right = d.bFrom === me
+            ? `<span class="text-xs font-bold text-slate-500">Хариу хүлээж байна</span> <button onclick="battleCancel('${d.id}')" class="text-xs font-bold text-rose-600 ml-2">Цуцлах</button>`
+            : `<button onclick="battleAccept('${d.id}')" class="bg-emerald-500 hover:bg-emerald-600 text-white font-bold px-4 py-2 rounded-xl text-sm">Зөвшөөрөх ⚔️</button> <button onclick="battleDecline('${d.id}')" class="bg-white border border-slate-200 text-slate-600 font-bold px-3 py-2 rounded-xl text-sm">Татгалзах</button>`;
+        else if (d.status === 'active' && !isFinished(d)) {
+            const doneMine = mineSide === 'a' ? d.doneA : d.doneB;
+            right = doneMine ? '<span class="text-xs font-bold text-amber-600">Нөгөө тал дуусгахыг хүлээж байна</span>' : `<button onclick="openBattle('${d.id}')" class="bg-orange-500 hover:bg-orange-600 text-white font-bold px-4 py-2 rounded-xl text-sm">Тулаанд орох</button>`;
+        } else if (isFinished(d)) {
+            const w = winnerOf(d);
+            right = `<span class="font-extrabold ${w === 'draw' ? 'text-slate-600' : w === mineSide ? 'text-emerald-600' : 'text-rose-600'}">${w === 'draw' ? 'Тэнцсэн' : w === mineSide ? 'Хожсон' : 'Ялагдсан'} · ${tally(d.ansA).c}:${tally(d.ansB).c}</span>`;
+        } else right = `<span class="text-xs font-bold text-slate-400">${{ declined: 'Татгалзсан', cancelled: 'Цуцлагдсан' }[d.status] || d.status}</span>`;
+        return `<div class="flex flex-wrap items-center justify-between gap-3 bg-white rounded-xl p-3 border border-slate-100"><div><div class="font-bold text-slate-800">${esc(opp)}</div><div class="text-xs text-slate-500">${mode}</div></div><div>${right}</div></div>`;
+    }
+    function renderBattle() {
+        const root = document.getElementById('screen-battle');
+        if (!root) return;
+        const head = `<div class="flex justify-between items-start gap-3"><div><h2 class="text-2xl sm:text-3xl font-extrabold text-slate-900 font-comfortaa">⚔️ Халз тулаан</h2>
+            <p class="text-xs sm:text-sm text-slate-500 mt-1">Ангийн хүүхдээ урьж, ижил асуултад хэн түргэн, зөв хариулахаар өрсөлдөнө. Бүх тулааныг багш хянана.</p></div>
+            <button onclick="showScreen('home')" class="shrink-0 bg-white border border-slate-200 text-slate-600 px-4 py-2 rounded-xl text-sm font-bold hover:bg-slate-50">&larr; Буцах</button></div>`;
+        if (!userData) { root.innerHTML = head + '<div class="bg-amber-50 border border-amber-200 rounded-2xl p-6 text-amber-900 font-bold">Сурагчийн харагдацад тулаан идэвхгүй.</div>'; return; }
+        if (!cloudOK()) { root.innerHTML = head + '<div class="bg-amber-50 border border-amber-200 rounded-2xl p-6 text-amber-900 font-bold">Тулаан нь Firebase холболт шаарддаг. Одоо холбогдоогүй байна.</div>'; return; }
+        const me = myMail();
+        const modes = (B.cfg.modes && B.cfg.modes.length ? B.cfg.modes : [1, 2, 6]);
+        const opps = studentsOnly().filter(s => s.email !== me);
+        const mineAll = Object.values(B.docs).filter(d => d.bFrom === me || d.bTo === me).sort((a, b) => b.created - a.created);
+        const live = mineAll.filter(d => d.status === 'invited' || (d.status === 'active' && !isFinished(d)));
+        const past = mineAll.filter(d => !live.includes(d)).slice(0, 10);
+        const form = B.cfg.enabled ? `<div class="bg-white rounded-3xl border border-orange-200 shadow-md p-5 space-y-3"><h3 class="font-extrabold text-slate-800">Шинэ тулаан эхлүүлэх</h3>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <select id="bt-opp" class="px-4 py-3 rounded-xl border-2 border-slate-200 font-semibold outline-none focus:border-orange-500"><option value="">Өрсөлдөгч сонгох…</option>${opps.map(s => `<option value="${esc(s.email)}">${esc(s.name)}</option>`).join('')}</select>
+                <select id="bt-mode" class="px-4 py-3 rounded-xl border-2 border-slate-200 font-semibold outline-none focus:border-orange-500">${modes.map(m => `<option value="${m}">${esc(BATTLE_MODES[m])}</option>`).join('')}</select>
+                <button onclick="battleInvite()" class="bg-orange-500 hover:bg-orange-600 text-white font-bold py-3 rounded-xl shadow">⚔️ Урих (${B.cfg.qCount} асуулт)</button></div></div>`
+            : '<div class="bg-slate-100 border border-slate-200 rounded-2xl p-5 text-slate-600 font-bold">Багш тулааныг одоогоор түр хаасан байна.</div>';
+        root.innerHTML = head + form +
+            `<div class="space-y-2"><h3 class="font-extrabold text-slate-700">Идэвхтэй урилга, тулаан</h3>${live.map(statusLine).join('') || '<div class="text-slate-400 text-sm">Одоогоор алга</div>'}</div>` +
+            `<div class="space-y-2"><h3 class="font-extrabold text-slate-700">Сүүлийн тулаанууд</h3>${past.map(statusLine).join('') || '<div class="text-slate-400 text-sm">Алга</div>'}</div>` + winTableHtml();
+    }
+
+    // --- багшийн хяналт ---
+    function renderBattleAdmin() {
+        const root = document.getElementById('screen-battle-admin');
+        if (!root) return;
+        const head = `<div class="flex flex-wrap justify-between items-start gap-3"><div><h2 class="text-2xl sm:text-3xl font-extrabold text-slate-900 font-comfortaa">⚔️ Тулааны хяналт</h2>
+            <p class="text-xs sm:text-sm text-slate-500 mt-1">Бүх урилга, тулаан, үр дүнг хянаж, цуцлах, устгах, тохиргоо өөрчилнө</p></div></div>`;
+        if (!cloudOK()) { root.innerHTML = head + '<div class="bg-amber-50 border border-amber-200 rounded-2xl p-6 text-amber-900 font-bold">Firebase холбогдоогүй тул тулааны мэдээлэл алга.</div>'; return; }
+        const c = B.cfg;
+        const cfg = `<div class="bg-white rounded-3xl border border-slate-100 shadow-md p-5 space-y-4"><h3 class="font-extrabold text-slate-800">Тохиргоо</h3>
+            <label class="flex items-center gap-2 font-bold text-slate-700"><input type="checkbox" id="bc-enabled" ${c.enabled ? 'checked' : ''} style="width:1.15rem;height:1.15rem;accent-color:#ea580c"> Сурагчид тулаан хийж болно</label>
+            <div class="flex flex-wrap items-center gap-3"><span class="text-sm font-bold text-slate-500">Асуултын тоо:</span>
+                <select id="bc-count" class="px-3 py-2 rounded-xl border-2 border-slate-200 font-semibold">${[5, 10, 15, 20].map(n => `<option value="${n}" ${c.qCount === n ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
+            <div><div class="text-sm font-bold text-slate-500 mb-1">Зөвшөөрөх дасгал:</div><div class="flex flex-wrap gap-3">${Object.keys(BATTLE_MODES).map(m => `<label class="flex items-center gap-2 text-sm font-semibold text-slate-700"><input type="checkbox" name="bc-mode" value="${m}" ${(c.modes || []).includes(Number(m)) ? 'checked' : ''} style="width:1.1rem;height:1.1rem;accent-color:#ea580c"> ${esc(BATTLE_MODES[m])}</label>`).join('')}</div></div>
+            <button onclick="battleSaveCfg()" class="bg-orange-500 hover:bg-orange-600 text-white font-bold px-5 py-2.5 rounded-xl">Хадгалах</button></div>`;
+        const list = Object.values(B.docs).sort((a, b) => b.created - a.created);
+        const stLabel = d => isFinished(d) ? '<span class="text-emerald-600 font-bold">Дууссан</span>' : { invited: '<span class="text-slate-500 font-bold">Урьсан</span>', active: '<span class="text-orange-600 font-bold">Явагдаж байна</span>', declined: '<span class="text-slate-400 font-bold">Татгалзсан</span>', cancelled: '<span class="text-rose-500 font-bold">Цуцлагдсан</span>' }[d.status] || d.status;
+        const rows = list.map(d => {
+            const a = tally(d.ansA), b = tally(d.ansB), fin = isFinished(d), w = fin ? winnerOf(d) : null;
+            return `<tr><td class="p-3 text-slate-500 whitespace-nowrap">${fmtDate(d.created)}</td>
+                <td class="p-3 font-bold ${w === 'a' ? 'text-emerald-600' : 'text-slate-800'}">${esc(d.fromName)}</td><td class="p-3 font-bold ${w === 'b' ? 'text-emerald-600' : 'text-slate-800'}">${esc(d.toName)}</td>
+                <td class="p-3 text-xs text-slate-600">${esc(BATTLE_MODES[d.mode])}</td>
+                <td class="p-3 text-center font-bold whitespace-nowrap">${a.c} : ${b.c} <span class="text-xs text-slate-400">(${(d.ansA || []).length}/${(d.ansB || []).length} · ${d.qs.length})</span></td>
+                <td class="p-3 text-center">${stLabel(d)}${w === 'draw' ? ' · тэнцсэн' : ''}</td>
+                <td class="p-3 whitespace-nowrap">${d.status === 'invited' || (d.status === 'active' && !fin) ? `<button onclick="battleAdminCancel('${d.id}')" class="text-xs font-bold text-amber-700 mr-2">Цуцлах</button>` : ''}<button onclick="battleAdminDelete('${d.id}')" class="text-xs font-bold text-rose-600">Устгах</button></td></tr>`;
+        }).join('');
+        root.innerHTML = head + cfg + `<div class="bg-white rounded-3xl border border-slate-100 shadow-md overflow-hidden"><div class="p-4 bg-slate-50/60 border-b border-slate-100 flex justify-between items-center"><h3 class="font-bold text-slate-800">Бүх тулаан (${list.length})</h3>
+            <button onclick="battleClearFinished()" class="text-xs font-bold bg-white border border-rose-200 text-rose-600 px-3 py-1.5 rounded-lg hover:bg-rose-50">Дууссан, цуцалсныг цэвэрлэх</button></div>
+            <div class="overflow-x-auto"><table class="w-full text-left text-sm"><thead class="bg-slate-100/70 text-slate-500 uppercase text-xs"><tr><th class="p-3">Огноо</th><th class="p-3">Урьсан</th><th class="p-3">Урисан</th><th class="p-3">Дасгал</th><th class="p-3 text-center">Оноо</th><th class="p-3 text-center">Төлөв</th><th class="p-3"></th></tr></thead>
+            <tbody class="divide-y divide-slate-100">${rows || '<tr><td class="p-4 text-slate-400" colspan="7">Тулаан хараахан хийгдээгүй</td></tr>'}</tbody></table></div></div>` + winTableHtml();
+    }
+    async function battleSaveCfg() {
+        const cfg = {
+            enabled: document.getElementById('bc-enabled').checked,
+            qCount: Number(document.getElementById('bc-count').value),
+            modes: [...document.querySelectorAll('input[name="bc-mode"]:checked')].map(i => Number(i.value))
+        };
+        if (!cfg.modes.length) return alert('Хамгийн багадаа нэг дасгал сонгоно уу.');
+        try { await bcfgDoc().set(cfg); B.cfg = cfg; alert('Хадгаллаа.'); renderBattleAdmin(); } catch (e) { alert('Хадгалж чадсангүй.'); }
+    }
+    async function battleAdminCancel(id) { if (confirm('Энэ тулааныг цуцлах уу?')) await bdoc(id).update({ status: 'cancelled', cancelledBy: 'teacher' }); }
+    async function battleAdminDelete(id) { if (confirm('Тулааныг устгах уу?')) { try { await bdoc(id).delete(); delete B.docs[id]; renderBattleAdmin(); } catch (e) { alert('Устгаж чадсангүй.'); } } }
+    async function battleClearFinished() {
+        const ids = Object.values(B.docs).filter(d => isFinished(d) || ['declined', 'cancelled'].includes(d.status)).map(d => d.id);
+        if (!ids.length || !confirm(`${ids.length} тулааныг устгах уу? (Тэргүүлэгчдийн самбараас хасагдана)`)) return;
+        for (const id of ids) { try { await bdoc(id).delete(); delete B.docs[id]; } catch (e) {} }
+        renderBattleAdmin();
+    }
+
+    // inline onclick-д хэрэгтэй функцүүдийг глобал болгох
+    Object.assign(window, { battleInvite, battleAccept, battleDecline, battleCancel, openBattle, battlePick, battleForfeit,
+        battleSaveCfg, battleAdminCancel, battleAdminDelete, battleClearFinished });
+
+    // --- нэвтрэх / гарах холбоос ---
+    const _bus = beginUserSession;
+    beginUserSession = async function (user) { await _bus(user); startBattleListeners(); updateBattleBadge(); renderBattleBanner(); };
+    const _lo = doLogout;
+    doLogout = function () { stopBattleListeners(); B.play = null; B.waiting = null; _lo(); };
+})();
+
+</script>
 </body>
 </html>
