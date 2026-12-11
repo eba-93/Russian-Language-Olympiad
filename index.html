@@ -570,13 +570,11 @@
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
                 <div onclick="startQuiz(110)" class="bg-white p-6 rounded-2xl border border-slate-100 pixar-card cursor-pointer text-center">
-                    <div class="h-14 rounded-2xl bg-cyan-100 text-cyan-700 flex items-center justify-center font-bold text-lg mb-4">✍️ шко́ла → шко́лы</div>
                     <h3 class="font-bold text-slate-800 text-xl">Родительный падеж</h3>
                     <p class="text-slate-500 text-base font-bold mt-2">кого? чего?</p>
                     <p class="text-slate-400 text-xs font-semibold mt-3">30 дасгал: 10 м.р. · ср.р. + 10 ж.р. + 10 олон тоо</p>
                 </div>
                 <div onclick="startQuiz(120)" class="bg-white p-6 rounded-2xl border border-slate-100 pixar-card cursor-pointer text-center">
-                    <div class="h-14 rounded-2xl bg-violet-100 text-violet-700 flex items-center justify-center font-bold text-lg mb-4">✍️ шко́ла → шко́ле</div>
                     <h3 class="font-bold text-slate-800 text-xl">Дательный падеж</h3>
                     <p class="text-slate-500 text-base font-bold mt-2">кому? чему?</p>
                     <p class="text-slate-400 text-xs font-semibold mt-3">30 дасгал: 10 м.р. · ср.р. + 10 ж.р. + 10 олон тоо</p>
@@ -1603,6 +1601,7 @@
             document.querySelectorAll('main > div').forEach(div => div.classList.add('hidden'));
             const target = document.getElementById(`screen-${screenId}`);
             if (target) target.classList.remove('hidden');
+            if (typeof curScreen !== 'undefined' && curScreen !== screenId) { curScreen = screenId; if (screenId !== 'quiz') pushPresence(); }
 
             if (screenId === 'teacher') renderTeacher();
             else if (screenId === 'stats') renderStatsScreen();
@@ -2558,6 +2557,15 @@
                 }
                 return true;
             },
+            // Зөвхөн цөөн талбарыг (төлөв, хугацаа) шинэчилнэ — бүх баримтыг дахин бичихгүй
+            async patch(email, fields) {
+                if (this.mode === 'cloud') {
+                    try { await this.db.collection('students').doc(email).set(JSON.parse(JSON.stringify(fields)), { merge: true }); return true; }
+                    catch (e) { console.warn('Төлөв хадгалах алдаа:', e); return false; }
+                }
+                if (userData && userData.email === email) { try { localStorage.setItem('ru_user_' + email, JSON.stringify(userData)); } catch (e) {} }
+                return true;
+            },
             // Шалгалтуудыг students цуглуулгын тусгай баримтад хадгална (тусдаа цуглуулга үүсгэх шаардлагагүй)
             async getExams() {
                 if (this.mode === 'cloud') {
@@ -2626,6 +2634,9 @@
                 if (userData.logins.length > 300) userData.logins = userData.logins.slice(-300);
                 userData.lastLogin = Date.now();
                 userData.lastActive = Date.now();
+                userData.firstLogin = firstSeen(userData) || userData.firstLogin;
+                userData.now = null; userData.hid = 0;
+                userData.ping = Date.now(); lastInput = Date.now(); lastTick = Date.now();
                 userStats = userData.stats || {};
                 ensureStats();
                 userData.stats = userStats;
@@ -2647,6 +2658,7 @@
 
         function doLogout() {
             endSession(false);
+            if (userData) { tickUsage(); userData.now = null; userData.ping = 0; }
             persistNow();
             try { localStorage.removeItem('ru_session_email'); } catch (e) {}
             currentUser = null; userData = null; userStats = {}; ensureStats();
@@ -2660,6 +2672,12 @@
         function beginSession(mode, exam) {
             if (!userData) return;
             currentSession = { mode, start: Date.now(), a: [], total: quizQuestions.length, exam: exam || null };
+            let label = MODE_NAMES[mode] || String(mode);
+            if (exam) {
+                const ex = (examList || []).find(e => e.id === exam.id);
+                label = (exam.kind === 'main' ? 'Шалгалт' : 'Дахин шалгалт') + (ex ? ': ' + ex.title : '');
+            }
+            setNow({ k: exam ? 'exam' : 'quiz', label, i: 0, n: quizQuestions.length });
             if (exam && exam.kind === 'main') {
                 // шалгалт эхэлмэгц бүртгэнэ (хуудсыг дахин ачаалж дахин эхлэх боломжгүй)
                 userData.exams = userData.exams || {};
@@ -2674,12 +2692,14 @@
             const sec = Math.min(120, Math.max(1, Math.round((Date.now() - qStart) / 1000)));
             currentSession.a.push(currentSession.exam ? [id, ok ? 1 : 0, sec, currentQuizMode] : [id, ok ? 1 : 0, sec]);
             userData.lastActive = Date.now();
+            if (userData.now) userData.now.i = currentSession.a.length;
         }
         function endSession(completed) {
             if (!currentSession) return;
             const s = currentSession;
             currentSession = null;
             if (!userData) return;
+            if (userData.now && userData.now.k !== 'b') setNow(null);
             if (s.exam) {
                 const rec = userData.exams && userData.exams[s.exam.id];
                 if (rec) {
@@ -2705,8 +2725,80 @@
             userData.lastActive = Date.now();
             persistSoon();
         }
-        window.addEventListener('pagehide', () => { endSession(false); persistNow(); });
-        document.addEventListener('visibilitychange', () => { if (document.hidden) persistNow(); });
+        window.addEventListener('pagehide', () => { endSession(false); if (userData) { tickUsage(); userData.now = null; userData.ping = 0; } persistNow(); });
+        document.addEventListener('visibilitychange', () => {
+            if (!trackingOn()) return;
+            tickUsage();
+            userData.hid = document.hidden ? 1 : 0;
+            if (document.hidden) persistNow();
+            else { lastInput = Date.now(); pushPresence(); }
+        });
+
+        // ---------- Апп-д зарцуулсан хугацаа + одоогийн төлөв ----------
+        // appSec: апп нээлттэй, сурагч сүүлийн 3 минутад идэвхтэй байсан хугацаа (сек)
+        // now: яг одоо хийж буй дасгал { k, label, i, n, t } · ping: сүүлийн дохио · hid: өөр цонх руу шилжсэн
+        const IDLE_MS = 3 * 60000, PING_MS = 20000, ONLINE_MS = 75000;
+        const SCREEN_MN = { home: 'Нүүр хуудас', stats: 'Миний статистик', verbs: 'Үйл үгийн цэс', padezhi: 'Падежийн цэс', vocab: 'Словарь үзэж байна',
+            exams: 'Шалгалтын цэс', 'error-menu': 'Алдааны цэс', result: 'Дасгалын үр дүн харж байна', quiz: 'Дасгал', battle: 'Тулааны цэс', 'battle-play': 'Тулаан' };
+        var curScreen = 'home', lastInput = Date.now(), lastTick = Date.now();   // var: showScreen эрт дуудагдахад алдаа гаргахгүй
+        ['pointerdown', 'keydown', 'touchstart', 'scroll', 'mousemove'].forEach(ev => document.addEventListener(ev, () => { lastInput = Date.now(); }, { passive: true }));
+        const dayKey = ts => { const d = new Date(ts); return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`; };
+        function trackingOn() { return !!(userData && currentUser && currentUser.role === 'student'); }
+        function tickUsage() {
+            const now = Date.now(), dt = now - lastTick;
+            lastTick = now;
+            if (!trackingOn() || document.hidden || now - lastInput > IDLE_MS) return;
+            const add = Math.min(dt, 60000) / 1000;
+            userData.appSec = Math.round(((userData.appSec || 0) + add) * 10) / 10;
+            const days = userData.appDays || (userData.appDays = {});
+            const k = dayKey(now);
+            days[k] = Math.round(((days[k] || 0) + add) * 10) / 10;
+            const keys = Object.keys(days).sort();
+            if (keys.length > 60) keys.slice(0, keys.length - 60).forEach(x => delete days[x]);
+        }
+        function pushPresence() {
+            if (!trackingOn()) return;
+            tickUsage();
+            if (!document.hidden) userData.ping = Date.now();
+            Backend.patch(userData.email, {
+                appSec: userData.appSec || 0, appDays: userData.appDays || {}, now: userData.now || null,
+                ping: userData.ping || 0, hid: userData.hid || 0, inp: lastInput, scr: curScreen, lastActive: userData.lastActive || 0
+            });
+        }
+        function setNow(info) {
+            if (!trackingOn()) return;
+            userData.now = info ? Object.assign({ t: Date.now() }, info) : null;
+            pushPresence();
+        }
+        setInterval(() => { if (trackingOn() && !document.hidden) pushPresence(); }, PING_MS);
+        // Хамгийн анх нэвтэрсэн огноо (хуучин өгөгдөлд firstLogin дутуу байж болох тул бүх бичлэгээс хамгийн эртийг авна)
+        function firstSeen(d) {
+            if (!d) return 0;
+            const ts = [d.firstLogin, ...(d.logins || []), ...(d.sessions || []).map(s => s.t)];
+            Object.values(d.exams || {}).forEach(r => { if (r.main) ts.push(r.main.t); (r.retakes || []).forEach(t => ts.push(t.t)); });
+            const ok = ts.filter(t => typeof t === 'number' && t > 1500000000000);
+            return ok.length ? Math.min(...ok) : 0;
+        }
+        // Нийт зарцуулсан хугацаа: шинэ хэмжилт (appSec) байхгүй хуучин өгөгдөлд дасгал, шалгалтын хугацааг нийлүүлнэ
+        function totalAppSec(d) {
+            if (!d) return 0;
+            let practice = (d.sessions || []).reduce((x, s) => x + (s.sec || 0), 0);
+            Object.values(d.exams || {}).forEach(r => { if (r.main) practice += r.main.sec || 0; (r.retakes || []).forEach(t => { practice += t.sec || 0; }); });
+            return Math.max(d.appSec || 0, practice);
+        }
+        // Багшид харагдах төлөв
+        function liveStatus(d) {
+            if (!d) return { dot: '⚪', text: 'Хараахан нэвтрээгүй', on: false };
+            const now = Date.now(), fresh = d.ping && now - d.ping < ONLINE_MS;
+            if (!fresh) return { dot: '⚪', text: 'Офлайн', sub: 'сүүлд идэвхтэй: ' + fmtAgo(Math.max(d.lastActive || 0, d.ping || 0, d.lastLogin || 0)), on: false };
+            if (d.hid) return { dot: '🟠', text: 'Апп нээлттэй, өөр цонхонд байна', sub: d.now ? 'Нээлттэй үлдсэн: ' + d.now.label : '', on: true };
+            const idle = d.inp && now - d.inp > IDLE_MS ? ' · ' + Math.floor((now - d.inp) / 60000) + ' мин хөдөлгөөнгүй' : '';
+            if (d.now) {
+                const prog = d.now.n ? ` (${Math.min(d.now.i || 0, d.now.n)}/${d.now.n})` : '';
+                return { dot: idle ? '🟡' : '🟢', text: d.now.label + prog, sub: 'эхэлснээс ' + fmtDur((now - (d.now.t || now)) / 1000) + idle, on: true };
+            }
+            return { dot: idle ? '🟡' : '🟢', text: 'Онлайн · ' + (SCREEN_MN[d.scr] || 'апп-д байна'), sub: idle ? idle.slice(3) : 'дасгал хийхгүй байна', on: true };
+        }
 
         // ---------- Багшийн самбар ----------
         const MODE_NAMES = {
@@ -2766,8 +2858,11 @@
             out.logins = (d.logins || []).length;
             out.loginList = (d.logins || []).slice().reverse();
             out.last = d.lastLogin || 0;
-            out.first = d.firstLogin || 0;
+            out.first = firstSeen(d);
             out.lastActive = d.lastActive || d.lastLogin || 0;
+            out.appSec = totalAppSec(d);
+            out.todaySec = (d.appDays || {})[dayKey(Date.now())] || 0;
+            out.live = liveStatus(d);
             (d.sessions || []).forEach(se => {
                 out.sessions++;
                 out.sec += se.sec; out.answers += se.n; out.correct += se.c;
@@ -2810,7 +2905,7 @@
             teacherTimer = setInterval(() => {
                 if (currentUser && currentUser.role === 'teacher' && !document.hidden) renderTeacher();
                 else clearInterval(teacherTimer);
-            }, 30000);
+            }, 20000);
         }
 
         function selectStudent(email) {
@@ -2826,7 +2921,8 @@
             const sums = students.map(st => ({ st, s: summarize(teacherCache[st.email]) }));
             if (!teacherSelected) teacherSelected = students[0].email;
 
-            const tot = sums.reduce((a, x) => ({ sec: a.sec + x.s.sec, n: a.n + x.s.answers, c: a.c + x.s.correct }), { sec: 0, n: 0, c: 0 });
+            const tot = sums.reduce((a, x) => ({ sec: a.sec + (x.s.appSec || 0), n: a.n + x.s.answers, c: a.c + x.s.correct }), { sec: 0, n: 0, c: 0 });
+            const onlineNow = sums.filter(x => x.s.has && x.s.live.on).length;
             // анги даяарх дасгал бүрийн хугацаа
             const modeAgg = {};
             sums.forEach(x => Object.keys(x.s.perMode).forEach(m => {
@@ -2850,10 +2946,10 @@
 
             const overviewRows = sums.map(({ st, s }) => `
                 <tr onclick="selectStudent('${st.email}')" class="cursor-pointer hover:bg-indigo-50/60 transition ${st.email === teacherSelected ? 'bg-indigo-50' : ''}">
-                    <td class="p-4 font-bold text-slate-800">${st.name}<div class="text-xs font-semibold text-slate-400">${st.email}</div></td>
+                    <td class="p-4 font-bold text-slate-800">${st.name}<div class="text-xs font-semibold text-slate-400">${st.email}</div>${s.has ? `<div class="text-xs font-semibold mt-1 ${s.live.on ? 'text-emerald-700' : 'text-slate-400'}">${s.live.dot} ${escH(s.live.text)}</div>` : ''}</td>
                     <td class="p-4">${s.has ? fmtDate(s.last) : '—'}<div class="text-xs text-slate-400">${fmtAgo(s.last)}</div></td>
                     <td class="p-4 text-center font-bold">${s.logins}</td>
-                    <td class="p-4 text-center">${fmtDur(s.sec)}</td>
+                    <td class="p-4 text-center">${fmtDur(s.appSec)}</td>
                     <td class="p-4 text-center font-bold">${s.sessions}</td>
                     <td class="p-4 text-center">${s.answers}</td>
                     <td class="p-4 text-center font-extrabold ${pct(s.correct, s.answers) >= 70 ? 'text-emerald-600' : 'text-amber-600'}">${s.answers ? pct(s.correct, s.answers) + '%' : '—'}</td>
@@ -2865,7 +2961,7 @@
                 ${modeBanner}
                 <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
                     ${[['👥', 'Сурагчийн тоо', students.length],
-                       ['🟢', 'Идэвхтэй сурагч', sums.filter(x => x.s.has).length + ' / ' + students.length],
+                       ['🟢', 'Яг одоо онлайн', onlineNow + ' / ' + students.length],
                        ['⏱', 'Нийт зарцуулсан хугацаа', fmtDur(tot.sec)],
                        ['🎯', 'Ангийн дундаж үнэлгээ', tot.n ? pct(tot.c, tot.n) + '%' : '—']]
                         .map(c => `<div class="bg-white p-5 rounded-2xl border border-slate-100 shadow-sm"><div class="text-2xl">${c[0]}</div><div class="text-xs font-bold text-slate-400 uppercase mt-1">${c[1]}</div><div class="text-xl font-extrabold text-slate-800 mt-1">${c[2]}</div></div>`).join('')}
@@ -2891,8 +2987,8 @@
                     <div class="p-5 bg-slate-50/60 border-b border-slate-100"><h3 class="font-bold text-slate-800 text-lg">Сурагчид <span class="text-sm font-semibold text-slate-400">· мөр дээр дарж дэлгэрэнгүйг харна</span></h3></div>
                     <div class="overflow-x-auto"><table class="w-full text-left text-sm">
                         <thead class="bg-slate-100/70 text-slate-500 uppercase text-xs"><tr>
-                            <th class="p-4">Сурагч</th><th class="p-4">Сүүлд хандсан</th><th class="p-4 text-center">Нэвтрэлт</th>
-                            <th class="p-4 text-center">Нийт хугацаа</th><th class="p-4 text-center">Дасгал</th><th class="p-4 text-center">Хариулт</th>
+                            <th class="p-4">Сурагч · төлөв</th><th class="p-4">Сүүлд хандсан</th><th class="p-4 text-center">Нэвтрэлт</th>
+                            <th class="p-4 text-center">Апп-д зарцуулсан</th><th class="p-4 text-center">Дасгал</th><th class="p-4 text-center">Хариулт</th>
                             <th class="p-4 text-center">Зөв %</th><th class="p-4 text-center">Тогтоосон үг</th><th class="p-4 text-center">Алдаатай үг</th>
                         </tr></thead>
                         <tbody class="divide-y divide-slate-100">${overviewRows}</tbody>
@@ -2967,7 +3063,6 @@
 
             const loginHtml = s.loginList.slice(0, 20).map(t => `<span class="inline-block bg-slate-100 text-slate-600 text-xs font-semibold px-2.5 py-1 rounded-lg">${fmtDate(t)}</span>`).join(' ');
 
-            const avgPerQ = s.answers ? s.sec / s.answers : 0;
             return `
             <div class="space-y-6">
                 <div class="bg-gradient-to-r from-indigo-600 to-purple-700 text-white rounded-3xl p-6 shadow-xl">
@@ -2975,8 +3070,13 @@
                     <h3 class="text-2xl font-extrabold font-comfortaa mt-1">${st.name}</h3>
                     <div class="text-indigo-100 text-sm">${st.email}</div>
                     <div class="grid grid-cols-2 lg:grid-cols-5 gap-3 mt-5">
-                        ${[['Сүүлд нэвтэрсэн', fmtDate(s.last)], ['Сүүлд идэвхтэй', fmtAgo(s.lastActive)], ['Нийт нэвтрэлт', s.logins], ['Анх нэвтэрсэн', fmtDate(s.first)], ['Дундаж хугацаа / асуулт', fmtDur(avgPerQ)]]
+                        <div class="bg-white/15 rounded-2xl p-3 col-span-2"><div class="text-xs text-indigo-100 font-bold uppercase">Төлөв</div>
+                            <div class="font-extrabold mt-0.5">${s.live.dot} ${escH(s.live.text)}</div>${s.live.sub ? `<div class="text-xs text-indigo-100 mt-0.5">${escH(s.live.sub)}</div>` : ''}</div>
+                        ${[['Сүүлд нэвтэрсэн', fmtDate(s.last)], ['Нийт нэвтрэлт', s.logins], ['Анх нэвтэрсэн', fmtDate(s.first)]]
                             .map(c => `<div class="bg-white/15 rounded-2xl p-3"><div class="text-xs text-indigo-100 font-bold uppercase">${c[0]}</div><div class="font-extrabold mt-0.5">${c[1]}</div></div>`).join('')}
+                        <div class="bg-white/15 rounded-2xl p-3 col-span-2 lg:col-span-5"><div class="text-xs text-indigo-100 font-bold uppercase">Апп-д нийт зарцуулсан цаг</div>
+                            <div class="text-2xl font-extrabold mt-0.5">${fmtDur(s.appSec)}</div>
+                            <div class="text-xs text-indigo-100 mt-0.5">Өнөөдөр: ${fmtDur(s.todaySec)} · үүнээс дасгал хийсэн: ${fmtDur(s.sec)}</div></div>
                     </div>
                 </div>
 
@@ -4679,6 +4779,9 @@
     const bcfgDoc = () => Backend.db.collection('students').doc('config-battle');
     const myMail = () => currentUser && currentUser.email;
     const nameOf = e => (ROSTER.find(r => r.email === e) || {}).name || e;
+    // Тулааны дасгалын нэр (багшийн зарласан тулаанд сэдэв нэмэгдэнэ)
+    const modeName = m => m === 'mix' ? 'Холимог дасгал' : (BATTLE_MODES[m] || MODE_NAMES[m] || String(m));
+    const modeLabel = d => modeName(d.mode) + (d.topics && d.topics.length ? ' · ' + d.topics.map(k => topicShort(k)).join(', ') : '');
 
     // --- DOM: товчнууд, дэлгэцүүд ---
     const navCls = 'px-4 py-2 rounded-xl font-bold text-sm transition flex items-center gap-1.5 border ';
@@ -4712,7 +4815,7 @@
             window.scrollTo({ top: 0, behavior: 'smooth' });
             return;
         }
-        if (id !== 'battle-play') B.play = null;
+        if (id !== 'battle-play') { B.play = null; if (userData && userData.now && userData.now.k === 'b') setNow(null); }
         _show(id);
         if (id === 'battle' && isStudentView()) renderBattle();
         if (id === 'battle-play') renderPlay();
@@ -4782,11 +4885,22 @@
             if (d.bTo === me && d.status === 'invited' && !B.seen[d.id]) {
                 B.seen[d.id] = 1;
                 const t = '⚔️ ' + d.fromName + ' тулаанд урилаа';
-                const b = (MODE_NAMES[d.mode] || '') + ' · ' + d.qs.length + ' асуулт';
+                const b = modeLabel(d) + ' · ' + d.qs.length + ' асуулт';
                 pingUser(t, b);
                 toast(t, b, [['Зөвшөөрөх', () => battleAccept(d.id), true], ['Харах', () => showScreen('battle')], ['Татгалзах', () => battleDecline(d.id)]], true);
             }
-            if (d.bFrom === me && prev && prev !== d.status) {
+            if (d.byTeacher && d.status === 'active' && (d.bFrom === me || d.bTo === me) && !B.seen[d.id]) {
+                B.seen[d.id] = 1;
+                const mineDone = d.bFrom === me ? d.doneA : d.doneB;
+                if (!mineDone) {
+                    const opp = d.bFrom === me ? d.toName : d.fromName;
+                    const t = '📣 Багш тулаан зарлалаа';
+                    const b = 'Өрсөлдөгч: ' + opp + ' · ' + modeLabel(d) + ' · ' + d.qs.length + ' асуулт';
+                    pingUser(t, b);
+                    toast(t, b, [['Тулаанд орох', () => openBattle(d.id), true], ['Дараа', () => {}]], true);
+                }
+            }
+            if (d.bFrom === me && prev && prev !== d.status && !d.byTeacher) {
                 if (d.status === 'declined') { pingUser('Тулаан', d.toName + ' татгалзлаа'); toast('😔 Татгалзлаа', d.toName + ' таны урилгыг татгалзлаа.'); }
                 if (d.status === 'cancelled') toast('Тулаан цуцлагдлаа', 'Багш эсвэл өрсөлдөгч цуцалсан.');
             }
@@ -4818,10 +4932,14 @@
         const box = document.getElementById('home-battle-banner');
         if (!box) return;
         const inv = isStudentView() && userData ? pendingFor() : [];
-        box.classList.toggle('hidden', !inv.length);
-        box.innerHTML = inv.length ? `<div class="bg-orange-50 border border-orange-200 rounded-2xl p-5 space-y-3"><div class="font-extrabold text-orange-800">⚔️ Танд тулааны урилга ирлээ</div>
-            ${inv.map(d => `<div class="flex flex-wrap items-center justify-between gap-3 bg-white rounded-xl p-3 border border-orange-100"><div class="font-bold text-slate-800">${esc(d.fromName)} <span class="text-xs text-slate-500 font-semibold">· ${esc(BATTLE_MODES[d.mode])} · ${d.qs.length} асуулт</span></div>
-            <button onclick="showScreen('battle')" class="bg-orange-500 hover:bg-orange-600 text-white font-bold px-4 py-2 rounded-xl text-sm">Харах &rarr;</button></div>`).join('')}</div>` : '';
+        const tb = isStudentView() && userData ? activeMine().filter(d => d.byTeacher) : [];
+        box.classList.toggle('hidden', !inv.length && !tb.length);
+        const tbHtml = tb.length ? `<div class="bg-indigo-50 border border-indigo-200 rounded-2xl p-5 space-y-3 mb-3"><div class="font-extrabold text-indigo-800">📣 Багш тулаан зарласан байна</div>
+            ${tb.map(d => `<div class="flex flex-wrap items-center justify-between gap-3 bg-white rounded-xl p-3 border border-indigo-100"><div class="font-bold text-slate-800">${esc(d.bFrom === myMail() ? d.toName : d.fromName)} <span class="text-xs text-slate-500 font-semibold">· ${esc(modeLabel(d))} · ${d.qs.length} асуулт</span></div>
+            <button onclick="openBattle('${d.id}')" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-4 py-2 rounded-xl text-sm">Тулаанд орох &rarr;</button></div>`).join('')}</div>` : '';
+        box.innerHTML = tbHtml + (inv.length ? `<div class="bg-orange-50 border border-orange-200 rounded-2xl p-5 space-y-3"><div class="font-extrabold text-orange-800">⚔️ Танд тулааны урилга ирлээ</div>
+            ${inv.map(d => `<div class="flex flex-wrap items-center justify-between gap-3 bg-white rounded-xl p-3 border border-orange-100"><div class="font-bold text-slate-800">${esc(d.fromName)} <span class="text-xs text-slate-500 font-semibold">· ${esc(modeLabel(d))} · ${d.qs.length} асуулт</span></div>
+            <button onclick="showScreen('battle')" class="bg-orange-500 hover:bg-orange-600 text-white font-bold px-4 py-2 rounded-xl text-sm">Харах &rarr;</button></div>`).join('')}</div>` : '');
     }
 
     // --- асуулт үүсгэх: бүх дасгалын төрөл ---
@@ -4880,16 +4998,19 @@
         }
         return null;
     }
-    function genVerbs(mode, n) {
+    function genVerbs(mode, n, pool) {
         const items = [];
-        verbs.forEach(v => {
+        (pool || verbs).forEach(v => {
             if (mode === 91 || mode === 92) {
                 if (v.nsv) items.push({ v, task: { form: v.nsv, asp: 'НСВ' } });
                 if (v.sv) items.push({ v, task: { form: v.sv, asp: 'СВ' } });
             } else if (mode === 93) v.pats.filter(p => p[2]).forEach(p => items.push({ v, task: { q: p[0], label: p[1], c: p[2] } }));
             else if (mode === 94) v.ex.forEach(e => items.push({ v, task: { sentence: e[0], answer: e[1], inf: e[2] } }));
         });
-        return shuffle(items).slice(0, n).map(({ v, task: t }) => {
+        return shuffle(items).slice(0, n).map(({ v, task: t }) => Object.assign(verbQ(mode, v, t), { w: v.id }));
+    }
+    function verbQ(mode, v, t) {
+        {
             if (mode === 94) return { t: 'x', k: 'ru', b: 'Вставьте глагол', p: t.sentence, s: 'Глагол «' + t.inf + '» — напишите нужную форму', a: [nz(t.answer)], show: t.sentence.replace('___', t.answer) };
             if (mode === 91) {
                 const d = pick3(verbs, 'mn', v.mn, x => !overlapsMeaning(x, v));
@@ -4903,7 +5024,40 @@
             const pool = t.label.includes('+') ? prepCaseLabels : bareCaseLabels;
             const others = Object.keys(pool).filter(c => c !== t.c).slice(0, 12);
             return { t: 'c', b: 'Управление', p: v.accent, s: 'Вопрос: ' + t.q + ' — выберите падеж (и предлог)', o: shuffle([t.label, ...shuffle(others).slice(0, 3).map(c => pool[c])]), c: t.label };
-        });
+        }
+    }
+    // --- сонгосон сэдвийн үгсээр асуулт (багшийн зарласан тулаан) ---
+    const NONVERB_MODES = [1, 2, 3, 4, 6, 7, 8, 101, 102, 103, 104];
+    function questionFor(w, m) {
+        if (m >= 91 && m <= 94) {
+            const v = verbs.find(x => x.id === w.id);
+            return v ? (genVerbs(m, 1, [v])[0] || null) : null;
+        }
+        if (w.pos === 'verb' && m !== 1 && m !== 3) return null;
+        if ((m === 6 || m === 7 || m === 8 || CASE_NAMES[m]) && (w.pos !== 'noun' || w.gender === 'мн.ч.')) return null;
+        const q = genOne(m, w);
+        if (q) q.w = w.id;
+        return q;
+    }
+    function makeTopicQuestions(keys, mode, n) {
+        const words = keys.flatMap(k => wordsByTopic[k] || []);
+        const out = [], used = new Set();
+        // Сэдэвт үг цөөн бол нэг үгийг өөр дасгалын төрлөөр дахин асууна (ижил үг+дасгал давтагдахгүй)
+        for (let pass = 0; pass < 6 && out.length < n; pass++) {
+            const before = out.length;
+            for (const w of shuffle(words)) {
+                const modes = mode === 'mix' ? shuffle(w.pos === 'verb' ? [91, 92, 93, 94, 1, 3] : NONVERB_MODES) : [mode];
+                for (const m of modes) {
+                    const key = w.id + ':' + m;
+                    if (used.has(key) && !(m >= 91 && m <= 94)) continue;
+                    const q = questionFor(w, m);
+                    if (q) { used.add(key); out.push(q); break; }
+                }
+                if (out.length >= n) break;
+            }
+            if (out.length === before) break;
+        }
+        return shuffle(out);
     }
     function makeBattleQuestions(mode, n) {
         if (mode >= 91 && mode <= 94) return genVerbs(mode, n);
@@ -4948,6 +5102,7 @@
         const have = (d['ans' + side.toUpperCase()] || []).length;
         B.play = { id, side, idx: have, locked: false, t0: Date.now() };
         showScreen('battle-play');
+        setNow({ k: 'b', label: 'Тулаан: ' + (side === 'a' ? d.toName : d.fromName) + '-тай · ' + modeLabel(d), i: have, n: d.qs.length });
     }
 
     const keyOf = side => 'ans' + side.toUpperCase();
@@ -5019,6 +5174,7 @@
         d[keyOf(p.side)] = arr;
         const done = arr.length >= d.qs.length ? 1 : 0;
         d[doneKey(p.side)] = done;
+        if (userData && userData.now && userData.now.k === 'b') { userData.now.i = arr.length; if (done) setNow(null); }
         bdoc(p.id).update({ [keyOf(p.side)]: arr, [doneKey(p.side)]: done }).catch(e => console.warn(e));
         const id = p.id;
         setTimeout(() => { if (B.play && B.play.id === id) { p.idx++; renderPlay(); } }, ok ? 700 : 1600);
@@ -5065,33 +5221,135 @@
         while (arr.length < d.qs.length) arr.push('0:0');
         d[keyOf(p.side)] = arr; d[doneKey(p.side)] = 1;
         bdoc(p.id).update({ [keyOf(p.side)]: arr, [doneKey(p.side)]: 1 }).catch(() => {});
+        if (userData && userData.now && userData.now.k === 'b') setNow(null);
         renderPlay();
     }
 
     // --- тулааны цэс (сурагч) ---
-    function winTable() {
+    // Тулааны статистик: хожил, хугацаа, дасгал, сэдэв, үг тус бүрээр
+    function battleStats() {
         const st = {};
-        studentsOnly().forEach(s => { st[s.email] = { w: 0, p: 0, d: 0 }; });
-        Object.values(B.docs).filter(isFinished).forEach(d => {
-            const w = winnerOf(d);
-            [['a', d.bFrom], ['b', d.bTo]].forEach(([side, e]) => {
-                if (!st[e]) return;
-                st[e].p++;
-                if (w === 'draw') st[e].d++; else if (w === side) st[e].w++;
+        studentsOnly().forEach(s => { st[s.email] = { e: s.email, w: 0, l: 0, d: 0, p: 0, ms: 0, q: 0, c: 0, modes: {}, topics: {}, words: {}, opps: {}, list: [] }; });
+        Object.values(B.docs).filter(isFinished).sort((a, b) => b.created - a.created).forEach(d => {
+            const win = winnerOf(d);
+            [['a', d.bFrom, d.bTo], ['b', d.bTo, d.bFrom]].forEach(([side, e, oe]) => {
+                const r = st[e];
+                if (!r) return;
+                const arr = d[keyOf(side)] || [];
+                const t = tally(arr);
+                const res = win === 'draw' ? 'd' : win === side ? 'w' : 'l';
+                r.p++; r[res]++; r.ms += t.t; r.c += t.c; r.q += d.qs.length;
+                const mk = String(d.mode);
+                const m = r.modes[mk] || (r.modes[mk] = { label: modeName(d.mode), p: 0, c: 0, n: 0 });
+                m.p++; m.c += t.c; m.n += d.qs.length;
+                const o = r.opps[oe] || (r.opps[oe] = { w: 0, l: 0, d: 0 }); o[res]++;
+                r.list.push({ d, res, c: t.c, n: d.qs.length, ms: t.t, opp: oe });
+                arr.forEach((x, i) => {
+                    const [ok, ms] = x.split(':').map(Number);
+                    if (!ok && !ms) return;                 // тулаанаас гарсны дараах хариулаагүй асуулт
+                    const q = d.qs[i];
+                    if (!q) return;
+                    const wd = q.w != null ? wordById[q.w] : null;
+                    if (wd) {
+                        const tk = topicKeyOf(wd);
+                        const tp = r.topics[tk] || (r.topics[tk] = { c: 0, n: 0 });
+                        tp.n++; tp.c += ok;
+                    }
+                    const nq = normQ(q);
+                    const label = wd ? wd.accent : (nq.show || nq.c || nq.p || '');
+                    const key = wd ? 'w' + q.w : 's' + label;
+                    const wr = r.words[key] || (r.words[key] = { label, mn: wd ? wd.mn : '', c: 0, x: 0 });
+                    if (ok) wr.c++; else wr.x++;
+                });
             });
         });
-        return Object.keys(st).map(e => ({ e, ...st[e] })).filter(r => r.p).sort((a, b) => b.w - a.w || a.p - b.p);
+        return st;
+    }
+    function winTable() {
+        const st = battleStats();
+        return Object.values(st).filter(r => r.p).sort((a, b) => b.w - a.w || a.p - b.p || (a.ms / a.p) - (b.ms / b.p));
     }
     const winTableHtml = () => {
         const rows = winTable();
-        return `<div class="bg-white rounded-3xl border border-orange-200 shadow-md overflow-hidden"><div class="p-4 bg-orange-50 border-b border-orange-100 font-extrabold text-orange-900">🏆 Тулааны тэргүүлэгчид</div>
-            <table class="w-full text-sm"><tbody class="divide-y divide-slate-100">${rows.map((r, i) => `<tr class="${r.e === myMail() ? 'bg-indigo-50' : ''}"><td class="p-3 text-center font-extrabold w-14">${medal(i + 1)}</td>
-                <td class="p-3 font-bold text-slate-800">${esc(nameOf(r.e))}</td><td class="p-3 text-center text-xs text-slate-500">${r.p} тулаан</td><td class="p-3 text-right font-extrabold text-orange-700">${r.w} хожил</td></tr>`).join('') || '<tr><td class="p-4 text-slate-400">Хараахан дууссан тулаан алга</td></tr>'}</tbody></table></div>`;
+        const body = rows.map((r, i) => {
+            const modes = Object.values(r.modes).sort((a, b) => b.p - a.p);
+            const topics = Object.keys(r.topics).sort((a, b) => r.topics[b].n - r.topics[a].n).slice(0, 3);
+            return `<tr class="${r.e === myMail() ? 'bg-indigo-50' : ''}">
+                <td class="p-3 text-center font-extrabold w-12 text-lg">${medal(i + 1)}</td>
+                <td class="p-3"><button onclick="battleProfile('${esc(r.e)}')" class="font-bold text-indigo-700 hover:underline text-left">${esc(nameOf(r.e))}</button>
+                    <div class="text-xs text-slate-400">${r.w} хожил · ${r.d} тэнцээ · ${r.l} ялагдал</div></td>
+                <td class="p-3"><div class="flex flex-wrap gap-1">${modes.map(m => `<span class="px-2 py-0.5 rounded-full bg-orange-50 border border-orange-100 text-orange-800 text-xs font-bold">${esc(m.label)} ×${m.p}</span>`).join('')}</div>
+                    ${topics.length ? `<div class="text-xs text-slate-500 mt-1">Сэдэв: ${topics.map(k => esc(topicShort(k))).join(' · ')}</div>` : ''}</td>
+                <td class="p-3 text-center whitespace-nowrap"><b>${r.p}</b> <span class="text-xs text-slate-400">тулаан</span><div class="text-xs text-slate-500">${r.q} асуулт</div></td>
+                <td class="p-3 text-center whitespace-nowrap font-semibold text-slate-700">${fmtDur(r.ms / r.p / 1000)}<div class="text-xs text-slate-400">нэг тулаанд</div></td>
+                <td class="p-3 text-right font-extrabold text-orange-700 whitespace-nowrap">${r.w} хожил</td></tr>`;
+        }).join('');
+        return `<div class="bg-white rounded-3xl border border-orange-200 shadow-md overflow-hidden"><div class="p-4 bg-orange-50 border-b border-orange-100"><div class="font-extrabold text-orange-900">🏆 Тулааны тэргүүлэгчид</div>
+            <div class="text-xs text-orange-800/80 mt-0.5">Нэр дээр дарж дэлгэрэнгүй анализыг харна</div></div>
+            <div class="overflow-x-auto"><table class="w-full text-left text-sm"><thead class="bg-slate-100/70 text-slate-500 uppercase text-xs"><tr>
+                <th class="p-3 text-center">Байр</th><th class="p-3">Сурагч</th><th class="p-3">Дасгал · сэдэв</th><th class="p-3 text-center">Тулаан · асуулт</th><th class="p-3 text-center">Дундаж хугацаа</th><th class="p-3 text-right">Хожил</th></tr></thead>
+            <tbody class="divide-y divide-slate-100">${body || '<tr><td class="p-4 text-slate-400" colspan="6">Хараахан дууссан тулаан алга</td></tr>'}</tbody></table></div></div>`;
     };
+
+    // --- сурагчийн тулааны дэлгэрэнгүй анализ (цонх) ---
+    function battleProfile(email) {
+        const r = battleStats()[email];
+        if (!r || !r.p) return;
+        const accColor = p => p >= 80 ? 'text-emerald-600' : p >= 60 ? 'text-amber-600' : 'text-rose-600';
+        const barColor = p => p >= 80 ? 'bg-emerald-500' : p >= 60 ? 'bg-amber-500' : 'bg-rose-500';
+        const modes = Object.values(r.modes).map(m => Object.assign({ pc: pct(m.c, m.n) }, m)).sort((a, b) => b.pc - a.pc || b.n - a.n);
+        const solid = modes.filter(m => m.n >= 5);
+        const bestMode = (solid.length ? solid : modes)[0];
+        const worstMode = solid.length > 1 ? solid[solid.length - 1] : (modes.length > 1 ? modes[modes.length - 1] : null);
+        const topics = Object.keys(r.topics).map(k => ({ k, n: r.topics[k].n, pc: pct(r.topics[k].c, r.topics[k].n) })).sort((a, b) => b.pc - a.pc || b.n - a.n);
+        const words = Object.values(r.words);
+        const missed = words.filter(w => w.x > 0).sort((a, b) => b.x - a.x || a.c - b.c).slice(0, 12);
+        const known = words.filter(w => w.c >= 2 && w.x === 0).sort((a, b) => b.c - a.c).slice(0, 12);
+        const chip = (w, cls, extra) => `<span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-bold ${cls}">${esc(w.label)}${w.mn ? `<span class="text-xs font-semibold opacity-70">${esc(w.mn)}</span>` : ''}<span class="text-xs opacity-70">${extra}</span></span>`;
+        const resTxt = { w: '<span class="text-emerald-600 font-bold">Хожсон</span>', l: '<span class="text-rose-600 font-bold">Ялагдсан</span>', d: '<span class="text-slate-500 font-bold">Тэнцсэн</span>' };
+        const card = (label, val, sub) => `<div class="bg-slate-50 rounded-2xl p-3"><div class="text-xs font-bold text-slate-400 uppercase">${label}</div><div class="text-lg font-extrabold text-slate-800 mt-0.5">${val}</div>${sub ? `<div class="text-xs text-slate-500">${sub}</div>` : ''}</div>`;
+        const html = `<div class="flex justify-between items-start gap-3">
+                <div><div class="text-xs font-bold text-orange-600 uppercase">Тулааны анализ</div><h3 class="text-2xl font-extrabold text-slate-900 font-comfortaa">${esc(nameOf(email))}</h3></div>
+                <button onclick="closeBattleProfile()" class="shrink-0 bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold w-9 h-9 rounded-full">✕</button></div>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                ${card('Тулаан', r.p, `${r.w} хожил · ${r.d} тэнцээ · ${r.l} ялагдал`)}
+                ${card('Хожлын хувь', pct(r.w, r.p) + '%')}
+                ${card('Зөв хариулт', pct(r.c, r.q) + '%', `${r.c} / ${r.q} асуулт`)}
+                ${card('Нэг тулаанд', fmtDur(r.ms / r.p / 1000), `асуултад дунджаар ${(r.ms / Math.max(1, r.q) / 1000).toFixed(1)} сек`)}
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div class="rounded-2xl border border-emerald-200 bg-emerald-50 p-4"><div class="text-xs font-bold text-emerald-700 uppercase">💪 Хамгийн сайн мэддэг дасгал</div>
+                    <div class="font-extrabold text-slate-800 mt-1">${bestMode ? esc(bestMode.label) : '—'}</div>${bestMode ? `<div class="text-sm text-emerald-700 font-bold">${bestMode.pc}% зөв · ${bestMode.p} тулаан</div>` : ''}</div>
+                <div class="rounded-2xl border border-rose-200 bg-rose-50 p-4"><div class="text-xs font-bold text-rose-700 uppercase">⚠️ Хамгийн сул дасгал</div>
+                    <div class="font-extrabold text-slate-800 mt-1">${worstMode && worstMode !== bestMode ? esc(worstMode.label) : '—'}</div>${worstMode && worstMode !== bestMode ? `<div class="text-sm text-rose-700 font-bold">${worstMode.pc}% зөв · ${worstMode.p} тулаан</div>` : '<div class="text-xs text-slate-500">Өөр дасгалаар тулалдаагүй</div>'}</div>
+            </div>
+            <div><h4 class="font-bold text-rose-600 mb-2">❌ Хамгийн их алддаг үгс</h4><div class="flex flex-wrap gap-2">${missed.map(w => chip(w, 'bg-rose-50 text-rose-800 border border-rose-200', `${w.x}✗ ${w.c}✓`)).join('') || '<span class="text-slate-400 text-sm">Алдаа алга 🎉</span>'}</div></div>
+            <div><h4 class="font-bold text-emerald-600 mb-2">✅ Сайн мэддэг үгс</h4><div class="flex flex-wrap gap-2">${known.map(w => chip(w, 'bg-emerald-50 text-emerald-800 border border-emerald-200', `${w.c}✓`)).join('') || '<span class="text-slate-400 text-sm">Мэдээлэл хангалтгүй</span>'}</div></div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div><h4 class="font-bold text-slate-800 mb-2">Дасгал тус бүрээр</h4>${modes.map(m => `<div class="py-1.5"><div class="flex justify-between text-sm"><span class="font-semibold text-slate-700">${esc(m.label)} <span class="text-xs text-slate-400">· ${m.p} тулаан · ${m.n} асуулт</span></span><b class="${accColor(m.pc)}">${m.pc}%</b></div>${bar(m.pc, barColor(m.pc))}</div>`).join('')}</div>
+                <div><h4 class="font-bold text-slate-800 mb-2">Сэдэв тус бүрээр</h4>${topics.map(t => `<div class="py-1.5"><div class="flex justify-between text-sm"><span class="font-semibold text-slate-700">${esc(topicShort(t.k))} <span class="text-xs text-slate-400">· ${t.n} асуулт</span></span><b class="${accColor(t.pc)}">${t.pc}%</b></div>${bar(t.pc, barColor(t.pc))}</div>`).join('') || '<div class="text-slate-400 text-sm">Мэдээлэл алга</div>'}</div>
+            </div>
+            <div><h4 class="font-bold text-slate-800 mb-2">Өрсөлдөгчидтэй</h4><div class="flex flex-wrap gap-2">${Object.keys(r.opps).map(e => { const o = r.opps[e]; return `<span class="px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-sm"><b>${esc(nameOf(e))}</b> <span class="text-xs text-slate-500">${o.w}Х · ${o.d}Т · ${o.l}Я</span></span>`; }).join('')}</div></div>
+            <div><h4 class="font-bold text-slate-800 mb-2">Сүүлийн тулаанууд</h4><div class="overflow-x-auto"><table class="w-full text-left text-sm"><thead class="text-xs text-slate-400 uppercase"><tr><th class="py-2 pr-3">Огноо</th><th class="py-2 pr-3">Өрсөлдөгч</th><th class="py-2 pr-3">Дасгал</th><th class="py-2 pr-3 text-center">Оноо</th><th class="py-2 pr-3 text-center">Хугацаа</th><th class="py-2">Үр дүн</th></tr></thead>
+                <tbody class="divide-y divide-slate-100">${r.list.slice(0, 10).map(x => `<tr><td class="py-2 pr-3 text-slate-500 whitespace-nowrap">${fmtDate(x.d.created)}</td><td class="py-2 pr-3 font-semibold">${esc(nameOf(x.opp))}</td><td class="py-2 pr-3 text-xs text-slate-600">${x.d.byTeacher ? '📣 ' : ''}${esc(modeLabel(x.d))}</td><td class="py-2 pr-3 text-center font-bold">${x.c} / ${x.n}</td><td class="py-2 pr-3 text-center whitespace-nowrap">${fmtDur(x.ms / 1000)}</td><td class="py-2">${resTxt[x.res]}</td></tr>`).join('')}</tbody></table></div></div>`;
+        let ov = document.getElementById('battle-profile');
+        if (!ov) {
+            ov = document.createElement('div');
+            ov.id = 'battle-profile';
+            ov.style.cssText = 'position:fixed;inset:0;z-index:9000;background:rgba(15,23,42,.55);display:flex;align-items:flex-start;justify-content:center;padding:24px 12px;overflow-y:auto';
+            ov.addEventListener('click', e => { if (e.target === ov) closeBattleProfile(); });
+            document.body.appendChild(ov);
+        }
+        ov.innerHTML = `<div class="bg-white rounded-3xl shadow-2xl w-full max-w-3xl p-5 sm:p-7 space-y-5">${html}</div>`;
+        ov.style.display = 'flex';
+    }
+    function closeBattleProfile() { const ov = document.getElementById('battle-profile'); if (ov) ov.style.display = 'none'; }
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') closeBattleProfile(); });
+
     function statusLine(d) {
         const me = myMail(), mineSide = d.bFrom === me ? 'a' : 'b';
         const opp = d.bFrom === me ? d.toName : d.fromName;
-        const mode = `${esc(BATTLE_MODES[d.mode])} · ${d.qs.length} асуулт`;
+        const mode = `${d.byTeacher ? '<span class="font-bold text-indigo-600">📣 Багшийн зарласан</span> · ' : ''}${esc(modeLabel(d))} · ${d.qs.length} асуулт`;
         let right = '';
         if (d.status === 'invited') right = d.bFrom === me
             ? `<span class="text-xs font-bold text-slate-500">Хариу хүлээж байна</span> <button onclick="battleCancel('${d.id}')" class="text-xs font-bold text-rose-600 ml-2">Цуцлах</button>`
@@ -5134,6 +5392,113 @@
         [['bt-opp', keep.o], ['bt-mode', keep.m], ['bt-n', keep.n]].forEach(([id, v]) => { const el = document.getElementById(id); if (el && v) el.value = v; });
     }
 
+    // --- багш: анги даяар сул сэдвээр тулаан зарлах ---
+    // Тулааны хариултыг үндсэн эх сурвалж болгоно; тулааны мэдээлэл цөөн сэдэвт дасгалын статистикийг нэмж тооцно
+    function classWeakTopics() {
+        const agg = {};
+        const get = k => agg[k] || (agg[k] = { k, bc: 0, bn: 0, pc: 0, pn: 0, per: {} });
+        const addPer = (a, e, ok) => { const p = a.per[e] || (a.per[e] = { c: 0, n: 0 }); p.n++; p.c += ok; };
+        Object.values(B.docs).filter(d => d.status === 'active').forEach(d => {
+            [['a', d.bFrom], ['b', d.bTo]].forEach(([side, e]) => (d[keyOf(side)] || []).forEach((x, i) => {
+                const [ok, ms] = x.split(':').map(Number);
+                if (!ok && !ms) return;
+                const q = d.qs[i], wd = q && q.w != null ? wordById[q.w] : null;
+                if (!wd) return;
+                const a = get(topicKeyOf(wd)); a.bn++; a.bc += ok; addPer(a, e, ok);
+            }));
+        });
+        studentsOnly().forEach(st => {
+            const stats = (teacherCache[st.email] || {}).stats || {};
+            Object.keys(stats).forEach(id => {
+                const wd = wordById[id], x = stats[id];
+                if (!wd || !(x.correct + x.wrong)) return;
+                const a = get(topicKeyOf(wd)); a.pc += x.correct; a.pn += x.correct + x.wrong;
+                const p = a.per[st.email] || (a.per[st.email] = { c: 0, n: 0 }); p.c += x.correct; p.n += x.correct + x.wrong;
+            });
+        });
+        return Object.values(agg).map(a => {
+            const studs = Object.values(a.per).filter(p => p.n >= 3);
+            return Object.assign(a, {
+                bp: a.bn ? pct(a.bc, a.bn) : null, pp: a.pn ? pct(a.pc, a.pn) : null,
+                rank: a.bn >= 5 ? pct(a.bc, a.bn) : pct(a.bc + a.pc, a.bn + a.pn),
+                weak: studs.filter(p => pct(p.c, p.n) < 60).length, studs: studs.length
+            });
+        }).filter(a => a.bn + a.pn >= 5).sort((x, y) => (y.studs ? y.weak / y.studs : 0) - (x.studs ? x.weak / x.studs : 0) || x.rank - y.rank);
+    }
+    let annLoading = false;
+    function announceHtml() {
+        if (!Object.keys(teacherCache || {}).length && !annLoading) {
+            annLoading = true;
+            Backend.getAll().then(all => { teacherCache = all; renderBattleAdmin(); });
+        }
+        const rows = classWeakTopics().slice(0, 8);
+        const studs = studentsOnly();
+        const cell = v => v == null ? '<span class="text-slate-300">—</span>' : `<b class="${v >= 80 ? 'text-emerald-600' : v >= 60 ? 'text-amber-600' : 'text-rose-600'}">${v}%</b>`;
+        const table = rows.length ? `<div class="overflow-x-auto"><table class="w-full text-left text-sm"><thead class="bg-slate-100/70 text-slate-500 uppercase text-xs"><tr>
+                <th class="p-2.5 w-10"></th><th class="p-2.5">Сэдэв</th><th class="p-2.5 text-center">Тулаанд зөв</th><th class="p-2.5 text-center">Дасгалд зөв</th><th class="p-2.5 text-center">Сул сурагч</th></tr></thead>
+            <tbody class="divide-y divide-slate-100">${rows.map((r, i) => `<tr><td class="p-2.5 text-center"><input type="checkbox" name="ba-topic" value="${esc(r.k)}" ${i === 0 ? 'checked' : ''} style="width:1.1rem;height:1.1rem;accent-color:#4f46e5"></td>
+                <td class="p-2.5 font-bold text-slate-700">${esc(topicLabel(r.k))}</td>
+                <td class="p-2.5 text-center">${cell(r.bp)} <span class="text-xs text-slate-400">(${r.bn})</span></td>
+                <td class="p-2.5 text-center">${cell(r.pp)} <span class="text-xs text-slate-400">(${r.pn})</span></td>
+                <td class="p-2.5 text-center font-bold ${r.weak ? 'text-rose-600' : 'text-slate-400'}">${r.weak} / ${r.studs}</td></tr>`).join('')}</tbody></table></div>`
+            : '<div class="text-sm text-slate-400">Сул сэдэв тодорхойлох хангалттай хариулт хараахан алга.</div>';
+        return `<div class="bg-white rounded-3xl border border-indigo-200 shadow-md p-5 space-y-4" id="ba-box">
+            <div><h3 class="font-extrabold text-slate-800">📣 Анги даяар сул сэдвээр тулаан зарлах</h3>
+            <p class="text-xs text-slate-500 mt-1">Сурагчдын дийлэнх нь алдаж байгаа сэдвүүд эхэндээ. «Сул сурагч» = тухайн сэдэвт 60%-иас доош зөв хариулсан сурагчийн тоо. Хамгийн сул сэдэв автоматаар сонгогдсон.</p></div>
+            ${table}
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <label class="text-xs font-bold text-slate-500">Дасгал<select id="ba-mode" class="mt-1 w-full px-3 py-2.5 rounded-xl border-2 border-slate-200 font-semibold text-slate-800 outline-none focus:border-indigo-500">
+                    <option value="mix">Холимог (сэдэвт тохирох бүх дасгал)</option>${BATTLE_IDS.map(m => `<option value="${m}">${esc(BATTLE_MODES[m])}</option>`).join('')}</select></label>
+                <label class="text-xs font-bold text-slate-500">Асуултын тоо<select id="ba-n" class="mt-1 w-full px-3 py-2.5 rounded-xl border-2 border-slate-200 font-semibold text-slate-800 outline-none focus:border-indigo-500">${BATTLE_COUNTS.map(n => `<option value="${n}">${n} асуулт</option>`).join('')}</select></label>
+                <div class="flex items-end"><button onclick="battleAnnounce()" ${rows.length ? '' : 'disabled'} class="w-full bg-indigo-600 hover:bg-indigo-700 disabled:opacity-40 text-white font-bold py-2.5 rounded-xl shadow">⚔️ Тулаан зарлах</button></div>
+            </div>
+            <div><div class="text-xs font-bold text-slate-500 mb-1">Оролцох сурагчид (санамсаргүй хосоор хуваана):</div>
+                <div class="flex flex-wrap gap-x-4 gap-y-1.5">${studs.map(st => `<label class="flex items-center gap-2 text-sm font-semibold text-slate-700"><input type="checkbox" name="ba-stud" value="${esc(st.email)}" checked style="width:1.1rem;height:1.1rem;accent-color:#4f46e5"> ${esc(st.name)}</label>`).join('')}</div></div>
+        </div>`;
+    }
+    // Дахин зурахад багшийн сонголтыг хадгална
+    function keepForm(boxId) {
+        const box = document.getElementById(boxId);
+        if (!box) return null;
+        const st = {};
+        box.querySelectorAll('input, select').forEach(el => { st[(el.name || el.id) + '|' + el.value] = el.type === 'checkbox' ? el.checked : null; if (el.tagName === 'SELECT') st['#' + el.id] = el.value; });
+        return st;
+    }
+    function restoreForm(boxId, st) {
+        const box = document.getElementById(boxId);
+        if (!box || !st) return;
+        box.querySelectorAll('input[type=checkbox]').forEach(el => { const k = (el.name || el.id) + '|' + el.value; if (k in st) el.checked = st[k]; });
+        box.querySelectorAll('select').forEach(el => { if (st['#' + el.id]) el.value = st['#' + el.id]; });
+    }
+    async function battleAnnounce() {
+        const keys = [...document.querySelectorAll('input[name="ba-topic"]:checked')].map(i => i.value);
+        const rawMode = document.getElementById('ba-mode').value;
+        const mode = rawMode === 'mix' ? 'mix' : Number(rawMode);
+        const n = Number(document.getElementById('ba-n').value);
+        const people = shuffle([...document.querySelectorAll('input[name="ba-stud"]:checked')].map(i => i.value));
+        if (!keys.length) return alert('Дор хаяж нэг сэдэв сонгоно уу.');
+        if (people.length < 2) return alert('Дор хаяж 2 сурагч сонгоно уу.');
+        const test = makeTopicQuestions(keys, mode, n);
+        if (test.length < 5) return alert('Сонгосон сэдэвт энэ дасгалаар хангалттай асуулт гарахгүй байна. «Холимог» эсвэл өөр дасгал сонгоно уу.');
+        const pairs = [];
+        for (let i = 0; i + 1 < people.length; i += 2) pairs.push([people[i], people[i + 1]]);
+        if (people.length % 2) pairs.push([people[people.length - 1], rnd(people.slice(0, -1))]);
+        const names = pairs.map(([a, b]) => nameOf(a) + ' ⚔️ ' + nameOf(b)).join('\n');
+        const topicTxt = keys.map(k => topicShort(k)).join(', ');
+        if (!confirm(`Сэдэв: ${topicTxt}\nДасгал: ${modeName(mode)} · ${test.length} асуулт\n\nХосууд:\n${names}${people.length % 2 ? '\n\n(Сондгой тоотой тул сүүлийн сурагч санамсаргүй нэг сурагчтай нэмэлт тулаан хийнэ)' : ''}\n\nЗарлах уу?`)) return;
+        let ok = 0;
+        for (const [a, b] of pairs) {
+            const qs = makeTopicQuestions(keys, mode, n);
+            if (qs.length < 5) continue;
+            const id = 'b' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+            const doc = { bType: 'battle', id, bFrom: a, bTo: b, fromName: nameOf(a), toName: nameOf(b), status: 'active', startAt: Date.now(), byTeacher: 1,
+                mode, topics: keys, qs, created: Date.now(), ansA: [], ansB: [], doneA: 0, doneB: 0 };
+            try { await bdoc(id).set(doc); B.docs[id] = doc; ok++; } catch (e) { console.warn(e); }
+        }
+        alert(ok ? `${ok} тулаан зарлагдлаа. Сурагчдад мэдэгдэл очно.` : 'Тулаан зарлаж чадсангүй. Интернэт эсвэл Firebase-ийн эрхийг шалгана уу.');
+        renderBattleAdmin();
+    }
+
     // --- багшийн хяналт ---
     function renderBattleAdmin() {
         const root = document.getElementById('screen-battle-admin');
@@ -5141,6 +5506,7 @@
         const head = `<div class="flex flex-wrap justify-between items-start gap-3"><div><h2 class="text-2xl sm:text-3xl font-extrabold text-slate-900 font-comfortaa">⚔️ Тулааны хяналт</h2>
             <p class="text-xs sm:text-sm text-slate-500 mt-1">Бүх урилга, тулаан, үр дүнг хянаж, цуцлах, устгах, тохиргоо өөрчилнө</p></div></div>`;
         if (!cloudOK()) { root.innerHTML = head + '<div class="bg-amber-50 border border-amber-200 rounded-2xl p-6 text-amber-900 font-bold">Firebase холбогдоогүй тул тулааны мэдээлэл алга.</div>'; return; }
+        const keptAnn = keepForm('ba-box');
         const c = B.cfg;
         const cfg = `<div class="bg-white rounded-3xl border border-slate-100 shadow-md p-5 space-y-4"><h3 class="font-extrabold text-slate-800">Тохиргоо</h3>
             <label class="flex items-center gap-2 font-bold text-slate-700"><input type="checkbox" id="bc-enabled" ${c.enabled ? 'checked' : ''} style="width:1.15rem;height:1.15rem;accent-color:#ea580c"> Сурагчид тулаан хийж болно</label>
@@ -5153,15 +5519,16 @@
             const a = tally(d.ansA), b = tally(d.ansB), fin = isFinished(d), w = fin ? winnerOf(d) : null;
             return `<tr><td class="p-3 text-slate-500 whitespace-nowrap">${fmtDate(d.created)}</td>
                 <td class="p-3 font-bold ${w === 'a' ? 'text-emerald-600' : 'text-slate-800'}">${esc(d.fromName)}</td><td class="p-3 font-bold ${w === 'b' ? 'text-emerald-600' : 'text-slate-800'}">${esc(d.toName)}</td>
-                <td class="p-3 text-xs text-slate-600">${esc(BATTLE_MODES[d.mode])}</td>
+                <td class="p-3 text-xs text-slate-600">${d.byTeacher ? '<b class="text-indigo-600">📣 Багш</b> · ' : ''}${esc(modeLabel(d))}</td>
                 <td class="p-3 text-center font-bold whitespace-nowrap">${a.c} : ${b.c} <span class="text-xs text-slate-400">(${(d.ansA || []).length}/${(d.ansB || []).length} · ${d.qs.length})</span></td>
                 <td class="p-3 text-center">${stLabel(d)}${w === 'draw' ? ' · тэнцсэн' : ''}</td>
                 <td class="p-3 whitespace-nowrap">${d.status === 'invited' || (d.status === 'active' && !fin) ? `<button onclick="battleAdminCancel('${d.id}')" class="text-xs font-bold text-amber-700 mr-2">Цуцлах</button>` : ''}<button onclick="battleAdminDelete('${d.id}')" class="text-xs font-bold text-rose-600">Устгах</button></td></tr>`;
         }).join('');
-        root.innerHTML = head + cfg + `<div class="bg-white rounded-3xl border border-slate-100 shadow-md overflow-hidden"><div class="p-4 bg-slate-50/60 border-b border-slate-100 flex justify-between items-center"><h3 class="font-bold text-slate-800">Бүх тулаан (${list.length})</h3>
+        root.innerHTML = head + announceHtml() + cfg + `<div class="bg-white rounded-3xl border border-slate-100 shadow-md overflow-hidden"><div class="p-4 bg-slate-50/60 border-b border-slate-100 flex justify-between items-center"><h3 class="font-bold text-slate-800">Бүх тулаан (${list.length})</h3>
             <button onclick="battleClearFinished()" class="text-xs font-bold bg-white border border-rose-200 text-rose-600 px-3 py-1.5 rounded-lg hover:bg-rose-50">Дууссан, цуцалсныг цэвэрлэх</button></div>
             <div class="overflow-x-auto"><table class="w-full text-left text-sm"><thead class="bg-slate-100/70 text-slate-500 uppercase text-xs"><tr><th class="p-3">Огноо</th><th class="p-3">Урьсан</th><th class="p-3">Урисан</th><th class="p-3">Дасгал</th><th class="p-3 text-center">Оноо</th><th class="p-3 text-center">Төлөв</th><th class="p-3"></th></tr></thead>
             <tbody class="divide-y divide-slate-100">${rows || '<tr><td class="p-4 text-slate-400" colspan="7">Тулаан хараахан хийгдээгүй</td></tr>'}</tbody></table></div></div>` + winTableHtml();
+        restoreForm('ba-box', keptAnn);
     }
     async function battleSaveCfg() {
         const cfg = {
@@ -5184,7 +5551,7 @@
 
     // inline onclick-д хэрэгтэй функцүүдийг глобал болгох
     Object.assign(window, { battleInvite, battleAccept, battleDecline, battleCancel, openBattle, battlePick, battleForfeit,
-        battleSubmit, battleSaveCfg, battleAdminCancel, battleAdminDelete, battleClearFinished });
+        battleSubmit, battleSaveCfg, battleAdminCancel, battleAdminDelete, battleClearFinished, battleProfile, closeBattleProfile, battleAnnounce });
 
     // --- нэвтрэх / гарах холбоос ---
     const _bus = beginUserSession;
