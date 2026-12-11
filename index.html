@@ -4668,8 +4668,12 @@
     // =====================================================================
     // 3) ХАЛЗ ТУЛААН (BATTLE)
     // =====================================================================
-    const BATTLE_MODES = { 1: 'Орос → монгол (сонгох)', 2: 'Монгол → орос (сонгох)', 6: 'Нэр үгийн род' };
-    const B = { docs: {}, cfg: { enabled: true, qCount: 10, modes: [1, 2, 6] }, unsubs: [], play: null, waiting: null };
+    const BATTLE_IDS = [1, 2, 3, 4, 6, 7, 8, 101, 102, 103, 104, 91, 92, 93, 94];
+    const BATTLE_MODES = {};
+    BATTLE_IDS.forEach(m => { BATTLE_MODES[m] = MODE_NAMES[m]; });
+    const BATTLE_COUNTS = [10, 20, 30, 40];
+    const DEF_CFG = { enabled: true, modes: BATTLE_IDS.slice(), counts: BATTLE_COUNTS.slice() };
+    const B = { docs: {}, cfg: Object.assign({}, DEF_CFG), unsubs: [], play: null, waiting: null, loaded: false, seen: {}, prev: {} };
     const cloudOK = () => Backend.mode === 'cloud' && Backend.db;
     const bdoc = id => Backend.db.collection('students').doc('battle-' + id);
     const bcfgDoc = () => Backend.db.collection('students').doc('config-battle');
@@ -4716,7 +4720,7 @@
     };
 
     // --- кууч (listener) ---
-    function stopBattleListeners() { B.unsubs.forEach(f => { try { f(); } catch (e) {} }); B.unsubs = []; B.docs = {}; }
+    function stopBattleListeners() { B.unsubs.forEach(f => { try { f(); } catch (e) {} }); B.unsubs = []; B.docs = {}; B.seen = {}; B.prev = {}; const tb = document.getElementById('battle-toasts'); if (tb) tb.innerHTML = ''; }
     function startBattleListeners() {
         stopBattleListeners();
         if (!cloudOK() || !currentUser) return;
@@ -4727,11 +4731,70 @@
             onBattleChange();
         }, e => console.warn('battle listener', e)));
         B.unsubs.push(bcfgDoc().onSnapshot(d => {
-            if (d.exists) B.cfg = Object.assign({ enabled: true, qCount: 10, modes: [1, 2, 6] }, d.data());
+            if (d.exists) {
+                const c = d.data();
+                // v=2-оос өмнөх (3 дасгалтай) тохиргоог бүх дасгал болгож шинэчилнэ
+                B.cfg = c.v === 2 ? Object.assign({}, DEF_CFG, c) : Object.assign({}, DEF_CFG, { enabled: c.enabled !== false });
+            }
             onBattleChange();
         }, () => {}));
     }
+    // --- мэдэгдэл: дэлгэцийн попап + дуу + хөтчийн мэдэгдэл + цонхны гарчиг ---
+    let titleTimer = null; const baseTitle = document.title;
+    function beep() {
+        try { const a = new (window.AudioContext || window.webkitAudioContext)(), o = a.createOscillator(), g = a.createGain();
+            o.connect(g); g.connect(a.destination); o.frequency.value = 880; g.gain.setValueAtTime(0.15, a.currentTime); g.gain.exponentialRampToValueAtTime(0.001, a.currentTime + 0.5);
+            o.start(); o.stop(a.currentTime + 0.5); } catch (e) {}
+    }
+    function toast(title, body, actions, sticky) {
+        let box = document.getElementById('battle-toasts');
+        if (!box) { box = document.createElement('div'); box.id = 'battle-toasts'; box.style.cssText = 'position:fixed;top:12px;right:12px;left:12px;max-width:380px;margin-left:auto;z-index:9999;display:flex;flex-direction:column;gap:8px'; document.body.appendChild(box); }
+        const el = document.createElement('div');
+        el.style.cssText = 'background:#fff;border:2px solid #fb923c;border-radius:16px;box-shadow:0 10px 30px rgba(0,0,0,.2);padding:12px 14px';
+        el.innerHTML = `<div style="font-weight:800;color:#9a3412">${esc(title)}</div><div style="font-size:13px;color:#475569;margin-top:2px">${esc(body)}</div>`;
+        if (actions && actions.length) {
+            const row = document.createElement('div'); row.style.cssText = 'display:flex;gap:8px;margin-top:8px';
+            actions.forEach(([label, fn, primary]) => { const b = document.createElement('button'); b.textContent = label;
+                b.style.cssText = 'padding:6px 12px;border-radius:10px;font-weight:700;font-size:13px;' + (primary ? 'background:#f97316;color:#fff' : 'background:#f1f5f9;color:#475569');
+                b.onclick = () => { el.remove(); fn(); }; row.appendChild(b); });
+            el.appendChild(row);
+        }
+        box.appendChild(el);
+        if (!sticky) setTimeout(() => el.remove(), 6000);
+    }
+    function pingUser(title, body) {
+        beep();
+        try { if ('Notification' in window && Notification.permission === 'granted') new Notification(title, { body }); } catch (e) {}
+        if (document.hidden && !titleTimer) {
+            let on = false; titleTimer = setInterval(() => { document.title = (on = !on) ? '⚔️ ' + title : baseTitle; }, 1000);
+            const stop = () => { clearInterval(titleTimer); titleTimer = null; document.title = baseTitle; document.removeEventListener('visibilitychange', stop); };
+            document.addEventListener('visibilitychange', stop);
+        }
+    }
+    document.addEventListener('click', function askPerm() {
+        if (currentUser && 'Notification' in window && Notification.permission === 'default') { try { Notification.requestPermission(); } catch (e) {} }
+    }, { once: false });
+    function notifyChanges() {
+        if (!currentUser || !userData) return;
+        const me = myMail();
+        Object.values(B.docs).forEach(d => {
+            const prev = B.prev[d.id];
+            if (d.bTo === me && d.status === 'invited' && !B.seen[d.id]) {
+                B.seen[d.id] = 1;
+                const t = '⚔️ ' + d.fromName + ' тулаанд урилаа';
+                const b = (MODE_NAMES[d.mode] || '') + ' · ' + d.qs.length + ' асуулт';
+                pingUser(t, b);
+                toast(t, b, [['Зөвшөөрөх', () => battleAccept(d.id), true], ['Харах', () => showScreen('battle')], ['Татгалзах', () => battleDecline(d.id)]], true);
+            }
+            if (d.bFrom === me && prev && prev !== d.status) {
+                if (d.status === 'declined') { pingUser('Тулаан', d.toName + ' татгалзлаа'); toast('😔 Татгалзлаа', d.toName + ' таны урилгыг татгалзлаа.'); }
+                if (d.status === 'cancelled') toast('Тулаан цуцлагдлаа', 'Багш эсвэл өрсөлдөгч цуцалсан.');
+            }
+            B.prev[d.id] = d.status;
+        });
+    }
     function onBattleChange() {
+        notifyChanges();
         updateBattleBadge();
         // Урисан хүн хүлээж байхад нөгөөх нь зөвшөөрвөл шууд орно
         const w = B.waiting && B.docs[B.waiting];
@@ -4761,19 +4824,98 @@
             <button onclick="showScreen('battle')" class="bg-orange-500 hover:bg-orange-600 text-white font-bold px-4 py-2 rounded-xl text-sm">Харах &rarr;</button></div>`).join('')}</div>` : '';
     }
 
-    // --- асуулт үүсгэх ---
-    function makeBattleQuestions(mode, n) {
-        const pool = shuffle(mode === 6 ? vocabularyData.filter(v => v.pos === 'noun') : vocabularyData.filter(v => v.pos !== 'verb')).slice(0, n);
-        return pool.map(w => {
-            if (mode === 6) return { w: w.id, m: 6, o: genderOptions.slice(), c: genderLabels[w.gender] };
-            const key = mode === 1 ? 'mn' : 'accent';
-            const d = [];
-            for (const v of shuffle(vocabularyData.filter(v => v.pos !== 'verb' && !overlapsMeaning(v, w)))) {
-                if (v[key] !== w[key] && !d.includes(v[key])) d.push(v[key]);
-                if (d.length === 3) break;
+    // --- асуулт үүсгэх: бүх дасгалын төрөл ---
+    // t:'c' сонгох (o: сонголтууд, c: зөв) · t:'x' бичих (a: зөв хариултууд, k: 'ru'|'mn', show: харуулах зөв хариулт)
+    const nz = s => cleanRu(s).replace(/ё/g, 'е').replace(/[.!?,()]/g, '').replace(/\s+/g, ' ').trim().replace(/^(нет|к) /, '');
+    const nonVerb = () => vocabularyData.filter(v => v.pos !== 'verb');
+    const pick3 = (pool, key, avoid, ok) => { const d = []; for (const v of shuffle(pool)) { if (ok(v) && v[key] !== avoid && !d.includes(v[key])) d.push(v[key]); if (d.length === 3) break; } return d; };
+    const CASE_NAMES = { 101: CASE_GEN, 102: CASE_GEN, 103: CASE_DAT, 104: CASE_DAT };
+
+    function genOne(mode, w) {
+        const choose = (b, p, s2, key) => {
+            const d = pick3(nonVerb(), key, w[key], v => !overlapsMeaning(v, w));
+            return { t: 'c', b, p, s: s2, o: shuffle([w[key], ...d]), c: w[key] };
+        };
+        if (mode === 1) return choose('Орос → монгол', w.accent, 'Выберите монгольский перевод', 'mn');
+        if (mode === 2) return Object.assign(choose('Монгол → орос', w.mn, 'Выберите русский перевод', 'accent'), { p: w.mn });
+        if (mode === 3) {
+            const a = Array.from(new Set([w.mn, ...(w.altMn || [])].map(x => x.toLowerCase().trim()).filter(Boolean)));
+            return { t: 'x', k: 'mn', b: 'Монгол руу бичих', p: w.accent, s: 'Монгол орчуулгыг бичнэ үү', a, show: w.mn };
+        }
+        if (mode === 4) {
+            const a = Array.from(new Set(vocabularyData.filter(v => v.mn === w.mn && v.pos !== 'verb').map(v => nz(v.word))));
+            return { t: 'x', k: 'ru', b: 'Орос руу бичих', p: w.mn, s: 'Орос хэлээр бичнэ үү', a, show: w.word };
+        }
+        if (mode === 6) return { t: 'c', b: 'Род', p: w.accent, s: 'Выберите род', o: genderOptions.slice(), c: genderLabels[w.gender] };
+        if (mode === 7 || mode === 8) {
+            const key = { 'м.р.': 'm', 'ж.р.': 'f', 'ср.р.': 'n' }[w.gender];
+            if (!key) return null;
+            const adjs = getAgreementAdjectives(w, vocabularyData.filter(v => v.pos === 'adj'));
+            if (!adjs.length) return null;
+            const adj = rnd(adjs), f = adj.forms;
+            if (mode === 7) return { t: 'c', b: 'Прилагательные', p: w.accent, s: 'Выберите форму прилагательного «' + adj.accent + '»', o: [f.m, f.f, f.n, f.pl], c: f[key] };
+            return { t: 'x', k: 'ru', b: 'Прилагательные', p: w.accent, s: 'Напишите прилагательное «' + adj.accent + '» в нужной форме', a: [nz(f[key]), nz(f[key] + ' ' + w.word)], show: f[key] + ' ' + w.word };
+        }
+        if (CASE_NAMES[mode]) {
+            const c = CASE_NAMES[mode];
+            const key = { 'м.р.': 'm', 'ж.р.': 'f', 'ср.р.': 'n' }[w.gender] || 'm';
+            const hasPl = c === CASE_GEN ? !!pluralData[w.id] : !!dativePlural[w.id];
+            const pl = hasPl && Math.random() < 0.25;
+            if (!pl && !(c.form(w) && c.sentence(w))) return null;
+            if (mode === 101 || mode === 103) {
+                const nom = pl ? (c === CASE_GEN ? pluralData[w.id][0] : w.accent) : w.accent;
+                const sen = pl ? c.plSentence(w) : c.sentence(w);
+                const form = pl ? c.plForm(w) : c.form(w);
+                return { t: 'x', k: 'ru', b: c.name, p: sen.replace('{}', '(' + nom + ')'), s: w.mn + ' · ' + (pl ? 'олон тоо' : 'ганц тоо') + ' — тодруулсан үгийг ' + c.short + ' дээр бичнэ үү', a: [nz(form)], show: cleanRu(form) };
             }
-            return { w: w.id, m: mode, o: shuffle([w[key], ...d]), c: w[key] };
+            const adjs = getAgreementAdjectives(w, vocabularyData.filter(v => v.pos === 'adj'));
+            if (!adjs.length) return null;
+            const adj = rnd(adjs);
+            const plf = pl ? (c === CASE_GEN ? pluralData[w.id] : dativePlural[w.id]) : null;
+            const nomN = pl ? (c === CASE_GEN ? pluralData[w.id][0] : w.word) : w.word;
+            const nominative = pl ? adj.forms.pl + ' ' + cleanRu(nomN) : adj.forms[key] + ' ' + w.word;
+            const answer = c.adj(adj, pl ? 'pl' : key) + ' ' + (pl ? c.plForm(w) : c.form(w));
+            const sen = pl ? c.plSentence(w) : c.sentence(w);
+            return { t: 'x', k: 'ru', b: c.name, p: sen.replace('{}', '(' + nominative + ')'), s: adj.mn + ' · ' + w.mn + ' (' + (pl ? 'олон тоо' : 'ганц тоо') + ') — тодруулсан холбоог ' + c.short + ' дээр бичнэ үү', a: [nz(answer)], show: cleanRu(answer) };
+        }
+        return null;
+    }
+    function genVerbs(mode, n) {
+        const items = [];
+        verbs.forEach(v => {
+            if (mode === 91 || mode === 92) {
+                if (v.nsv) items.push({ v, task: { form: v.nsv, asp: 'НСВ' } });
+                if (v.sv) items.push({ v, task: { form: v.sv, asp: 'СВ' } });
+            } else if (mode === 93) v.pats.filter(p => p[2]).forEach(p => items.push({ v, task: { q: p[0], label: p[1], c: p[2] } }));
+            else if (mode === 94) v.ex.forEach(e => items.push({ v, task: { sentence: e[0], answer: e[1], inf: e[2] } }));
         });
+        return shuffle(items).slice(0, n).map(({ v, task: t }) => {
+            if (mode === 94) return { t: 'x', k: 'ru', b: 'Вставьте глагол', p: t.sentence, s: 'Глагол «' + t.inf + '» — напишите нужную форму', a: [nz(t.answer)], show: t.sentence.replace('___', t.answer) };
+            if (mode === 91) {
+                const d = pick3(verbs, 'mn', v.mn, x => !overlapsMeaning(x, v));
+                return { t: 'c', b: 'Глагол · ' + t.asp, p: t.form, s: 'Выберите монгольский перевод', o: shuffle([v.mn, ...d]), c: v.mn };
+            }
+            if (mode === 92) {
+                const key = t.asp === 'НСВ' ? 'nsv' : 'sv';
+                const d = pick3(verbs.filter(x => x[key]), key, t.form, x => !overlapsMeaning(x, v));
+                return { t: 'c', b: 'Монгол утга · ' + t.asp, p: v.mn, s: 'Выберите глагол (' + t.asp + ')', o: shuffle([t.form, ...d]), c: t.form };
+            }
+            const pool = t.label.includes('+') ? prepCaseLabels : bareCaseLabels;
+            const others = Object.keys(pool).filter(c => c !== t.c).slice(0, 12);
+            return { t: 'c', b: 'Управление', p: v.accent, s: 'Вопрос: ' + t.q + ' — выберите падеж (и предлог)', o: shuffle([t.label, ...shuffle(others).slice(0, 3).map(c => pool[c])]), c: t.label };
+        });
+    }
+    function makeBattleQuestions(mode, n) {
+        if (mode >= 91 && mode <= 94) return genVerbs(mode, n);
+        const out = [];
+        let pool = nonVerb();
+        if (mode === 6 || mode === 7 || mode === 8 || CASE_NAMES[mode]) pool = pool.filter(v => v.pos === 'noun');
+        for (const w of shuffle(pool)) {
+            const q = genOne(mode, w);
+            if (q) { q.w = w.id; out.push(q); }
+            if (out.length >= n) break;
+        }
+        return out;
     }
 
     // --- үйлдлүүд ---
@@ -4781,11 +4923,15 @@
         if (!userData) return alert('Сурагчийн харагдацад тулаан хийх боломжгүй.');
         const to = document.getElementById('bt-opp').value;
         const mode = Number(document.getElementById('bt-mode').value);
+        const n = Number(document.getElementById('bt-n').value);
         if (!to) return alert('Өрсөлдөгчөө сонгоно уу.');
+        const qs = makeBattleQuestions(mode, n);
+        if (qs.length < 5) return alert('Энэ дасгалд хангалттай асуулт олдсонгүй. Өөр дасгал сонгоно уу.');
+        if (qs.length < n && !confirm('Энэ дасгалд ' + qs.length + ' асуулт л гарч байна. ' + qs.length + ' асуулттай тулаан эхлүүлэх үү?')) return;
         const id = 'b' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
         const doc = { bType: 'battle', id, bFrom: myMail(), bTo: to, fromName: currentUser.name, toName: nameOf(to), status: 'invited', mode,
-            qs: makeBattleQuestions(mode, B.cfg.qCount || 10), created: Date.now(), ansA: [], ansB: [], doneA: 0, doneB: 0 };
-        try { await bdoc(id).set(doc); B.docs[id] = doc; B.waiting = id; renderBattle(); }
+            qs, created: Date.now(), ansA: [], ansB: [], doneA: 0, doneB: 0 };
+        try { await bdoc(id).set(doc); B.docs[id] = doc; B.seen[id] = 1; B.waiting = id; renderBattle(); toast('📨 Урилга илгээгдлээ', nameOf(to) + '-д мэдэгдэл очлоо. Хариу хүлээж байна…'); }
         catch (e) { alert('Урилга илгээж чадсангүй. Интернэт эсвэл Firebase-ийн эрхийг шалгана уу.'); console.warn(e); }
     }
     async function battleAccept(id) {
@@ -4847,23 +4993,59 @@
             root.innerHTML = back + hud + `<div class="bg-white rounded-3xl border border-slate-100 shadow-xl p-8">${body}</div>`;
             return;
         }
-        const q = d.qs[p.idx];
-        const w = wordById[q.w];
-        const prompt = q.m === 2 ? w.mn : w.accent;
-        const sub = q.m === 6 ? 'Выберите род' : q.m === 1 ? 'Выберите монгольский перевод' : 'Выберите русский перевод';
+        const q = normQ(d.qs[p.idx]);
         p.t0 = Date.now(); p.locked = false;
+        const input = q.t === 'x'
+            ? `<div class="max-w-md mx-auto space-y-3"><input id="bp-input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Хариултаа бичнэ үү…" onkeydown="if(event.key==='Enter')battleSubmit()" class="w-full px-5 py-4 rounded-2xl border-2 border-slate-200 focus:border-orange-500 outline-none text-xl font-bold text-center">
+                <button id="bp-send" onclick="battleSubmit()" class="w-full bg-orange-500 hover:bg-orange-600 text-white font-extrabold py-3.5 rounded-2xl shadow">Хариулах</button><div id="bp-fb" class="font-bold min-h-[1.5rem]"></div></div>`
+            : `<div class="grid grid-cols-1 sm:grid-cols-2 gap-4">${q.o.map((o, k) => `<button data-k="${k}" onclick="battlePick(${k})" class="p-5 rounded-2xl border-2 border-slate-100 bg-slate-50/50 hover:bg-indigo-50/50 hover:border-indigo-300 font-bold text-slate-700 transition text-lg btn-bounce shadow-sm">${esc(o)}</button>`).join('')}</div>`;
         root.innerHTML = back + hud + `<div class="bg-white rounded-3xl border border-slate-100 shadow-xl p-6 sm:p-10 text-center space-y-6">
-            <div class="text-sm font-bold text-slate-400">Асуулт ${p.idx + 1} / ${total}</div>
-            <h2 class="text-4xl sm:text-5xl font-extrabold text-slate-900 font-comfortaa break-words">${esc(prompt)}</h2>
-            <p class="text-sm text-slate-400 font-semibold">${sub}</p>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">${q.o.map((o, k) => `<button data-k="${k}" onclick="battlePick(${k})" class="p-5 rounded-2xl border-2 border-slate-100 bg-slate-50/50 hover:bg-indigo-50/50 hover:border-indigo-300 font-bold text-slate-700 transition text-lg btn-bounce shadow-sm">${esc(o)}</button>`).join('')}</div>
+            <div class="text-sm font-bold text-slate-400">Асуулт ${p.idx + 1} / ${total} · <span class="text-orange-500">${esc(q.b || '')}</span></div>
+            <h2 class="text-3xl sm:text-4xl font-extrabold text-slate-900 font-comfortaa break-words">${esc(q.p)}</h2>
+            <p class="text-sm text-slate-500 font-semibold">${esc(q.s || '')}</p>
+            ${input}
             <button onclick="battleForfeit()" class="text-xs font-bold text-slate-400 hover:text-rose-600">Тулаанаас гарах</button></div>`;
+        const inp = document.getElementById('bp-input'); if (inp) inp.focus();
+    }
+    // хуучин (3 дасгалтай) тулааны асуултыг шинэ хэлбэрт хөрвүүлнэ
+    function normQ(q) {
+        if (q.t) return q;
+        const w = wordById[q.w] || {};
+        return { t: 'c', b: '', p: q.m === 2 ? w.mn : w.accent, s: q.m === 6 ? 'Выберите род' : '', o: q.o, c: q.c };
+    }
+    function recordAnswer(ok, ms) {
+        const p = B.play, d = B.docs[p.id];
+        const arr = (d[keyOf(p.side)] || []).concat([`${ok}:${ms}`]);
+        d[keyOf(p.side)] = arr;
+        const done = arr.length >= d.qs.length ? 1 : 0;
+        d[doneKey(p.side)] = done;
+        bdoc(p.id).update({ [keyOf(p.side)]: arr, [doneKey(p.side)]: done }).catch(e => console.warn(e));
+        const id = p.id;
+        setTimeout(() => { if (B.play && B.play.id === id) { p.idx++; renderPlay(); } }, ok ? 700 : 1600);
+    }
+    function battleSubmit() {
+        const p = B.play;
+        if (!p || p.locked) return;
+        const inp = document.getElementById('bp-input');
+        const val = inp && inp.value.trim();
+        if (!val) return;
+        p.locked = true;
+        const q = normQ(B.docs[p.id].qs[p.idx]);
+        const ms = Math.min(60000, Date.now() - p.t0);
+        let ok;
+        if (q.k === 'mn') { const v = val.toLowerCase(); ok = v.length >= 2 && q.a.some(a => a.includes(v) || v.includes(a)); }
+        else ok = q.a.includes(nz(val));
+        inp.disabled = true; document.getElementById('bp-send').disabled = true;
+        const fb = document.getElementById('bp-fb');
+        fb.className = 'font-bold min-h-[1.5rem] ' + (ok ? 'text-emerald-600' : 'text-rose-600');
+        fb.textContent = ok ? '✓ Зөв!' : 'Зөв хариулт: ' + q.show;
+        inp.className += ok ? ' border-emerald-500 bg-emerald-50' : ' border-rose-500 bg-rose-50';
+        recordAnswer(ok ? 1 : 0, ms);
     }
     function battlePick(k) {
         const p = B.play;
         if (!p || p.locked) return;
-        const d = B.docs[p.id];
-        const q = d.qs[p.idx];
+        const q = normQ(B.docs[p.id].qs[p.idx]);
         p.locked = true;
         const ok = q.o[k] === q.c ? 1 : 0;
         const ms = Math.min(60000, Date.now() - p.t0);
@@ -4873,12 +5055,7 @@
             if (q.o[i] === q.c) b.className = 'p-5 rounded-2xl border-2 bg-emerald-500 text-white border-emerald-600 font-bold text-lg';
             else if (i === k) b.className = 'p-5 rounded-2xl border-2 bg-rose-500 text-white border-rose-600 font-bold text-lg';
         });
-        const arr = (d[keyOf(p.side)] || []).concat([`${ok}:${ms}`]);
-        d[keyOf(p.side)] = arr;
-        const done = arr.length >= d.qs.length ? 1 : 0;
-        d[doneKey(p.side)] = done;
-        bdoc(p.id).update({ [keyOf(p.side)]: arr, [doneKey(p.side)]: done }).catch(e => console.warn(e));
-        setTimeout(() => { if (B.play && B.play.id === p.id) { p.idx++; renderPlay(); } }, 700);
+        recordAnswer(ok, ms);
     }
     function battleForfeit() {
         const p = B.play;
@@ -4937,20 +5114,24 @@
         if (!userData) { root.innerHTML = head + '<div class="bg-amber-50 border border-amber-200 rounded-2xl p-6 text-amber-900 font-bold">Сурагчийн харагдацад тулаан идэвхгүй.</div>'; return; }
         if (!cloudOK()) { root.innerHTML = head + '<div class="bg-amber-50 border border-amber-200 rounded-2xl p-6 text-amber-900 font-bold">Тулаан нь Firebase холболт шаарддаг. Одоо холбогдоогүй байна.</div>'; return; }
         const me = myMail();
-        const modes = (B.cfg.modes && B.cfg.modes.length ? B.cfg.modes : [1, 2, 6]);
+        const modes = BATTLE_IDS.filter(m => (B.cfg.modes || []).includes(m));
+        const counts = BATTLE_COUNTS.filter(n => (B.cfg.counts || []).includes(n));
+        const keep = { o: (document.getElementById('bt-opp') || {}).value, m: (document.getElementById('bt-mode') || {}).value, n: (document.getElementById('bt-n') || {}).value };
         const opps = studentsOnly().filter(s => s.email !== me);
         const mineAll = Object.values(B.docs).filter(d => d.bFrom === me || d.bTo === me).sort((a, b) => b.created - a.created);
         const live = mineAll.filter(d => d.status === 'invited' || (d.status === 'active' && !isFinished(d)));
         const past = mineAll.filter(d => !live.includes(d)).slice(0, 10);
-        const form = B.cfg.enabled ? `<div class="bg-white rounded-3xl border border-orange-200 shadow-md p-5 space-y-3"><h3 class="font-extrabold text-slate-800">Шинэ тулаан эхлүүлэх</h3>
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <select id="bt-opp" class="px-4 py-3 rounded-xl border-2 border-slate-200 font-semibold outline-none focus:border-orange-500"><option value="">Өрсөлдөгч сонгох…</option>${opps.map(s => `<option value="${esc(s.email)}">${esc(s.name)}</option>`).join('')}</select>
-                <select id="bt-mode" class="px-4 py-3 rounded-xl border-2 border-slate-200 font-semibold outline-none focus:border-orange-500">${modes.map(m => `<option value="${m}">${esc(BATTLE_MODES[m])}</option>`).join('')}</select>
-                <button onclick="battleInvite()" class="bg-orange-500 hover:bg-orange-600 text-white font-bold py-3 rounded-xl shadow">⚔️ Урих (${B.cfg.qCount} асуулт)</button></div></div>`
+        const form = B.cfg.enabled && modes.length && counts.length ? `<div class="bg-white rounded-3xl border border-orange-200 shadow-md p-5 space-y-3"><h3 class="font-extrabold text-slate-800">Шинэ тулаан эхлүүлэх</h3>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <label class="text-xs font-bold text-slate-500">Өрсөлдөгч<select id="bt-opp" class="mt-1 w-full px-4 py-3 rounded-xl border-2 border-slate-200 font-semibold text-slate-800 outline-none focus:border-orange-500"><option value="">Сонгох…</option>${opps.map(s => `<option value="${esc(s.email)}">${esc(s.name)}</option>`).join('')}</select></label>
+                <label class="text-xs font-bold text-slate-500">Дасгал<select id="bt-mode" class="mt-1 w-full px-4 py-3 rounded-xl border-2 border-slate-200 font-semibold text-slate-800 outline-none focus:border-orange-500">${modes.map(m => `<option value="${m}">${esc(BATTLE_MODES[m])}</option>`).join('')}</select></label>
+                <label class="text-xs font-bold text-slate-500">Асуултын тоо<select id="bt-n" class="mt-1 w-full px-4 py-3 rounded-xl border-2 border-slate-200 font-semibold text-slate-800 outline-none focus:border-orange-500">${counts.map(n => `<option value="${n}">${n} асуулт</option>`).join('')}</select></label>
+                <div class="flex items-end"><button onclick="battleInvite()" class="w-full bg-orange-500 hover:bg-orange-600 text-white font-bold py-3 rounded-xl shadow">⚔️ Урих</button></div></div></div>`
             : '<div class="bg-slate-100 border border-slate-200 rounded-2xl p-5 text-slate-600 font-bold">Багш тулааныг одоогоор түр хаасан байна.</div>';
         root.innerHTML = head + form +
             `<div class="space-y-2"><h3 class="font-extrabold text-slate-700">Идэвхтэй урилга, тулаан</h3>${live.map(statusLine).join('') || '<div class="text-slate-400 text-sm">Одоогоор алга</div>'}</div>` +
             `<div class="space-y-2"><h3 class="font-extrabold text-slate-700">Сүүлийн тулаанууд</h3>${past.map(statusLine).join('') || '<div class="text-slate-400 text-sm">Алга</div>'}</div>` + winTableHtml();
+        [['bt-opp', keep.o], ['bt-mode', keep.m], ['bt-n', keep.n]].forEach(([id, v]) => { const el = document.getElementById(id); if (el && v) el.value = v; });
     }
 
     // --- багшийн хяналт ---
@@ -4963,9 +5144,8 @@
         const c = B.cfg;
         const cfg = `<div class="bg-white rounded-3xl border border-slate-100 shadow-md p-5 space-y-4"><h3 class="font-extrabold text-slate-800">Тохиргоо</h3>
             <label class="flex items-center gap-2 font-bold text-slate-700"><input type="checkbox" id="bc-enabled" ${c.enabled ? 'checked' : ''} style="width:1.15rem;height:1.15rem;accent-color:#ea580c"> Сурагчид тулаан хийж болно</label>
-            <div class="flex flex-wrap items-center gap-3"><span class="text-sm font-bold text-slate-500">Асуултын тоо:</span>
-                <select id="bc-count" class="px-3 py-2 rounded-xl border-2 border-slate-200 font-semibold">${[5, 10, 15, 20].map(n => `<option value="${n}" ${c.qCount === n ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
-            <div><div class="text-sm font-bold text-slate-500 mb-1">Зөвшөөрөх дасгал:</div><div class="flex flex-wrap gap-3">${Object.keys(BATTLE_MODES).map(m => `<label class="flex items-center gap-2 text-sm font-semibold text-slate-700"><input type="checkbox" name="bc-mode" value="${m}" ${(c.modes || []).includes(Number(m)) ? 'checked' : ''} style="width:1.1rem;height:1.1rem;accent-color:#ea580c"> ${esc(BATTLE_MODES[m])}</label>`).join('')}</div></div>
+            <div><div class="text-sm font-bold text-slate-500 mb-1">Сурагчид сонгож болох асуултын тоо:</div><div class="flex flex-wrap gap-4">${BATTLE_COUNTS.map(n => `<label class="flex items-center gap-2 text-sm font-semibold text-slate-700"><input type="checkbox" name="bc-count" value="${n}" ${(c.counts || []).includes(n) ? 'checked' : ''} style="width:1.1rem;height:1.1rem;accent-color:#ea580c"> ${n}</label>`).join('')}</div></div>
+            <div><div class="text-sm font-bold text-slate-500 mb-1">Зөвшөөрөх дасгалууд:</div><div class="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1.5">${BATTLE_IDS.map(m => `<label class="flex items-center gap-2 text-sm font-semibold text-slate-700"><input type="checkbox" name="bc-mode" value="${m}" ${(c.modes || []).includes(m) ? 'checked' : ''} style="width:1.1rem;height:1.1rem;accent-color:#ea580c"> ${esc(BATTLE_MODES[m])}</label>`).join('')}</div></div>
             <button onclick="battleSaveCfg()" class="bg-orange-500 hover:bg-orange-600 text-white font-bold px-5 py-2.5 rounded-xl">Хадгалах</button></div>`;
         const list = Object.values(B.docs).sort((a, b) => b.created - a.created);
         const stLabel = d => isFinished(d) ? '<span class="text-emerald-600 font-bold">Дууссан</span>' : { invited: '<span class="text-slate-500 font-bold">Урьсан</span>', active: '<span class="text-orange-600 font-bold">Явагдаж байна</span>', declined: '<span class="text-slate-400 font-bold">Татгалзсан</span>', cancelled: '<span class="text-rose-500 font-bold">Цуцлагдсан</span>' }[d.status] || d.status;
@@ -4985,11 +5165,12 @@
     }
     async function battleSaveCfg() {
         const cfg = {
+            v: 2,
             enabled: document.getElementById('bc-enabled').checked,
-            qCount: Number(document.getElementById('bc-count').value),
+            counts: [...document.querySelectorAll('input[name="bc-count"]:checked')].map(i => Number(i.value)),
             modes: [...document.querySelectorAll('input[name="bc-mode"]:checked')].map(i => Number(i.value))
         };
-        if (!cfg.modes.length) return alert('Хамгийн багадаа нэг дасгал сонгоно уу.');
+        if (!cfg.modes.length || !cfg.counts.length) return alert('Дасгал болон асуултын тооноос хамгийн багадаа нэгийг сонгоно уу.');
         try { await bcfgDoc().set(cfg); B.cfg = cfg; alert('Хадгаллаа.'); renderBattleAdmin(); } catch (e) { alert('Хадгалж чадсангүй.'); }
     }
     async function battleAdminCancel(id) { if (confirm('Энэ тулааныг цуцлах уу?')) await bdoc(id).update({ status: 'cancelled', cancelledBy: 'teacher' }); }
@@ -5003,7 +5184,7 @@
 
     // inline onclick-д хэрэгтэй функцүүдийг глобал болгох
     Object.assign(window, { battleInvite, battleAccept, battleDecline, battleCancel, openBattle, battlePick, battleForfeit,
-        battleSaveCfg, battleAdminCancel, battleAdminDelete, battleClearFinished });
+        battleSubmit, battleSaveCfg, battleAdminCancel, battleAdminDelete, battleClearFinished });
 
     // --- нэвтрэх / гарах холбоос ---
     const _bus = beginUserSession;
