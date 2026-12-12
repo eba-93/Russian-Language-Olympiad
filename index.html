@@ -286,6 +286,7 @@
                 </div>
             </div>
 
+            <div id="home-rank-banner" class="hidden"></div>
             <div id="home-exam-banner" class="hidden"></div>
 
             <!-- Quiz Type Selection Cards -->
@@ -2174,7 +2175,7 @@
             else if (screenId === 'vocab') renderVocab();
             else if (screenId === 'exams') renderExamsScreen();
             else if (screenId === 'exam-admin') renderExamAdmin();
-            else if (screenId === 'home') renderHomeExamBanner();
+            else if (screenId === 'home') { renderHomeExamBanner(); renderHomeRank(); }
             window.scrollTo({ top: 0, behavior: 'smooth' });
         }
 
@@ -3505,6 +3506,56 @@
             { name: 'Captain', icon: '⭐', cls: 'bg-sky-100 text-sky-800 border-sky-300' },
             { name: 'Officer', icon: '🔰', cls: 'bg-emerald-100 text-emerald-800 border-emerald-300' }
         ];
+        // Сурагчдыг апп-д зарцуулсан хугацаагаар эрэмбэлж цол олгоно (багш, сурагч хоёуланд нь)
+        // Цаг зарцуулсан сурагчдын эхний гуравны нэг General, дараагийнх Captain, бусад нь Officer
+        function rankStudents(all) {
+            const ranked = ROSTER.filter(r => r.role === 'student')
+                .map(st => ({ st, sec: totalAppSec(all[st.email]) }))
+                .sort((a, b) => b.sec - a.sec || a.st.name.localeCompare(b.st.name));
+            const active = ranked.filter(x => x.sec > 0);
+            const third = Math.ceil(active.length / 3);
+            ranked.forEach((x, i) => {
+                const j = active.indexOf(x);
+                x.place = i + 1;
+                x.tier = j < 0 ? -1 : j < third ? 0 : j < 2 * third ? 1 : 2;
+                x.rank = x.tier < 0 ? null : STUDENT_RANKS[x.tier];
+            });
+            return { ranked, active, third };
+        }
+        // Сурагчийн нүүр хуудсанд өөрийн цол, байр
+        async function renderHomeRank() {
+            const box = document.getElementById('home-rank-banner');
+            if (!box) return;
+            if (!currentUser || currentUser.role !== 'student' || studentPreview || !userData) { box.classList.add('hidden'); return; }
+            let all = {};
+            try { all = await Backend.getAll(); } catch (e) {}
+            all[currentUser.email] = userData;   // өөрийн хамгийн сүүлийн мэдээлэл
+            const { ranked, active, third } = rankStudents(all);
+            const me = ranked.find(x => x.st.email === currentUser.email);
+            if (!me) { box.classList.add('hidden'); return; }
+            const rk = me.rank;
+            let next = '';
+            if (!rk) next = 'Дасгал хийж эхлээд анхны цол <b>🔰 Officer</b>-оо аваарай!';
+            else if (me.tier === 0) next = 'Та хамгийн өндөр цолтой байна. Цолоо хадгалахын тулд үргэлжлүүлэн хичээллээрэй! 💪';
+            else {
+                const target = active[(me.tier === 1 ? third : 2 * third) - 1];
+                const need = Math.max(60, target.sec - me.sec + 60);
+                const up = STUDENT_RANKS[me.tier - 1];
+                next = `<b>${up.icon} ${up.name}</b> цол авахын тулд дахиад ойролцоогоор <b>${fmtDur(need)}</b> хичээллээрэй!`;
+            }
+            const steps = STUDENT_RANKS.slice().reverse().map(r => `<span class="px-2.5 py-1 rounded-full border text-xs font-extrabold ${rk === r ? r.cls : 'bg-white/60 text-slate-400 border-slate-200'}">${r.icon} ${r.name}</span>`).join('<span class="text-slate-300">›</span>');
+            box.innerHTML = `<div class="bg-white/90 backdrop-blur rounded-3xl border ${rk ? 'border-amber-200' : 'border-slate-200'} shadow-md p-5 sm:p-6 flex flex-col sm:flex-row items-center gap-5">
+                <div class="text-6xl leading-none">${rk ? rk.icon : '🪖'}</div>
+                <div class="flex-1 text-center sm:text-left space-y-2">
+                    <div class="text-xs font-bold text-slate-400 uppercase">Таны цол</div>
+                    <div class="text-3xl font-extrabold text-slate-900 font-comfortaa">${rk ? rk.name : 'Цолгүй'}</div>
+                    <div class="text-sm text-slate-600 font-semibold">Ангидаа <b>${me.place}</b>-р байр / ${ranked.length} сурагч · апп-д зарцуулсан: <b>${fmtDur(me.sec)}</b></div>
+                    <div class="text-sm text-slate-600">${next}</div>
+                    <div class="flex flex-wrap items-center justify-center sm:justify-start gap-1.5 pt-1">${steps}</div>
+                </div>
+            </div>`;
+            box.classList.remove('hidden');
+        }
         function drawTeacher() {
             const root = document.getElementById('teacher-root');
             const students = ROSTER.filter(r => r.role === 'student');
@@ -3535,14 +3586,9 @@
                 : '<div class="bg-amber-50 border border-amber-200 text-amber-900 text-sm rounded-2xl p-4">⚠️ Одоогоор өгөгдөл зөвхөн <b>энэ хөтөч/төхөөрөмж</b> дээр хадгалагдаж байна. Сурагчид өөр компьютер, утаснаас хийсэн дасгалыг багш харахын тулд кодын <code>FIREBASE_CONFIG</code>-ийг тохируулна уу.</div>';
 
             // Апп-д зарцуулсан хугацаагаар буурах дарааллаар эрэмбэлж, цол олгоно
-            const ranked = sums.slice().sort((a, b) => (b.s.appSec || 0) - (a.s.appSec || 0) || a.st.name.localeCompare(b.st.name));
-            const active = ranked.filter(x => (x.s.appSec || 0) > 0);
-            const third = Math.ceil(active.length / 3);
-            const rankOf = x => {
-                const i = active.indexOf(x);
-                if (i < 0) return null;
-                return i < third ? STUDENT_RANKS[0] : i < 2 * third ? STUDENT_RANKS[1] : STUDENT_RANKS[2];
-            };
+            const order = rankStudents(teacherCache).ranked;
+            const ranked = order.map(o => sums.find(x => x.st.email === o.st.email));
+            const rankOf = x => order.find(o => o.st.email === x.st.email).rank;
             const overviewRows = ranked.map((x, i) => { const { st, s } = x; const rk = rankOf(x); return `
                 <tr onclick="selectStudent('${st.email}')" class="cursor-pointer hover:bg-indigo-50/60 transition ${st.email === teacherSelected ? 'bg-indigo-50' : ''}">
                     <td class="p-4 text-center font-extrabold text-slate-400">${i + 1}</td>
