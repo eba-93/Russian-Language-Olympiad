@@ -5943,7 +5943,7 @@
     const BATTLE_COUNTS = [10, 20, 30, 40];
     // open: багш «Тулаан»-ыг нээсэн үед л сурагчид хоорондоо тулалдана (анхдагчаар хаалттай)
     const DEF_CFG = { open: false, modes: BATTLE_IDS.slice(), counts: BATTLE_COUNTS.slice() };
-    const B = { docs: {}, cfg: Object.assign({}, DEF_CFG), unsubs: [], play: null, waiting: null, loaded: false, seen: {}, prev: {} };
+    const B = { docs: {}, tasks: {}, cfg: Object.assign({}, DEF_CFG), unsubs: [], play: null, waiting: null, loaded: false, seen: {}, prev: {} };
     const cloudOK = () => Backend.mode === 'cloud' && Backend.db;
     const bdoc = id => Backend.db.collection('students').doc('battle-' + id);
     const bcfgDoc = () => Backend.db.collection('students').doc('config-battle');
@@ -6000,7 +6000,7 @@
     };
 
     // --- кууч (listener) ---
-    function stopBattleListeners() { B.unsubs.forEach(f => { try { f(); } catch (e) {} }); B.unsubs = []; B.docs = {}; B.seen = {}; B.prev = {}; const tb = document.getElementById('battle-toasts'); if (tb) tb.innerHTML = ''; }
+    function stopBattleListeners() { B.unsubs.forEach(f => { try { f(); } catch (e) {} }); B.unsubs = []; B.docs = {}; B.tasks = {}; B.seen = {}; B.prev = {}; const tb = document.getElementById('battle-toasts'); if (tb) tb.innerHTML = ''; }
     function startBattleListeners() {
         stopBattleListeners();
         if (!cloudOK() || !currentUser) return;
@@ -6010,6 +6010,14 @@
             B.docs = docs;
             onBattleChange();
         }, e => console.warn('battle listener', e)));
+        // Багшийн даалгавар: сурагч зөвхөн өөрийнхийг, багш бүгдийг
+        const tq = currentUser.role === 'student' ? Backend.db.collection('students').where('to', '==', currentUser.email) : Backend.db.collection('students').where('bType', '==', 'task');
+        B.unsubs.push(tq.onSnapshot(snap => {
+            const docs = {};
+            snap.forEach(d => { const x = d.data(); if (x.bType === 'task') docs[x.id] = x; });
+            B.tasks = docs;
+            onTaskChange();
+        }, e => console.warn('task listener', e)));
         B.unsubs.push(bcfgDoc().onSnapshot(d => {
             if (d.exists) {
                 const c = d.data();
@@ -6112,11 +6120,12 @@
         if (!box) return;
         const inv = isStudentView() && userData ? pendingFor() : [];
         const tb = isStudentView() && userData ? activeMine().filter(d => d.byTeacher) : [];
-        box.classList.toggle('hidden', !inv.length && !tb.length);
+        const tk = taskBannerHtml();
+        box.classList.toggle('hidden', !inv.length && !tb.length && !tk);
         const tbHtml = tb.length ? `<div class="bg-indigo-50 border border-indigo-200 rounded-2xl p-5 space-y-3 mb-3"><div class="font-extrabold text-indigo-800">📣 Багш тулаан зарласан байна</div>
             ${tb.map(d => `<div class="flex flex-wrap items-center justify-between gap-3 bg-white rounded-xl p-3 border border-indigo-100"><div class="font-bold text-slate-800">${esc(d.bFrom === myMail() ? d.toName : d.fromName)} <span class="text-xs text-slate-500 font-semibold">· ${esc(modeLabel(d))} · ${d.qs.length} асуулт</span></div>
             <button onclick="openBattle('${d.id}')" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-4 py-2 rounded-xl text-sm">Тулаанд орох &rarr;</button></div>`).join('')}</div>` : '';
-        box.innerHTML = tbHtml + (inv.length ? `<div class="bg-orange-50 border border-orange-200 rounded-2xl p-5 space-y-3"><div class="font-extrabold text-orange-800">⚔️ Танд тулааны урилга ирлээ</div>
+        box.innerHTML = tk + tbHtml + (inv.length ? `<div class="bg-orange-50 border border-orange-200 rounded-2xl p-5 space-y-3"><div class="font-extrabold text-orange-800">⚔️ Танд тулааны урилга ирлээ</div>
             ${inv.map(d => `<div class="flex flex-wrap items-center justify-between gap-3 bg-white rounded-xl p-3 border border-orange-100"><div class="font-bold text-slate-800">${esc(d.fromName)} <span class="text-xs text-slate-500 font-semibold">· ${esc(modeLabel(d))} · ${d.qs.length} асуулт</span></div>
             <button onclick="showScreen('battle')" class="bg-orange-500 hover:bg-orange-600 text-white font-bold px-4 py-2 rounded-xl text-sm">Харах &rarr;</button></div>`).join('')}</div>` : '');
     }
@@ -6449,7 +6458,7 @@
                 const res = win === 'draw' ? 'd' : win === side ? 'w' : 'l';
                 r.p++; r[res]++; r.ms += t.t; r.c += t.c; r.q += d.qs.length;
                 const mk = String(d.mode);
-                const m = r.modes[mk] || (r.modes[mk] = { label: modeName(d.mode), p: 0, c: 0, n: 0 });
+                const m = r.modes[mk] || (r.modes[mk] = { k: mk, label: modeName(d.mode), p: 0, c: 0, n: 0 });
                 m.p++; m.c += t.c; m.n += d.qs.length;
                 const o = r.opps[oe] || (r.opps[oe] = { w: 0, l: 0, d: 0 }); o[res]++;
                 r.list.push({ d, res, c: t.c, n: d.qs.length, ms: t.t, opp: oe });
@@ -6530,8 +6539,11 @@
                 <div class="rounded-2xl border border-emerald-200 bg-emerald-50 p-4"><div class="text-xs font-bold text-emerald-700 uppercase">💪 Хамгийн сайн мэддэг дасгал</div>
                     <div class="font-extrabold text-slate-800 mt-1">${bestMode ? esc(bestMode.label) : '—'}</div>${bestMode ? `<div class="text-sm text-emerald-700 font-bold">${bestMode.pc}% зөв · ${bestMode.p} тулаан</div>` : ''}</div>
                 <div class="rounded-2xl border border-rose-200 bg-rose-50 p-4"><div class="text-xs font-bold text-rose-700 uppercase">⚠️ Хамгийн сул дасгал</div>
-                    <div class="font-extrabold text-slate-800 mt-1">${worstMode && worstMode !== bestMode ? esc(worstMode.label) : '—'}</div>${worstMode && worstMode !== bestMode ? `<div class="text-sm text-rose-700 font-bold">${worstMode.pc}% зөв · ${worstMode.p} тулаан</div>` : '<div class="text-xs text-slate-500">Өөр дасгалаар тулалдаагүй</div>'}</div>
+                    <div class="font-extrabold text-slate-800 mt-1">${worstMode && worstMode !== bestMode ? esc(worstMode.label) : '—'}</div>${worstMode && worstMode !== bestMode ? `<div class="text-sm text-rose-700 font-bold">${worstMode.pc}% зөв · ${worstMode.p} тулаан</div>` : '<div class="text-xs text-slate-500">Өөр дасгалаар тулалдаагүй</div>'}
+                    <button onclick="taskFormToggle('${esc(email)}')" class="mt-3 w-full bg-rose-600 hover:bg-rose-700 text-white font-extrabold py-2.5 rounded-xl shadow text-sm">📝 Энэ сурагчид даалгавар өгөх</button></div>
             </div>
+            <div id="tk-form" class="hidden rounded-2xl border-2 border-indigo-200 bg-indigo-50/50 p-4 space-y-3"></div>
+            <div id="tk-list" data-email="${esc(email)}">${taskListForHtml(email)}</div>
             <div><h4 class="font-bold text-rose-600 mb-2">❌ Хамгийн их алддаг үгс</h4><div class="flex flex-wrap gap-2">${missed.map(w => chip(w, 'bg-rose-50 text-rose-800 border border-rose-200', `${w.x}✗ ${w.c}✓`)).join('') || '<span class="text-slate-400 text-sm">Алдаа алга 🎉</span>'}</div></div>
             <div><h4 class="font-bold text-emerald-600 mb-2">✅ Сайн мэддэг үгс</h4><div class="flex flex-wrap gap-2">${known.map(w => chip(w, 'bg-emerald-50 text-emerald-800 border border-emerald-200', `${w.c}✓`)).join('') || '<span class="text-slate-400 text-sm">Мэдээлэл хангалтгүй</span>'}</div></div>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -6740,7 +6752,7 @@
         root.innerHTML = head + openCard + announceHtml() + cfg + `<div class="bg-white rounded-3xl border border-slate-100 shadow-md overflow-hidden"><div class="p-4 bg-slate-50/60 border-b border-slate-100 flex justify-between items-center"><h3 class="font-bold text-slate-800">Бүх тулаан (${list.length})</h3>
             <button onclick="battleClearFinished()" class="text-xs font-bold bg-white border border-rose-200 text-rose-600 px-3 py-1.5 rounded-lg hover:bg-rose-50">Дууссан, цуцалсныг цэвэрлэх</button></div>
             <div class="overflow-x-auto"><table class="w-full text-left text-sm"><thead class="bg-slate-100/70 text-slate-500 uppercase text-xs"><tr><th class="p-3">Огноо</th><th class="p-3">Урьсан</th><th class="p-3">Урисан</th><th class="p-3">Дасгал</th><th class="p-3 text-center">Оноо</th><th class="p-3 text-center">Төлөв</th><th class="p-3"></th></tr></thead>
-            <tbody class="divide-y divide-slate-100">${rows || '<tr><td class="p-4 text-slate-400" colspan="7">Тулаан хараахан хийгдээгүй</td></tr>'}</tbody></table></div></div>` + winTableHtml();
+            <tbody class="divide-y divide-slate-100">${rows || '<tr><td class="p-4 text-slate-400" colspan="7">Тулаан хараахан хийгдээгүй</td></tr>'}</tbody></table></div></div>` + winTableHtml() + taskAdminHtml();
         restoreForm('ba-box', keptAnn);
     }
     async function battleSaveCfg() {
@@ -6766,6 +6778,225 @@
         for (const id of ids) { try { await bdoc(id).delete(); delete B.docs[id]; } catch (e) {} }
         renderBattleAdmin();
     }
+
+    // =====================================================================
+    // БАГШИЙН ДААЛГАВАР: тулааны анализаас сурагчид сул дасгалаар нь даалгавар илгээх
+    // Firestore: students/task-<id> { bType:'task', to, toName, mode, topics, qs, note, due, created, ans:[], done }
+    // =====================================================================
+    const tdoc = id => Backend.db.collection('students').doc('task-' + id);
+    const myTasks = () => Object.values(B.tasks).filter(t => t.to === myMail()).sort((a, b) => b.created - a.created);
+    const openTasks = () => myTasks().filter(t => !t.done);
+    const taskScore = t => tally(t.ans);
+    const fmtDay = ts => { const d = new Date(ts); return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+    function taskStatusHtml(t) {
+        if (t.done) { const s = taskScore(t), p = pct(s.c, t.qs.length); return `<span class="font-bold ${p >= 80 ? 'text-emerald-600' : p >= 60 ? 'text-amber-600' : 'text-rose-600'}">✅ ${s.c} / ${t.qs.length} (${p}%)</span>`; }
+        const late = t.due && Date.now() > t.due;
+        return (t.ans || []).length ? `<span class="font-bold text-orange-600">⏳ ${(t.ans || []).length} / ${t.qs.length}</span>` : `<span class="font-bold ${late ? 'text-rose-600' : 'text-slate-500'}">${late ? '⌛ Хугацаа хэтэрсэн' : '📨 Илгээсэн'}</span>`;
+    }
+
+    // --- багш: даалгаврын маягт (тулааны анализын цонхонд) ---
+    function taskFormToggle(email) {
+        const box = document.getElementById('tk-form');
+        if (!box) return;
+        if (!box.classList.contains('hidden')) { box.classList.add('hidden'); return; }
+        const r = battleStats()[email] || { modes: {}, topics: {} };
+        const ms = Object.values(r.modes).map(m => Object.assign({ pc: pct(m.c, m.n) }, m)).sort((a, b) => a.pc - b.pc || b.n - a.n);
+        const solid = ms.filter(m => m.n >= 5);
+        const weak = (solid.length > 1 ? solid : ms)[0];
+        const defMode = weak ? weak.k : 'mix';
+        const tps = Object.keys(r.topics).map(k => ({ k, n: r.topics[k].n, pc: pct(r.topics[k].c, r.topics[k].n) })).sort((a, b) => a.pc - b.pc || b.n - a.n);
+        const pre = tps.filter(t => t.pc < 80).slice(0, 3).map(t => t.k);
+        if (!pre.length && tps.length) pre.push(tps[0].k);
+        const others = ALL_TOPIC_KEYS.filter(k => !r.topics[k]);
+        const cb = (k, extra) => `<label class="flex items-center gap-2 text-sm font-semibold text-slate-700 bg-white border border-slate-200 rounded-xl px-3 py-2"><input type="checkbox" name="tk-topic" value="${esc(k)}" ${pre.includes(k) ? 'checked' : ''} style="width:1.1rem;height:1.1rem;accent-color:rgb(var(--c-indigo-600))"><span class="min-w-0">${esc(topicShort(k))}${extra || ''}</span></label>`;
+        const due = new Date(Date.now() + 3 * 864e5); due.setHours(20, 0, 0, 0);
+        const dueStr = new Date(due.getTime() - due.getTimezoneOffset() * 6e4).toISOString().slice(0, 16);
+        box.innerHTML = `<div class="font-extrabold text-indigo-800">📝 ${esc(nameOf(email))}-д даалгавар боловсруулах</div>
+            <p class="text-xs text-slate-500">Хамгийн сул дасгал болон сул сэдвүүд автоматаар сонгогдсон. Хүсвэл өөрчилнө үү.</p>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <label class="text-xs font-bold text-slate-500 sm:col-span-2">Дасгал<select id="tk-mode" class="mt-1 w-full px-3 py-2.5 rounded-xl border-2 border-slate-200 font-semibold text-slate-800 outline-none focus:border-indigo-500">
+                    <option value="mix">Холимог (сэдэвт тохирох бүх дасгал)</option>${BATTLE_IDS.map(m => `<option value="${m}" ${String(m) === String(defMode) ? 'selected' : ''}>${esc(BATTLE_MODES[m])}${String(m) === String(defMode) ? ' — сул дасгал' : ''}</option>`).join('')}</select></label>
+                <label class="text-xs font-bold text-slate-500">Асуултын тоо<select id="tk-n" class="mt-1 w-full px-3 py-2.5 rounded-xl border-2 border-slate-200 font-semibold text-slate-800 outline-none focus:border-indigo-500">${[10, 15, 20, 30, 40].map(n => `<option value="${n}" ${n === 20 ? 'selected' : ''}>${n} асуулт</option>`).join('')}</select></label>
+            </div>
+            <div><div class="text-xs font-bold text-slate-500 mb-1">Сэдэв ${tps.length ? '(сурагчийн тулалдсан сэдвүүд — зөв хариултын хувиар)' : ''}</div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">${tps.map(t => cb(t.k, ` <b class="text-xs ${t.pc >= 80 ? 'text-emerald-600' : t.pc >= 60 ? 'text-amber-600' : 'text-rose-600'}">${t.pc}%</b>`)).join('')}</div>
+                <details class="mt-2" ${tps.length ? '' : 'open'}><summary class="text-xs font-bold text-indigo-600 cursor-pointer">Бусад сэдэв (${others.length})</summary><div class="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-2">${others.map(k => cb(k)).join('')}</div></details></div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <label class="text-xs font-bold text-slate-500 sm:col-span-2">Сурагчид өгөх тайлбар (заавал биш)<input id="tk-note" maxlength="200" placeholder="Жишээ: Энэ дасгал дээр илүү анхаараарай" class="mt-1 w-full px-3 py-2.5 rounded-xl border-2 border-slate-200 font-semibold text-slate-800 outline-none focus:border-indigo-500"></label>
+                <label class="text-xs font-bold text-slate-500">Дуусгах хугацаа<input id="tk-due" type="datetime-local" value="${dueStr}" class="mt-1 w-full px-3 py-2 rounded-xl border-2 border-slate-200 font-semibold text-slate-800 outline-none focus:border-indigo-500"></label>
+            </div>
+            <div class="flex gap-3"><button onclick="taskSend('${esc(email)}')" class="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold py-3 rounded-xl shadow">📨 Даалгавар илгээх</button>
+                <button onclick="taskFormToggle('${esc(email)}')" class="px-5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl">Болих</button></div>`;
+        box.classList.remove('hidden');
+        box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+    async function taskSend(email) {
+        const keys = [...document.querySelectorAll('input[name="tk-topic"]:checked')].map(i => i.value);
+        const raw = document.getElementById('tk-mode').value;
+        const mode = raw === 'mix' ? 'mix' : Number(raw);
+        const n = Number(document.getElementById('tk-n').value);
+        const note = document.getElementById('tk-note').value.trim();
+        const dueV = document.getElementById('tk-due').value;
+        const due = dueV ? new Date(dueV).getTime() : 0;
+        if (!keys.length) return alert('Дор хаяж нэг сэдэв сонгоно уу.');
+        if (due && due <= Date.now()) return alert('Дуусгах хугацаа одоогоос хойно байх ёстой.');
+        const qs = makeTopicQuestions(keys, mode, n);
+        if (qs.length < 3) return alert('Сонгосон сэдэвт энэ дасгалаар хангалттай асуулт гарахгүй байна. «Холимог» эсвэл өөр сэдэв сонгоно уу.');
+        if (!confirm(`${nameOf(email)}-д даалгавар илгээх үү?\n\nДасгал: ${modeName(mode)} · ${qs.length} асуулт\nСэдэв: ${keys.map(k => topicShort(k)).join(', ')}${due ? '\nХугацаа: ' + fmtDay(due) : ''}`)) return;
+        const id = 't' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+        const doc = { bType: 'task', id, to: email, toName: nameOf(email), mode, topics: keys, qs, note, due, created: Date.now(), ans: [], done: 0 };
+        try { await tdoc(id).set(doc); B.tasks[id] = doc; }
+        catch (e) { console.warn(e); return alert('Илгээж чадсангүй. Интернэт эсвэл Firebase-ийн эрхийг шалгана уу.'); }
+        alert(`Даалгавар илгээгдлээ. ${nameOf(email)} нэвтэрмэгц мэдэгдэл очно.`);
+        battleProfile(email);
+    }
+    async function taskDelete(id, email) {
+        if (!confirm('Энэ даалгаврыг устгах уу?')) return;
+        try { await tdoc(id).delete(); delete B.tasks[id]; } catch (e) { return alert('Устгаж чадсангүй.'); }
+        if (email) battleProfile(email); else renderBattleAdmin();
+    }
+    // Сурагчийн анализ дотор: илгээсэн даалгаврууд
+    function taskListForHtml(email) {
+        const list = Object.values(B.tasks).filter(t => t.to === email).sort((a, b) => b.created - a.created);
+        if (!list.length) return '';
+        return `<div><h4 class="font-bold text-slate-800 mb-2">📝 Илгээсэн даалгаврууд</h4><div class="space-y-2">${list.map(t => `<div class="flex flex-wrap items-center justify-between gap-2 bg-slate-50 rounded-xl px-3 py-2 text-sm">
+            <div class="min-w-0"><b class="text-slate-800">${esc(modeLabel(t))}</b> <span class="text-xs text-slate-500">· ${t.qs.length} асуулт · ${fmtDay(t.created)}${t.due ? ' → ' + fmtDay(t.due) : ''}</span></div>
+            <div class="flex items-center gap-3">${taskStatusHtml(t)}<button onclick="taskDelete('${t.id}', '${esc(email)}')" class="text-xs font-bold text-rose-600">Устгах</button></div></div>`).join('')}</div></div>`;
+    }
+    // Тулааны хяналтын хуудсанд: бүх даалгавар
+    function taskAdminHtml() {
+        const list = Object.values(B.tasks).sort((a, b) => b.created - a.created);
+        if (!list.length) return '';
+        return `<div class="bg-white rounded-3xl border border-indigo-200 shadow-md overflow-hidden"><div class="p-4 bg-indigo-50/60 border-b border-indigo-100"><h3 class="font-bold text-indigo-900">📝 Илгээсэн даалгаврууд (${list.length})</h3></div>
+            <div class="overflow-x-auto"><table class="w-full text-left text-sm"><thead class="bg-slate-100/70 text-slate-500 uppercase text-xs"><tr><th class="p-3">Огноо</th><th class="p-3">Сурагч</th><th class="p-3">Дасгал · сэдэв</th><th class="p-3">Хугацаа</th><th class="p-3">Үр дүн</th><th class="p-3"></th></tr></thead>
+            <tbody class="divide-y divide-slate-100">${list.map(t => `<tr><td class="p-3 text-slate-500 whitespace-nowrap">${fmtDay(t.created)}</td><td class="p-3 font-bold"><button onclick="battleProfile('${esc(t.to)}')" class="text-indigo-700 hover:underline">${esc(nameOf(t.to))}</button></td>
+                <td class="p-3 text-xs text-slate-600">${esc(modeLabel(t))} · ${t.qs.length} асуулт</td><td class="p-3 text-xs text-slate-500 whitespace-nowrap">${t.due ? fmtDay(t.due) : '—'}</td>
+                <td class="p-3 whitespace-nowrap">${taskStatusHtml(t)}</td><td class="p-3"><button onclick="taskDelete('${t.id}')" class="text-xs font-bold text-rose-600">Устгах</button></td></tr>`).join('')}</tbody></table></div></div>`;
+    }
+
+    // --- сурагч: нүүр хуудасны мэдэгдэл ба гүйцэтгэх цонх ---
+    function taskBannerHtml() {
+        const list = isStudentView() && userData ? openTasks() : [];
+        if (!list.length) return '';
+        return `<div class="bg-indigo-50 border border-indigo-200 rounded-2xl p-5 space-y-3 mb-3"><div class="font-extrabold text-indigo-800">📝 Багшаас ирсэн даалгавар</div>
+            ${list.map(t => `<div class="flex flex-wrap items-center justify-between gap-3 bg-white rounded-xl p-3 border border-indigo-100"><div class="min-w-0"><div class="font-bold text-slate-800">${esc(modeLabel(t))} <span class="text-xs text-slate-500 font-semibold">· ${t.qs.length} асуулт</span></div>
+                ${t.note ? `<div class="text-sm text-slate-600 mt-0.5">💬 ${esc(t.note)}</div>` : ''}<div class="text-xs mt-0.5 ${t.due && Date.now() > t.due ? 'text-rose-600 font-bold' : 'text-slate-400'}">${t.due ? 'Дуусгах хугацаа: ' + fmtDay(t.due) : ''}${(t.ans || []).length ? ` · ${(t.ans || []).length}/${t.qs.length} хийсэн` : ''}</div></div>
+                <button onclick="taskOpen('${t.id}')" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-4 py-2 rounded-xl text-sm">${(t.ans || []).length ? 'Үргэлжлүүлэх' : 'Эхлэх'} &rarr;</button></div>`).join('')}</div>`;
+    }
+    const TP = { id: null, idx: 0, t0: 0, locked: false };
+    function taskOverlay() {
+        let ov = document.getElementById('task-play');
+        if (!ov) {
+            ov = document.createElement('div');
+            ov.id = 'task-play';
+            ov.style.cssText = 'position:fixed;inset:0;z-index:9000;background:rgba(15,23,42,.6);display:flex;align-items:flex-start;justify-content:center;padding:24px 12px;overflow-y:auto';
+            document.body.appendChild(ov);
+        }
+        ov.style.display = 'flex';
+        return ov;
+    }
+    function taskClose() { const ov = document.getElementById('task-play'); if (ov) ov.style.display = 'none'; TP.id = null; renderBattleBanner(); }
+    function taskOpen(id) {
+        const t = B.tasks[id];
+        if (!t) return;
+        TP.id = id; TP.idx = (t.ans || []).length;
+        taskRender();
+    }
+    function taskRender() {
+        const t = B.tasks[TP.id];
+        if (!t) return taskClose();
+        const ov = taskOverlay();
+        const total = t.qs.length, s = taskScore(t);
+        const head = `<div class="flex justify-between items-center gap-3"><div><div class="text-xs font-bold text-indigo-500 uppercase">📝 Багшийн даалгавар</div><div class="font-extrabold text-slate-800">${esc(modeLabel(t))}</div></div>
+            <button onclick="taskClose()" class="shrink-0 bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold w-9 h-9 rounded-full">✕</button></div>
+            <div class="w-full bg-slate-100 rounded-full h-2"><div class="bg-indigo-500 h-2 rounded-full" style="width:${pct(TP.idx, total)}%"></div></div>`;
+        let body;
+        if (TP.idx >= total) {
+            const p = pct(s.c, total);
+            body = `<div class="text-center space-y-3 py-4"><div class="text-5xl">${p >= 80 ? '🏆' : p >= 60 ? '👍' : '💪'}</div><div class="text-2xl font-extrabold text-slate-800">Даалгавар дууслаа!</div>
+                <div class="text-lg font-bold ${p >= 80 ? 'text-emerald-600' : p >= 60 ? 'text-amber-600' : 'text-rose-600'}">${s.c} / ${total} зөв (${p}%)</div>
+                <p class="text-sm text-slate-500">Үр дүн багшид хүрлээ.</p><button onclick="taskClose()" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-6 py-3 rounded-xl">Хаах</button></div>`;
+        } else {
+            const q = normQ(t.qs[TP.idx]);
+            TP.t0 = Date.now(); TP.locked = false;
+            const input = q.t === 'x'
+                ? `<div class="max-w-md mx-auto space-y-3"><input id="tp-input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Хариултаа бичнэ үү…" onkeydown="if(event.key==='Enter')taskSubmit()" class="w-full px-5 py-4 rounded-2xl border-2 border-slate-200 focus:border-indigo-500 outline-none text-xl font-bold text-center">
+                    <button id="tp-send" onclick="taskSubmit()" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold py-3.5 rounded-2xl shadow">Хариулах</button></div>`
+                : `<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">${q.o.map((o, k) => `<button data-k="${k}" onclick="taskPick(${k})" class="p-4 rounded-2xl border-2 border-slate-100 bg-slate-50/50 hover:bg-indigo-50/50 hover:border-indigo-300 font-bold text-slate-700 transition text-lg">${esc(o)}</button>`).join('')}</div>`;
+            body = `<div class="text-center space-y-5"><div class="text-sm font-bold text-slate-400">Асуулт ${TP.idx + 1} / ${total} · <span class="text-indigo-500">${esc(q.b || '')}</span> · <span class="text-emerald-600">${s.c} зөв</span></div>
+                <h2 class="text-3xl font-extrabold text-slate-900 font-comfortaa break-words">${esc(q.p)}</h2>${q.s ? `<p class="text-sm text-slate-500 font-semibold">${esc(q.s)}</p>` : ''}
+                ${input}<div id="tp-fb" class="font-bold min-h-[1.5rem]"></div></div>`;
+        }
+        ov.innerHTML = `<div class="bg-white rounded-3xl shadow-2xl w-full max-w-2xl p-5 sm:p-7 space-y-5">${head}${body}</div>`;
+        const inp = document.getElementById('tp-input'); if (inp) inp.focus();
+    }
+    function taskRecord(ok) {
+        const t = B.tasks[TP.id];
+        const ms = Math.min(60000, Date.now() - TP.t0);
+        const ans = (t.ans || []).concat([`${ok}:${ms}`]);
+        t.ans = ans;
+        const upd = { ans };
+        if (ans.length >= t.qs.length) { t.done = 1; t.doneAt = Date.now(); upd.done = 1; upd.doneAt = t.doneAt; }
+        tdoc(t.id).update(upd).catch(e => console.warn(e));
+        const id = TP.id;
+        setTimeout(() => { if (TP.id === id) { TP.idx++; taskRender(); } }, ok ? 700 : 1600);
+    }
+    function taskShowFb(ok, q) {
+        const fb = document.getElementById('tp-fb');
+        if (!fb) return;
+        fb.className = 'font-bold min-h-[1.5rem] ' + (ok ? 'text-emerald-600' : 'text-rose-600');
+        fb.textContent = ok ? '✓ Зөв!' : 'Зөв хариулт: ' + (q.show || q.c);
+    }
+    function taskSubmit() {
+        if (TP.locked) return;
+        const inp = document.getElementById('tp-input');
+        const val = inp && inp.value.trim();
+        if (!val) return;
+        TP.locked = true;
+        const q = normQ(B.tasks[TP.id].qs[TP.idx]);
+        let ok;
+        if (q.k === 'mn') { const v = val.toLowerCase(); ok = v.length >= 2 && q.a.some(a => a.includes(v) || v.includes(a)); }
+        else ok = q.a.includes(nz(val));
+        inp.disabled = true; document.getElementById('tp-send').disabled = true;
+        inp.className += ok ? ' border-emerald-500 bg-emerald-50' : ' border-rose-500 bg-rose-50';
+        taskShowFb(ok, q);
+        taskRecord(ok ? 1 : 0);
+    }
+    function taskPick(k) {
+        if (TP.locked) return;
+        TP.locked = true;
+        const q = normQ(B.tasks[TP.id].qs[TP.idx]);
+        const ok = q.o[k] === q.c ? 1 : 0;
+        document.querySelectorAll('#task-play button[data-k]').forEach(b => {
+            b.disabled = true;
+            const i = Number(b.dataset.k);
+            if (q.o[i] === q.c) b.className = 'p-4 rounded-2xl border-2 bg-emerald-500 text-white border-emerald-600 font-bold text-lg';
+            else if (i === k) b.className = 'p-4 rounded-2xl border-2 bg-rose-500 text-white border-rose-600 font-bold text-lg';
+        });
+        taskShowFb(ok, q);
+        taskRecord(ok);
+    }
+    function notifyTasks() {
+        if (!currentUser || !userData || !isStudentView()) return;
+        openTasks().forEach(t => {
+            if (B.seen['task-' + t.id]) return;
+            B.seen['task-' + t.id] = 1;
+            const title = '📝 Багшаас даалгавар ирлээ';
+            const body = modeLabel(t) + ' · ' + t.qs.length + ' асуулт';
+            pingUser(title, body);
+            toast(title, body, [['Эхлэх', () => taskOpen(t.id), true], ['Дараа', () => {}]], true);
+        });
+    }
+    function onTaskChange() {
+        notifyTasks();
+        const vis = id => { const el = document.getElementById('screen-' + id); return el && !el.classList.contains('hidden'); };
+        if (vis('battle-admin')) renderBattleAdmin();
+        else if (vis('home')) renderBattleBanner();
+        const prof = document.getElementById('battle-profile');
+        const tl = document.getElementById('tk-list');
+        if (prof && prof.style.display !== 'none' && tl) tl.innerHTML = taskListForHtml(tl.dataset.email);
+    }
+    Object.assign(window, { taskFormToggle, taskSend, taskDelete, taskOpen, taskClose, taskSubmit, taskPick });
 
     // inline onclick-д хэрэгтэй функцүүдийг глобал болгох
     Object.assign(window, { battleInvite, battleAccept, battleDecline, battleCancel, openBattle, battlePick, battleForfeit,
