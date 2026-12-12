@@ -1452,16 +1452,23 @@
             return adj.accent.slice(0, -2) + end;
         }
         let currentPhrase = null;
+        // Падежийн дасгалд бүх тэмдэг нэрийг ашиглана
+        const caseAdjectives = () => vocabularyData.filter(v => v.pos === 'adj' && v.forms);
+        const caseKeyOf = noun => noun.agree || { "м.р.": "m", "ж.р.": "f", "ср.р.": "n" }[noun.gender] || "m";
+        // {}-г бөглөж, эгшгээр эхэлсэн үгийн өмнө «о» → «об» болгоно
+        function fillCase(sentence, text) {
+            return sentence.replace('{}', text).replace(/(^|\s)([Оо]) (?=\(?[аоуэиАОУЭИ])/g, '$1$2б ');
+        }
         function setupCasePhrase(noun, c) {
-            const key = { "м.р.": "m", "ж.р.": "f", "ср.р.": "n" }[noun.gender] || "m";
-            const adjs = getAgreementAdjectives(noun, vocabularyData.filter(v => v.pos === 'adj'));
+            const key = caseKeyOf(noun);
+            const adjs = caseAdjectives();
             const adj = adjs[Math.floor(Math.random() * adjs.length)];
             const pl = noun._pl ? pluralData[noun.id] : null;
             const nominative = pl ? `${adj.forms.pl} ${cleanRu(pl[0]) === cleanRu(noun.word) ? noun.word : pl[0].replace(/\u0301/g, '')}` : `${adj.forms[key]} ${noun.word}`;
-            const answer = `${c.adj(adj, pl ? 'pl' : key)} ${pl ? c.plForm(noun) : c.form(noun)}`;
+            const answer = `${c.adj(adj, pl ? 'pl' : key, noun)} ${pl ? c.plForm(noun) : c.form(noun)}`;
             const sentence = pl ? c.plSentence(noun) : c.sentence(noun);
-            currentPhrase = { adj, noun, nominative, answer, full: sentence.replace('{}', answer) };
-            document.getElementById('question-target').innerHTML = sentence.replace('{}',
+            currentPhrase = { adj, noun, nominative, answer, full: fillCase(sentence, answer) };
+            document.getElementById('question-target').innerHTML = fillCase(sentence,
                 `<span class="inline-block bg-amber-100 text-amber-900 border-b-4 border-amber-400 rounded-lg px-2">(${nominative})</span>`);
             document.getElementById('question-subtext').textContent = `${adj.mn} · ${noun.mn} (${pl ? 'олон тоо' : 'ганц тоо'}) — тодруулсан холбоо үгийг ${c.short} дээр бичнэ үү`;
         }
@@ -1762,6 +1769,8 @@
             57: "Гости приехали в {}.", 58: "Мы любим {}.", 59: "Зрители идут в {}.", 60: "Он вышел на {}.",
             61: "Студенты идут в {}.", 62: "Ученики идут в {}.",
         };
+        // В.п олон тоо: амьтай үгийн хэлбэр (бусад нь Им.п олон тоотой ижил)
+        const accusativePluralForms = {};
         // В.п олон тоо (амьгүй = Им.п олон тоо): id → өгүүлбэр
         const accusativePlural = {
             1: "Рабочие строят {}.", 2: "Агентство сдаёт {}.", 3: "Мама убирает {}.", 4: "Мы ремонтируем {}.",
@@ -1790,8 +1799,10 @@
         function accusativePluralRule(noun) {
             return cleanRu(pluralData[noun.id][0]) === noun.word ? "хувирдаггүй үг" : "амьгүй олон тоо: Им.п-тэй ижил";
         }
-        // Тэмдэг нэрийн В.п (амьгүй): эр, дунд, олон тоо = Им.п; эм → -ую
-        function accusativeAdjective(adj, key) {
+        // Тэмдэг нэрийн В.п: амьгүй эр, дунд, олон тоо = Им.п; амьтай эр, олон тоо = Р.п; эм → -ую
+        function accusativeAdjective(adj, key, noun) {
+            if (noun && noun.anim && key === 'm') return genitiveAdjective(adj, 'm');
+            if (noun && noun.anim && key === 'pl') return genitivePluralAdjective(adj);
             if (key === 'f') return adjEnding(adj, "ую");
             if (key === 'n') return adjEnding(adj, "Oе");
             if (key === 'pl') return adjEnding(adj, "Yе");
@@ -1986,8 +1997,8 @@
         const CASE_ACC = {
             name: "Винительный падеж", short: "В.п", ask: "Вижу (кого? что?)",
             form: n => accusativeForms[n.id], sentence: n => accusativeSentences[n.id], rule: n => accusativeRule(n),
-            plForm: n => pluralData[n.id][0], plSentence: n => accusativePlural[n.id], plRule: n => accusativePluralRule(n),
-            adj: (a, key) => accusativeAdjective(a, key)
+            plForm: n => accusativePluralForms[n.id] || pluralData[n.id][0], plSentence: n => accusativePlural[n.id], plRule: n => accusativePluralRule(n),
+            adj: (a, key, n) => accusativeAdjective(a, key, n)
         };
         const CASE_INS = {
             name: "Творительный падеж", short: "Т.п", ask: "Рядом с (кем? чем?)",
@@ -2010,6 +2021,11 @@
         const caseOf = m => CASE_BY_MODE[m] || CASE_GEN;
         const isWordMode = m => !!CASE_BY_MODE[m] && m % 2 === 1;
         const isPhraseMode = m => !!CASE_BY_MODE[m] && m % 2 === 0;
+        // Тухайн падежид олон тооны хэлбэр, өгүүлбэр бэлэн эсэх
+        function caseHasPlural(c, n) {
+            if (!pluralData[n.id]) return false;
+            try { return !!c.plForm(n) && !!c.plSentence(n); } catch (e) { return false; }
+        }
 
         // 6-р дасгал: үгийн род сонгох (4 тогтмол сонголт)
         const genderLabels = {
@@ -5139,49 +5155,147 @@
     const nounTopicName = k => NOUN_TOPICS[k] || EXTRA_TOPICS[k] || k;
     const VK = /^V(\d|x\d)$/;
 
-    // --- падежийн хэлбэрийг дүрмээр үүсгэх (өргөлтгүй) ---
-    const SPECIAL_G = { 'время': 'времени', 'орёл': 'орла' };
-    const SPECIAL_D = { 'время': 'времени', 'орёл': 'орлу' };
-    function declGen(w, g) {
-        if (SPECIAL_G[w]) return SPECIAL_G[w];
-        const l1 = w.slice(-1), l2 = w.slice(-2), stem = w.slice(0, -1);
+    // --- нэмэлт нэр үгийг 5 падежид дүрмээр хувилгах (өргөлтгүй) ---
+    // Хэлбэрийн дараалал: [Р.п, Д.п, В.п, Т.п, П.п]
+    const ANIMATE_NOUNS = new Set(['актёр', 'актриса', 'артист', 'артистка', 'балерина', 'борец', 'детектив', 'дизайнер',
+        'дизайнер интерьера', 'журналист', 'зверь', 'зритель', 'клоун', 'кочевник', 'лекарь', 'лесник', 'лошадь', 'мечтатель',
+        'орёл', 'двуглавый орёл', 'педагог', 'повар', 'полководец', 'птица', 'спортсмен', 'строитель', 'человек', 'чемпион',
+        'эколог', 'глава государства', 'люди']);
+    const NOUN_SPECIAL = {
+        'время': ['времени', 'времени', 'время', 'временем', 'времени'],
+        'орёл': ['орла', 'орлу', 'орла', 'орлом', 'орле'],
+        'день': ['дня', 'дню', 'день', 'днём', 'дне'],
+        'борщ': ['борща', 'борщу', 'борщ', 'борщом', 'борще'],
+        'борец': ['борца', 'борцу', 'борца', 'борцом', 'борце'],
+        'цветок': ['цветка', 'цветку', 'цветок', 'цветком', 'цветке'],
+        'глава': ['главы', 'главе', 'главу', 'главой', 'главе'],
+    };
+    // Зөвхөн олон тоотой үгс: [Р.п, Д.п, В.п, Т.п, П.п]
+    const PLURALIA = {
+        'каникулы': ['каникул', 'каникулам', 'каникулы', 'каникулами', 'каникулах'],
+        'люди': ['людей', 'людям', 'людей', 'людьми', 'людях'],
+        'пельмени': ['пельменей', 'пельменям', 'пельмени', 'пельменями', 'пельменях'],
+        'пенки': ['пенок', 'пенкам', 'пенки', 'пенками', 'пенках'],
+        'щи': ['щей', 'щам', 'щи', 'щами', 'щах'],
+        'лекарственные растения': ['лекарственных растений', 'лекарственным растениям', 'лекарственные растения', 'лекарственными растениями', 'лекарственных растениях'],
+        'глаголы движения': ['глаголов движения', 'глаголам движения', 'глаголы движения', 'глаголами движения', 'глаголах движения'],
+        'знаки препинания': ['знаков препинания', 'знакам препинания', 'знаки препинания', 'знаками препинания', 'знаках препинания'],
+        'слова для справок': ['слов для справок', 'словам для справок', 'слова для справок', 'словами для справок', 'словах для справок'],
+    };
+    // Нэмэлт үгийн өгүүлбэр (бүх төрлийн нэр үгэнд тохирно)
+    const EXTRA_SENT = ['У нас нет {}.', 'Мы привыкли к {}.', 'Мы обсуждаем {}.', 'Мы интересуемся {}.', 'Мы говорим о {}.'];
+
+    function declNoun(w, g, anim, stressedEnd) {
+        if (NOUN_SPECIAL[w]) return NOUN_SPECIAL[w].slice();
+        const l1 = w.slice(-1), l2 = w.slice(-2), st = w.slice(0, -1);
+        const sib = /[жшщчц]$/;
         if (g === 'ж.р.') {
-            if (l2 === 'ия') return stem + 'и';
-            if (l1 === 'а') return stem + (/[гкхжшщч]$/.test(stem) ? 'и' : 'ы');
-            if (l1 === 'я' || l1 === 'ь') return stem + 'и';
-        } else if (g === 'м.р.') {
-            if (l1 === 'й' || l1 === 'ь') return stem + 'я';
-            if (l2 === 'ец') return w.slice(0, -2) + 'ца';
-            if (l2 === 'ок') return w.slice(0, -2) + 'ка';
-            if (/[бвгджзклмнпрстфхцчшщ]$/.test(w)) return w + 'а';
-        } else if (g === 'ср.р.') {
-            if (l1 === 'о') return stem + 'а';
-            if (l2 === 'ие') return w.slice(0, -2) + 'ия';
-            if (l2 === 'ье') return w.slice(0, -2) + 'ья';
-            if (l1 === 'е') return stem + 'я';
+            if (l2 === 'ия') return [st + 'и', st + 'и', st + 'ю', st + 'ей', st + 'и'];
+            if (l1 === 'а') {
+                const i = /[гкхжшщч]$/.test(st) ? 'и' : 'ы';
+                return [st + i, st + 'е', st + 'у', st + (sib.test(st) && !stressedEnd ? 'ей' : 'ой'), st + 'е'];
+            }
+            if (l1 === 'я') return [st + 'и', st + 'е', st + 'ю', st + (stressedEnd ? 'ёй' : 'ей'), st + 'е'];
+            if (l1 === 'ь') return [st + 'и', st + 'и', w, w + 'ю', st + 'и'];
+            return null;
+        }
+        if (g === 'м.р.') {
+            let r;
+            if (l1 === 'й' || l1 === 'ь') r = [st + 'я', st + 'ю', w, st + 'ем', st + 'е'];
+            else if (/[бвгджзклмнпрстфхцчшщ]$/.test(w)) {
+                const s2 = l2 === 'ец' ? w.slice(0, -2) + 'ц' : w;
+                r = [s2 + 'а', s2 + 'у', w, s2 + (sib.test(s2) ? 'ем' : 'ом'), s2 + 'е'];
+            } else return null;
+            if (anim) r[2] = r[0];
+            return r;
+        }
+        if (g === 'ср.р.') {
+            if (l1 === 'о') return [st + 'а', st + 'у', w, st + 'ом', st + 'е'];
+            if (l2 === 'ие') return [st + 'я', st + 'ю', w, st + 'ем', st + 'и'];
+            if (l1 === 'е') {
+                const hard = sib.test(st);
+                return [st + (hard ? 'а' : 'я'), st + (hard ? 'у' : 'ю'), w, st + 'ем', st + 'е'];
+            }
         }
         return null;
     }
-    function declDat(w, g) {
-        if (SPECIAL_D[w]) return SPECIAL_D[w];
-        const l1 = w.slice(-1), l2 = w.slice(-2), stem = w.slice(0, -1);
-        if (g === 'ж.р.') {
-            if (l2 === 'ия') return stem + 'и';
-            if (l1 === 'а' || l1 === 'я') return stem + 'е';
-            if (l1 === 'ь') return stem + 'и';
-        } else if (g === 'м.р.') {
-            if (l1 === 'й' || l1 === 'ь') return stem + 'ю';
-            if (l2 === 'ец') return w.slice(0, -2) + 'цу';
-            if (l2 === 'ок') return w.slice(0, -2) + 'ку';
-            if (/[бвгджзклмнпрстфхцчшщ]$/.test(w)) return w + 'у';
-        } else if (g === 'ср.р.') {
-            if (l1 === 'о') return stem + 'у';
-            if (l2 === 'ие') return w.slice(0, -2) + 'ию';
-            if (l2 === 'ье') return w.slice(0, -2) + 'ью';
-            if (l1 === 'е') return stem + 'ю';
-        }
-        return null;
+    // Тэмдэг нэрийн ганц тооны хэлбэр (нэр үгийн бүрэлдэхүүнд)
+    function declAdjWord(w, g, anim) {
+        const end = w.slice(-2), st = w.slice(0, -2), last = st.slice(-1);
+        const velar = /[гкх]/.test(last), sib = /[жшщч]/.test(last);
+        const soft = last === 'н' && /^(ий|яя|ее)$/.test(end);
+        const stressed = end === 'ой' || (sib && end === 'ое');
+        const Y = (velar || sib || soft) ? 'и' : 'ы';
+        const O = (soft || (sib && !stressed)) ? 'е' : 'о';
+        if (g === 'ж.р.') { const oj = st + O + 'й'; return [oj, oj, st + (soft ? 'юю' : 'ую'), oj, oj]; }
+        const go = st + O + 'го';
+        return [go, st + O + 'му', g === 'ср.р.' ? w : (anim ? go : w), st + Y + 'м', st + O + 'м'];
     }
+    const ADJ_END = { 'м.р.': /(ый|ий|ой)$/, 'ж.р.': /(ая|яя)$/, 'ср.р.': /(ое|ее)$/ };
+    function declExtraNoun(v, anim) {
+        const g = v.gender, parts = v.word.split(' '), acc = v.accent.split(' ');
+        if (v.word === 'существительное') return declAdjWord(v.word, g, false);
+        const re = ADJ_END[g];
+        if (!re) return null;
+        let h = 0;
+        while (h < parts.length - 1 && re.test(parts[h])) h++;
+        const head = declNoun(parts[h], g, anim, /[аяо]́$/.test(acc[h] || ''));
+        if (!head) return null;
+        const adjs = parts.slice(0, h).map(a => declAdjWord(a, g, anim));
+        const rest = parts.slice(h + 1).join(' ');
+        return head.map((f, i) => adjs.map(a => a[i]).concat(f, rest ? [rest] : []).join(' '));
+    }
+    // Нэмэлт үгийн дүрмийн тайлбар: Им.п ба хэлбэрийн төгсгөлийн ялгаа
+    function endingDiff(from, to) {
+        const a = from.split(' '), b = to.split(' ');
+        return a.map((x, i) => {
+            const y = b[i] || '';
+            if (x === y) return null;
+            let k = 0;
+            while (k < x.length && k < y.length && x[k] === y[k]) k++;
+            if (/(ый|ий|ой|ая|яя|ое|ее|ые|ие)$/.test(x)) k = Math.min(k, x.length - 2);
+            const xe = x.slice(k), ye = y.slice(k);
+            return xe ? `-${xe} → -${ye}` : `+ -${ye}`;
+        }).filter(Boolean).join(' · ');
+    }
+    function extraCaseRule(c, n, pl) {
+        const from = cleanRu(pl ? pluralData[n.id][0] : n.word);
+        const to = cleanRu(pl ? c.plForm(n) : c.form(n));
+        const multi = /\s/.test(n.word) ? (n.word.split(' ').length > 1 && ADJ_END[n.gender] && ADJ_END[n.gender].test(n.word.split(' ')[0]) ? 'тэмдэг нэр, нэр үг хоёулаа хувирна' : 'зөвхөн эхний нэр үг хувирна') : '';
+        const parts = [];
+        if (n.gender === 'мн.ч.') parts.push('зөвхөн олон тоотой үг');
+        if (c === CASE_ACC && from !== to && n.anim && (pl || n.gender !== 'ж.р.')) parts.push('амьтай: Р.п-тэй ижил');
+        if (from === to) parts.push(c === CASE_ACC ? 'амьгүй / -ь: Им.п-тэй ижил' : 'өөрчлөгдөхгүй');
+        else parts.push(endingDiff(from, to));
+        if (multi) parts.push(multi);
+        return parts.join(' · ');
+    }
+    function registerExtraNoun(v) {
+        const anim = ANIMATE_NOUNS.has(v.word);
+        if (anim) v.anim = true;
+        if (v.word === 'глава государства') v.agree = 'm';
+        if (v.gender === 'мн.ч.') {
+            const f = PLURALIA[v.word];
+            if (!f) return;
+            pluralData[v.id] = [v.accent, f[0], EXTRA_SENT[0]];
+            dativePlural[v.id] = [f[1], EXTRA_SENT[1]];
+            accusativePluralForms[v.id] = f[2];
+            accusativePlural[v.id] = EXTRA_SENT[2];
+            instrumentalPlural[v.id] = [f[3], EXTRA_SENT[3]];
+            prepositionalPlural[v.id] = [f[4], EXTRA_SENT[4]];
+            return;
+        }
+        const f = declExtraNoun(v, anim);
+        if (!f) return;
+        [genitiveForms, dativeForms, accusativeForms, instrumentalForms, prepositionalForms].forEach((t, i) => { t[v.id] = f[i]; });
+        [genitiveSentences, dativeSentences, accusativeSentences, instrumentalSentences, prepositionalSentences].forEach((t, i) => { t[v.id] = EXTRA_SENT[i]; });
+    }
+    // Нэмэлт үгэнд дүрмийн тайлбарыг төгсгөлийн ялгаагаар өгнө
+    [CASE_GEN, CASE_DAT, CASE_ACC, CASE_INS, CASE_PREP].forEach(c => {
+        const r = c.rule, pr = c.plRule;
+        c.rule = n => n.extra ? extraCaseRule(c, n, false) : r(n);
+        c.plRule = n => n.extra ? extraCaseRule(c, n, true) : pr(n);
+    });
 
     const plainOK = v => !/[()\/,—]/.test(v.accent) && !/[()]/.test(v.mn);
     const singleWord = v => !/\s/.test(v.word);
@@ -5194,14 +5308,7 @@
             // Монгол орчуулгыг таслалаар / ташуугаар салгаж, бичих дасгалд аль нэгийг нь зөвшөөрнө
             const parts = v.mn.split(/[,\/]/).map(s => s.trim().toLowerCase()).filter(Boolean);
             v.altMn = Array.from(new Set(parts.concat(v.mn.toLowerCase())));
-            if (v.pos === 'noun' && singleWord(v)) {
-                const g = declGen(v.word, v.gender), d = declDat(v.word, v.gender);
-                if (g && d) {
-                    genitiveForms[v.id] = g;      dativeForms[v.id] = d;
-                    genitiveSentences[v.id] = 'У нас нет {}.';
-                    dativeSentences[v.id] = 'Мы привыкли к {}.';
-                }
-            }
+            if (v.pos === 'noun') registerExtraNoun(v);
             vocabularyData.push(v);
             wordById[v.id] = v;
         });
@@ -5266,16 +5373,19 @@
 
     // --- падежийн дасгал: форм нь бэлэн нэр үгсээс ---
     buildCaseQuestions = function (set) {
+        // Үгсийн сангийн бүх нэр үгээс (нэмэлт үгс орно) сонгоно
         const c = caseOf(CASE_SETS[set][0]);
-        const nouns = vocabularyData.filter(v => v.pos === 'noun' && c.form(v) && c.sentence(v));
+        const nouns = vocabularyData.filter(v => v.pos === 'noun');
+        const sing = nouns.filter(v => c.form(v) && c.sentence(v));
+        const plur = nouns.filter(v => caseHasPlural(c, v));
         const used = new Set();
         const take = (pool, plural) => shuffle(pool.filter(v => !used.has(v.id))).slice(0, 10).map((v, i) => {
             used.add(v.id);
             return Object.assign({}, v, { _mode: CASE_SETS[set][i % 2], _pl: plural });
         });
-        const pl = take(nouns.filter(v => pluralData[v.id]), true);
-        const mn = take(nouns.filter(v => v.gender !== 'ж.р.'), false);
-        const f = take(nouns.filter(v => v.gender === 'ж.р.'), false);
+        const pl = take(plur, true);
+        const mn = take(sing.filter(v => v.gender !== 'ж.р.'), false);
+        const f = take(sing.filter(v => v.gender === 'ж.р.'), false);
         return shuffle([...mn, ...f, ...pl]);
     };
 
@@ -5592,10 +5702,7 @@
     const nonVerb = () => vocabularyData.filter(v => v.pos !== 'verb');
     const pick3 = (pool, key, avoid, ok) => { const d = []; for (const v of shuffle(pool)) { if (ok(v) && v[key] !== avoid && !d.includes(v[key])) d.push(v[key]); if (d.length === 3) break; } return d; };
     const CASE_NAMES = CASE_BY_MODE;
-    const casePl = (c, w) => {
-        if (!pluralData[w.id]) return false;
-        try { return !!c.plForm(w) && !!c.plSentence(w); } catch (e) { return false; }
-    };
+    const casePl = caseHasPlural;
 
     function genOne(mode, w) {
         const choose = (b, p, s2, key) => {
@@ -5624,24 +5731,23 @@
         }
         if (CASE_NAMES[mode]) {
             const c = CASE_NAMES[mode];
-            const key = { 'м.р.': 'm', 'ж.р.': 'f', 'ср.р.': 'n' }[w.gender] || 'm';
+            const key = caseKeyOf(w);
             const hasPl = casePl(c, w);
-            const pl = hasPl && Math.random() < 0.25;
+            const hasSg = !!(c.form(w) && c.sentence(w));
+            const pl = hasPl && (!hasSg || Math.random() < 0.25);
             if (!pl && !(c.form(w) && c.sentence(w))) return null;
             if (isWordMode(mode)) {
                 const nom = pl ? pluralData[w.id][0] : w.accent;
                 const sen = pl ? c.plSentence(w) : c.sentence(w);
                 const form = pl ? c.plForm(w) : c.form(w);
-                return { t: 'x', k: 'ru', b: c.name, p: sen.replace('{}', '(' + nom + ')'), s: w.mn + ' · ' + (pl ? 'олон тоо' : 'ганц тоо') + ' — тодруулсан үгийг ' + c.short + ' дээр бичнэ үү', a: [nz(form)], show: cleanRu(form) };
+                return { t: 'x', k: 'ru', b: c.name, p: fillCase(sen, '(' + nom + ')'), s: w.mn + ' · ' + (pl ? 'олон тоо' : 'ганц тоо') + ' — тодруулсан үгийг ' + c.short + ' дээр бичнэ үү', a: [nz(form)], show: cleanRu(form) };
             }
-            const adjs = getAgreementAdjectives(w, vocabularyData.filter(v => v.pos === 'adj'));
-            if (!adjs.length) return null;
-            const adj = rnd(adjs);
+            const adj = rnd(caseAdjectives());
             const nomN = pl ? pluralData[w.id][0] : w.word;
             const nominative = pl ? adj.forms.pl + ' ' + cleanRu(nomN) : adj.forms[key] + ' ' + w.word;
-            const answer = c.adj(adj, pl ? 'pl' : key) + ' ' + (pl ? c.plForm(w) : c.form(w));
+            const answer = c.adj(adj, pl ? 'pl' : key, w) + ' ' + (pl ? c.plForm(w) : c.form(w));
             const sen = pl ? c.plSentence(w) : c.sentence(w);
-            return { t: 'x', k: 'ru', b: c.name, p: sen.replace('{}', '(' + nominative + ')'), s: adj.mn + ' · ' + w.mn + ' (' + (pl ? 'олон тоо' : 'ганц тоо') + ') — тодруулсан холбоог ' + c.short + ' дээр бичнэ үү', a: [nz(answer)], show: cleanRu(answer) };
+            return { t: 'x', k: 'ru', b: c.name, p: fillCase(sen, '(' + nominative + ')'), s: adj.mn + ' · ' + w.mn + ' (' + (pl ? 'олон тоо' : 'ганц тоо') + ') — тодруулсан холбоог ' + c.short + ' дээр бичнэ үү', a: [nz(answer)], show: cleanRu(answer) };
         }
         return null;
     }
@@ -5681,7 +5787,8 @@
             return v ? (genVerbs(m, 1, [v])[0] || null) : null;
         }
         if (w.pos === 'verb' && m !== 1 && m !== 3) return null;
-        if ((m === 6 || m === 7 || m === 8 || CASE_NAMES[m]) && (w.pos !== 'noun' || w.gender === 'мн.ч.')) return null;
+        if ((m === 6 || m === 7 || m === 8) && (w.pos !== 'noun' || w.gender === 'мн.ч.')) return null;
+        if (CASE_NAMES[m] && w.pos !== 'noun') return null;
         const q = genOne(m, w);
         if (q) q.w = w.id;
         return q;
