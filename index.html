@@ -63,6 +63,19 @@
             background: linear-gradient(135deg, var(--app-bg-1, #f0f4ff) 0%, var(--app-bg-2, #e8eefb) 100%);
             background-attachment: fixed;
         }
+        /* Ерөнхий суурь зураг: Москвагийн Кремль (дэлгэцийн доод хэсэгт, бүдэг) */
+        body::before {
+            content: "";
+            position: fixed;
+            inset: 0;
+            z-index: -1;
+            pointer-events: none;
+            background: url("images/kremlin.svg") center bottom / 100% auto no-repeat;
+            opacity: 0.35;
+        }
+        @media (max-aspect-ratio: 4/3) {
+            body::before { background-size: auto 45vh; }
+        }
         .font-comfortaa {
             font-family: 'Comfortaa', cursive;
         }
