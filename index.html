@@ -3597,8 +3597,104 @@
             </div>`;
             box.classList.remove('hidden');
         }
+        // ---------- Өнөөдрийн явц ----------
+        let teacherView = 'main';   // 'main' | 'today'
+        function openTodayView(on) {
+            teacherView = on ? 'today' : 'main';
+            drawTeacher();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+        const hm = t => { const d = new Date(t); return pad2(d.getHours()) + ':' + pad2(d.getMinutes()); };
+        // Нэг сурагчийн өнөөдрийн мэдээлэл
+        function todayOf(d) {
+            const start = new Date(); start.setHours(0, 0, 0, 0);
+            const t0 = start.getTime();
+            const out = { logins: [], sec: 0, acts: [], answers: 0, correct: 0, last: 0 };
+            if (!d) return out;
+            out.logins = (d.logins || []).filter(t => t >= t0).sort((a, b) => a - b);
+            out.sec = (d.appDays || {})[dayKey(Date.now())] || 0;
+            (d.sessions || []).filter(se => se.t >= t0).forEach(se => {
+                out.acts.push({ t: se.t, name: MODE_NAMES[se.m] || String(se.m), sec: se.sec || 0, c: se.c || 0, n: se.n || 0, tot: se.tot || se.n || 0, done: !!se.done });
+                out.answers += se.n || 0; out.correct += se.c || 0;
+            });
+            Object.keys(d.exams || {}).forEach(id => {
+                const r = d.exams[id], ex = (examList || []).find(e => e.id === id);
+                const title = '📝 ' + (ex ? ex.title : 'Шалгалт');
+                const add = (a, kind) => {
+                    if (!a || !(a.t >= t0)) return;
+                    out.acts.push({ t: a.t, name: title + kind, sec: a.sec || 0, c: a.c || 0, n: a.k || 0, tot: a.n || 0, done: !!a.done, flag: a.left ? '⛔ цонх сольсон' : a.warned ? '⚠️ цонх 1 удаа сольсон' : '' });
+                    out.answers += a.k || 0; out.correct += a.c || 0;
+                };
+                add(r.main, '');
+                (r.retakes || []).forEach(a => add(a, ' · дахин засах'));
+            });
+            out.acts.sort((a, b) => a.t - b.t);
+            out.last = Math.max(0, d.lastActive || 0, ...out.logins, ...out.acts.map(a => a.t + a.sec * 1000));
+            if (out.last < t0) out.last = 0;
+            out.active = out.logins.length > 0 || out.acts.length > 0 || out.sec > 0;
+            return out;
+        }
+        function todayCardStat(sums) {
+            const act = sums.filter(x => todayOf(teacherCache[x.st.email]).active).length;
+            return act + ' / ' + sums.length + ' сурагч';
+        }
+        function drawToday(root, students) {
+            const rows = students.map(st => ({ st, s: summarize(teacherCache[st.email]), t: todayOf(teacherCache[st.email]) }))
+                .sort((a, b) => b.t.sec - a.t.sec || b.t.acts.length - a.t.acts.length || a.st.name.localeCompare(b.st.name));
+            const act = rows.filter(r => r.t.active), idle = rows.filter(r => !r.t.active);
+            const tot = act.reduce((a, r) => ({ sec: a.sec + r.t.sec, ex: a.ex + r.t.acts.length, n: a.n + r.t.answers, c: a.c + r.t.correct }), { sec: 0, ex: 0, n: 0, c: 0 });
+            const d = new Date();
+            const dateTxt = `${d.getFullYear()}.${pad2(d.getMonth() + 1)}.${pad2(d.getDate())}`;
+            const card = r => {
+                const t = r.t;
+                const acts = t.acts.length
+                    ? `<div class="overflow-x-auto"><table class="w-full text-left text-sm"><thead class="bg-slate-100/70 text-slate-500 uppercase text-xs"><tr>
+                        <th class="p-2.5">Эхэлсэн</th><th class="p-2.5">Дасгал</th><th class="p-2.5 text-center">Хугацаа</th><th class="p-2.5 text-center">Хариулт</th><th class="p-2.5 text-center">Зөв %</th></tr></thead>
+                        <tbody class="divide-y divide-slate-100">${t.acts.map(a => `<tr>
+                            <td class="p-2.5 font-bold text-slate-700 whitespace-nowrap">${hm(a.t)}</td>
+                            <td class="p-2.5 text-slate-700">${escH(a.name)}${a.done ? '' : ' <span class="text-xs text-slate-400">(дуусгаагүй)</span>'}${a.flag ? ` <span class="text-xs font-bold text-rose-600">${a.flag}</span>` : ''}</td>
+                            <td class="p-2.5 text-center whitespace-nowrap">${fmtDur(a.sec)}</td>
+                            <td class="p-2.5 text-center whitespace-nowrap">${a.c} / ${a.tot || a.n}</td>
+                            <td class="p-2.5 text-center font-extrabold ${pct(a.c, a.n) >= 70 ? 'text-emerald-600' : 'text-amber-600'}">${a.n ? pct(a.c, a.n) + '%' : '—'}</td></tr>`).join('')}</tbody></table></div>`
+                    : '<div class="text-sm text-slate-400 px-1">Өнөөдөр дасгал ажиллаагүй (зөвхөн нэвтэрсэн / үгсийн сан үзсэн)</div>';
+                return `<div class="bg-white rounded-3xl border border-slate-100 shadow-md overflow-hidden">
+                    <div class="p-4 sm:p-5 bg-slate-50/60 border-b border-slate-100 flex flex-wrap justify-between items-start gap-3">
+                        <div><div class="font-extrabold text-slate-800 text-lg">${escH(r.st.name)}</div>
+                            ${r.s.has ? `<div class="text-xs font-semibold mt-0.5 ${r.s.live.on ? 'text-emerald-700' : 'text-slate-400'}">${r.s.live.dot} ${escH(r.s.live.text)}</div>` : ''}</div>
+                        <div class="grid grid-cols-3 gap-2 text-center">
+                            <div class="bg-white rounded-xl px-3 py-2 border border-slate-100"><div class="text-[10px] font-bold text-slate-400 uppercase">Зарцуулсан</div><div class="font-extrabold text-slate-800">${fmtDur(t.sec)}</div></div>
+                            <div class="bg-white rounded-xl px-3 py-2 border border-slate-100"><div class="text-[10px] font-bold text-slate-400 uppercase">Дасгал</div><div class="font-extrabold text-slate-800">${t.acts.length}</div></div>
+                            <div class="bg-white rounded-xl px-3 py-2 border border-slate-100"><div class="text-[10px] font-bold text-slate-400 uppercase">Зөв</div><div class="font-extrabold ${pct(t.correct, t.answers) >= 70 ? 'text-emerald-600' : 'text-amber-600'}">${t.answers ? pct(t.correct, t.answers) + '%' : '—'}</div></div>
+                        </div>
+                    </div>
+                    <div class="p-4 sm:p-5 space-y-3">
+                        <div class="text-sm text-slate-600"><b>Нэвтэрсэн цаг:</b> ${t.logins.length ? t.logins.map(x => `<span class="inline-block bg-indigo-50 text-indigo-700 font-bold rounded-lg px-2 py-0.5 mr-1 mb-1">${hm(x)}</span>`).join('') : '<span class="text-slate-400">өнөөдөр шинээр нэвтрээгүй (өмнө нэвтэрсэн хэвээр)</span>'}
+                            ${t.last ? `<span class="text-slate-400"> · сүүлд идэвхтэй ${hm(t.last)}</span>` : ''}</div>
+                        ${acts}
+                    </div></div>`;
+            };
+            root.innerHTML = `
+                <div class="flex flex-wrap justify-between items-center gap-3">
+                    <div><h2 class="text-2xl sm:text-3xl font-extrabold text-slate-900 font-comfortaa">📅 Өнөөдрийн явц</h2>
+                        <p class="text-sm text-slate-500 mt-1">${dateTxt} · 20 секунд тутам шинэчлэгдэнэ</p></div>
+                    <div class="flex gap-2"><button onclick="renderTeacher()" class="bg-white border border-slate-200 text-slate-600 px-4 py-2 rounded-xl text-sm font-bold hover:bg-slate-50">↻ Шинэчлэх</button>
+                        <button onclick="openTodayView(false)" class="bg-white border border-slate-200 text-slate-600 px-4 py-2 rounded-xl text-sm font-bold hover:bg-slate-50">&larr; Буцах</button></div>
+                </div>
+                <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                    ${[['👥', 'Өнөөдөр идэвхтэй', act.length + ' / ' + students.length],
+                       ['⏱', 'Нийт зарцуулсан', fmtDur(tot.sec)],
+                       ['📚', 'Ажилласан дасгал', tot.ex],
+                       ['🎯', 'Зөв хариулт', tot.n ? pct(tot.c, tot.n) + '% (' + tot.c + ' / ' + tot.n + ')' : '—']]
+                        .map(c => `<div class="bg-white p-5 rounded-2xl border border-slate-100 shadow-sm"><div class="text-2xl">${c[0]}</div><div class="text-xs font-bold text-slate-400 uppercase mt-1">${c[1]}</div><div class="text-xl font-extrabold text-slate-800 mt-1">${c[2]}</div></div>`).join('')}
+                </div>
+                ${act.length ? act.map(card).join('') : '<div class="bg-white rounded-2xl border border-slate-100 p-6 text-slate-400 font-semibold">Өнөөдөр хараахан ямар ч сурагч идэвхтэй ажиллаагүй байна.</div>'}
+                ${idle.length ? `<div class="bg-white rounded-2xl border border-slate-100 p-5"><div class="text-xs font-bold text-slate-400 uppercase mb-2">Өнөөдөр идэвхгүй (${idle.length})</div>
+                    <div class="flex flex-wrap gap-2">${idle.map(r => `<span class="bg-slate-100 text-slate-600 font-bold text-sm rounded-xl px-3 py-1.5">${escH(r.st.name)}<span class="text-xs font-semibold text-slate-400"> · ${r.s.last ? 'сүүлд ' + fmtAgo(r.s.last) : 'нэвтэрч байгаагүй'}</span></span>`).join('')}</div></div>` : ''}`;
+        }
+
         function drawTeacher() {
             const root = document.getElementById('teacher-root');
+            if (teacherView === 'today') { drawToday(root, ROSTER.filter(r => r.role === 'student')); return; }
             const students = ROSTER.filter(r => r.role === 'student');
             const sums = students.map(st => ({ st, s: summarize(teacherCache[st.email]) }));
             if (!teacherSelected) teacherSelected = students[0].email;
@@ -3648,12 +3744,15 @@
 
             root.innerHTML = `
                 ${modeBanner}
-                <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                <div class="grid grid-cols-2 lg:grid-cols-5 gap-4">
                     ${[['👥', 'Сурагчийн тоо', students.length],
                        ['🟢', 'Яг одоо онлайн', onlineNow + ' / ' + students.length],
                        ['⏱', 'Нийт зарцуулсан хугацаа', fmtDur(tot.sec)],
                        ['🎯', 'Ангийн дундаж үнэлгээ', tot.n ? pct(tot.c, tot.n) + '%' : '—']]
                         .map(c => `<div class="bg-white p-5 rounded-2xl border border-slate-100 shadow-sm"><div class="text-2xl">${c[0]}</div><div class="text-xs font-bold text-slate-400 uppercase mt-1">${c[1]}</div><div class="text-xl font-extrabold text-slate-800 mt-1">${c[2]}</div></div>`).join('')}
+                    <div onclick="openTodayView(true)" class="col-span-2 lg:col-span-1 bg-gradient-to-br from-indigo-600 to-violet-600 text-white p-5 rounded-2xl shadow-md pixar-card cursor-pointer">
+                        <div class="text-2xl">📅</div><div class="text-xs font-bold text-indigo-100 uppercase mt-1">Өнөөдрийн явц</div>
+                        <div class="text-xl font-extrabold mt-1">${todayCardStat(sums)}</div><div class="text-xs text-indigo-100 font-semibold mt-0.5">идэвхтэй · дэлгэрэнгүй &rarr;</div></div>
                 </div>
 
                 <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
