@@ -5743,14 +5743,14 @@
                 const nom = pl ? pluralData[w.id][0] : w.accent;
                 const sen = pl ? c.plSentence(w) : c.sentence(w);
                 const form = pl ? c.plForm(w) : c.form(w);
-                return { t: 'x', k: 'ru', b: c.name, p: fillCase(sen, '(' + nom + ')'), s: w.mn + ' · ' + (pl ? 'олон тоо' : 'ганц тоо') + ' — тодруулсан үгийг ' + c.short + ' дээр бичнэ үү', a: [nz(form)], show: cleanRu(form) };
+                return { t: 'x', k: 'ru', b: c.name, p: fillCase(sen, '(' + nom + ')'), s: '', a: [nz(form)], show: cleanRu(form) };
             }
             const adj = rnd(caseAdjectives());
             const nomN = pl ? pluralData[w.id][0] : w.word;
             const nominative = pl ? adj.forms.pl + ' ' + cleanRu(nomN) : adj.forms[key] + ' ' + w.word;
             const answer = c.adj(adj, pl ? 'pl' : key, w) + ' ' + (pl ? c.plForm(w) : c.form(w));
             const sen = pl ? c.plSentence(w) : c.sentence(w);
-            return { t: 'x', k: 'ru', b: c.name, p: fillCase(sen, '(' + nominative + ')'), s: adj.mn + ' · ' + w.mn + ' (' + (pl ? 'олон тоо' : 'ганц тоо') + ') — тодруулсан холбоог ' + c.short + ' дээр бичнэ үү', a: [nz(answer)], show: cleanRu(answer) };
+            return { t: 'x', k: 'ru', b: c.name, p: fillCase(sen, '(' + nominative + ')'), s: '', a: [nz(answer)], show: cleanRu(answer) };
         }
         return null;
     }
@@ -5914,7 +5914,7 @@
         root.innerHTML = back + hud + `<div class="bg-white rounded-3xl border border-slate-100 shadow-xl p-6 sm:p-10 text-center space-y-6">
             <div class="text-sm font-bold text-slate-400">Асуулт ${p.idx + 1} / ${total} · <span class="text-orange-500">${esc(q.b || '')}</span></div>
             <h2 class="text-3xl sm:text-4xl font-extrabold text-slate-900 font-comfortaa break-words">${esc(q.p)}</h2>
-            <p class="text-sm text-slate-500 font-semibold">${esc(q.s || '')}</p>
+            ${q.s ? `<p class="text-sm text-slate-500 font-semibold">${esc(q.s)}</p>` : ''}
             ${input}
             <button onclick="battleForfeit()" class="text-xs font-bold text-slate-400 hover:text-rose-600">Тулаанаас гарах</button></div>`;
         const inp = document.getElementById('bp-input'); if (inp) inp.focus();
