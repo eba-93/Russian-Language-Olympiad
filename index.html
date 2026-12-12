@@ -4050,6 +4050,181 @@
             return `<button onclick="${onclick}" class="shrink-0 whitespace-nowrap px-4 py-2 rounded-full border text-sm font-bold transition ${cls}">${label}</button>`;
         }
 
+        // ---------- Үйл үгийг цагаар хувиргах (одоо, өнгөрсөн, ирээдүй) ----------
+        // Дүрмээр хувиргана; онцгой үйл үгсийг доорх хүснэгтэд (угтвартай хэлбэрт мөн хамаарна) өгсөн.
+        // [одоо/энгийн ирээдүй: я, ты, он, мы, вы, они] , [өнгөрсөн: он, она, оно, они]
+        const VERB_IRREG = {
+            'идти': [['иду', 'идёшь', 'идёт', 'идём', 'идёте', 'идут'], ['шёл', 'шла', 'шло', 'шли']],
+            'йти': [['йду', 'йдёшь', 'йдёт', 'йдём', 'йдёте', 'йдут'], ['шёл', 'шла', 'шло', 'шли']],
+            'прийти': [['приду', 'придёшь', 'придёт', 'придём', 'придёте', 'придут'], ['пришёл', 'пришла', 'пришло', 'пришли']],
+            'ехать': [['еду', 'едешь', 'едет', 'едем', 'едете', 'едут'], null],
+            'дать': [['дам', 'дашь', 'даст', 'дадим', 'дадите', 'дадут'], ['дал', 'дала', 'дало', 'дали']],
+            'авать': [['аю', 'аёшь', 'аёт', 'аём', 'аёте', 'ают'], null],
+            'есть': [['ем', 'ешь', 'ест', 'едим', 'едите', 'едят'], ['ел', 'ела', 'ело', 'ели']],
+            'жить': [['живу', 'живёшь', 'живёт', 'живём', 'живёте', 'живут'], ['жил', 'жила', 'жило', 'жили']],
+            'пить': [['пью', 'пьёшь', 'пьёт', 'пьём', 'пьёте', 'пьют'], ['пил', 'пила', 'пило', 'пили']],
+            'мыть': [['мою', 'моешь', 'моет', 'моем', 'моете', 'моют'], null],
+            'мочь': [['могу', 'можешь', 'может', 'можем', 'можете', 'могут'], ['мог', 'могла', 'могло', 'могли']],
+            'хотеть': [['хочу', 'хочешь', 'хочет', 'хотим', 'хотите', 'хотят'], null],
+            'брать': [['беру', 'берёшь', 'берёт', 'берём', 'берёте', 'берут'], null],
+            'подобрать': [['подберу', 'подберёшь', 'подберёт', 'подберём', 'подберёте', 'подберут'], null],
+            'звать': [['зову', 'зовёшь', 'зовёт', 'зовём', 'зовёте', 'зовут'], null],
+            'вести': [['веду', 'ведёшь', 'ведёт', 'ведём', 'ведёте', 'ведут'], ['вёл', 'вела', 'вело', 'вели']],
+            'нести': [['несу', 'несёшь', 'несёт', 'несём', 'несёте', 'несут'], ['нёс', 'несла', 'несло', 'несли']],
+            'расти': [['расту', 'растёшь', 'растёт', 'растём', 'растёте', 'растут'], ['рос', 'росла', 'росло', 'росли']],
+            'пасти': [['пасу', 'пасёшь', 'пасёт', 'пасём', 'пасёте', 'пасут'], ['пас', 'пасла', 'пасло', 'пасли']],
+            'печь': [['пеку', 'печёшь', 'печёт', 'печём', 'печёте', 'пекут'], ['пёк', 'пекла', 'пекло', 'пекли']],
+            'течь': [['теку', 'течёшь', 'течёт', 'течём', 'течёте', 'текут'], ['тёк', 'текла', 'текло', 'текли']],
+            'беречь': [['берегу', 'бережёшь', 'бережёт', 'бережём', 'бережёте', 'берегут'], ['берёг', 'берегла', 'берегло', 'берегли']],
+            'стать': [['стану', 'станешь', 'станет', 'станем', 'станете', 'станут'], null],
+            'спать': [['сплю', 'спишь', 'спит', 'спим', 'спите', 'спят'], null],
+            'понять': [['пойму', 'поймёшь', 'поймёт', 'поймём', 'поймёте', 'поймут'], ['понял', 'поняла', 'поняло', 'поняли']],
+            'занять': [['займу', 'займёшь', 'займёт', 'займём', 'займёте', 'займут'], ['занял', 'заняла', 'заняло', 'заняли']],
+            'поднять': [['подниму', 'поднимешь', 'поднимет', 'поднимем', 'поднимете', 'поднимут'], ['поднял', 'подняла', 'подняло', 'подняли']],
+            'умереть': [['умру', 'умрёшь', 'умрёт', 'умрём', 'умрёте', 'умрут'], ['умер', 'умерла', 'умерло', 'умерли']],
+            'писать': [['пишу', 'пишешь', 'пишет', 'пишем', 'пишете', 'пишут'], null],
+            'казать': [['кажу', 'кажешь', 'кажет', 'кажем', 'кажете', 'кажут'], null],
+            'резать': [['режу', 'режешь', 'режет', 'режем', 'режете', 'режут'], null],
+            'посетить': [['посещу', 'посетишь', 'посетит', 'посетим', 'посетите', 'посетят'], null],
+            'обратить': [['обращу', 'обратишь', 'обратит', 'обратим', 'обратите', 'обратят'], null],
+            'исчезнуть': [null, ['исчез', 'исчезла', 'исчезло', 'исчезли']],
+            'погибнуть': [null, ['погиб', 'погибла', 'погибло', 'погибли']],
+        };
+        // Эдгээр төгсгөл зөвхөн жинхэнэ угтвартай үед онцгой хувилгана (купить, обсуждать, плавать, продолжить гэх мэт энгийн дүрмээр)
+        const VERB_PREFIXES = ['', 'по', 'вы', 'на', 'за', 'до', 'от', 'о', 'об', 'у', 'с', 'со', 'про', 'пере', 'при', 'раз', 'рас', 'из', 'пре', 'под', 'недо'];
+        const VERB_PREFIX_ONLY = { 'пить': VERB_PREFIXES, 'дать': VERB_PREFIXES.concat(['соз', 'воз', 'раз']), 'жить': VERB_PREFIXES, 'мыть': VERB_PREFIXES, 'брать': VERB_PREFIXES, 'звать': VERB_PREFIXES.concat(['при']),
+            'авать': ['д', 'зд', 'ст', 'зн', 'сд', 'прод', 'перед', 'отд', 'зад', 'созд', 'под', 'выд', 'изд', 'разд', 'препод', 'уст', 'вст', 'наст', 'узн', 'призн', 'отст', 'дост'], 'стать': VERB_PREFIXES.concat(['в', 'от', 'пере']) };
+        // -евать төгсгөлтэй боловч -аю гэж хувилгадаг үйл үгс
+        const EVAT_REGULAR = ['девать', 'спевать', 'гревать', 'зревать', 'певать', 'тевать', 'одолевать', 'левать'];
+        const VERB_IRREG_KEYS = Object.keys(VERB_IRREG).sort((a, b) => b.length - a.length);
+        // -еть, -ать төгсгөлтэй II хувилгалын үйл үгс
+        const CONJ2_ETAT = ['смотреть', 'видеть', 'сидеть', 'лететь', 'висеть', 'терпеть', 'зависеть', 'обидеть', 'шуметь', 'гореть', 'вертеть', 'лежать', 'держать', 'слышать', 'дышать', 'кричать', 'молчать', 'стучать', 'звучать'];
+        // Төгс хэлбэрийн (СВ) үйл үгс — шинэ СВ үйл үг нэмбэл энд бичнэ
+        const SV_VERBS = new Set(['закончить', 'занять', 'исчезнуть', 'научиться', 'окаймить', 'погибнуть', 'подарить', 'посетить', 'появиться', 'провести',
+            'произойти', 'создать', 'стать', 'выписать', 'выполнить', 'докончить', 'запомнить', 'назвать', 'найти', 'обратить внимание', 'озаглавить',
+            'перевести', 'продолжить', 'разыграть', 'согласовать', 'сопоставить', 'сравнить', 'встать', 'поставить', 'прийти', 'успеть', 'родиться', 'подготовиться']);
+        const PRON = ['я', 'ты', 'он / она', 'мы', 'вы', 'они'];
+        const BUDU = ['буду', 'будешь', 'будет', 'будем', 'будете', 'будут'];
+
+        function conjBase(inf) {
+            // онцгой хүснэгт (угтвартай)
+            for (const k of VERB_IRREG_KEYS) {
+                if (!inf.endsWith(k)) continue;
+                const pre = inf.slice(0, inf.length - k.length);
+                if (k === 'есть' && !['', 'по', 'съ'].includes(pre)) continue;
+                if (k === 'йти' && !/[аоуиеыя]$/.test(pre)) continue;
+                if (VERB_PREFIX_ONLY[k] && !VERB_PREFIX_ONLY[k].includes(pre)) continue;
+                const [pres, past] = VERB_IRREG[k];
+                let p = pres ? pres.map(f => pre + f) : null;
+                if (p && pre.startsWith('вы')) p = p.map(f => f.replace('ё', 'е'));   // вы- угтвар өргөлтөө авна
+                return { pres: p || conjRegular(inf), past: past ? past.map(f => pre + f) : pastRegular(inf) };
+            }
+            return { pres: conjRegular(inf), past: pastRegular(inf) };
+        }
+        function pastRegular(inf) {
+            const st = inf.slice(0, -2);
+            return [st + 'л', st + 'ла', st + 'ло', st + 'ли'];
+        }
+        function conjRegular(inf, accent) {
+            const soft = /[жшщч]$/;
+            const II = (stem, first) => {
+                const e = soft.test(stem) ? ['ат'] : ['ят'];
+                const u = soft.test(first) ? 'у' : 'ю';
+                return [first + u, stem + 'ишь', stem + 'ит', stem + 'им', stem + 'ите', stem + e[0]];
+            };
+            const I = (stem, stressed) => {
+                const e = stressed ? 'ё' : 'е';
+                const vow = /[аеиоуыэюяй]$/.test(stem);
+                const u = vow ? 'ю' : 'у';
+                return [stem + u, stem + e + 'шь', stem + e + 'т', stem + e + 'м', stem + e + 'те', stem + u + 'т'];
+            };
+            if (/нуть$/.test(inf)) return I(inf.slice(0, -3), /у́ть$/.test(accent || ''));
+            if (/[ое]вать$/.test(inf) && !EVAT_REGULAR.some(x => inf.endsWith(x))) {
+                const st = inf.slice(0, -5);
+                const u = /[аеиоуыэюя]$/.test(st) ? 'ю' : 'у';   // совет-ую, танц-ую, во-юю
+                return I(st + u, false);
+            }
+            if (/ить$/.test(inf) || CONJ2_ETAT.some(v => inf.endsWith(v))) {
+                const stem = inf.slice(0, -3);
+                let first = stem;
+                if (/ст$/.test(stem)) first = stem.slice(0, -2) + 'щ';
+                else if (/зд$/.test(stem)) first = stem.slice(0, -2) + 'зж';
+                else if (/[дз]$/.test(stem)) first = stem.slice(0, -1) + 'ж';
+                else if (/с$/.test(stem)) first = stem.slice(0, -1) + 'ш';
+                else if (/т$/.test(stem)) first = stem.slice(0, -1) + 'ч';
+                else if (/[бпвфм]$/.test(stem)) first = stem + 'л';
+                if (/[аеиоуы]$/.test(stem)) first = stem;   // стро-ить → строю
+                return II(stem, first);
+            }
+            return I(inf.slice(0, -2), false);   // -ать, -ять, -еть
+        }
+        const reflex = f => f + (/[аеёиоуыэюя]$/.test(f) ? 'сь' : 'ся');
+        // Нэг инфинитивийг бүрэн хувиргана
+        function conjugate(inf, accent, aspect) {
+            const tail = inf.includes(' ') ? inf.slice(inf.indexOf(' ')) : '';
+            let w = tail ? inf.slice(0, inf.indexOf(' ')) : inf;
+            const refl = /(ся|сь)$/.test(w);
+            if (refl) w = w.slice(0, -2);
+            if (w === 'быть') return { inf, aspect: 'НСВ', pres: null, past: ['был', 'была', 'было', 'были'], fut: BUDU.slice(), futSimple: true };
+            let { pres, past } = conjBase(w);
+            if (pres && /нуть$/.test(w) && accent && /у́ть/.test(accent)) pres = pres.map(f => f.replace(/е(?=(шь|т|м|те)$)/, 'ё'));
+            if (refl) { pres = pres && pres.map(reflex); past = past.map(reflex); }
+            const add = a => a && a.map(f => f + tail);
+            pres = add(pres); past = add(past);
+            if (aspect === 'СВ') return { inf, aspect, pres: null, past, fut: pres, futSimple: true };
+            return { inf, aspect, pres, past, fut: BUDU.map(b => b + ' ' + inf), futSimple: false };
+        }
+        // Үйл үгийн картаас хувиргах инфинитивүүд, төрлийн хамт
+        function verbInfinitives(v) {
+            const clean = s => s.replace(/́/g, '').replace(/\(ся\)/g, '').trim();
+            const out = [];
+            const push = (form, asp) => form && form.split(/\s*\/\s*/).forEach(f => { const c = clean(f); if (c && !out.some(o => o.inf === c)) out.push({ inf: c, accent: f.trim(), aspect: asp }); });
+            if (v.nsv || v.sv) { push(v.nsv, 'НСВ'); push(v.sv, 'СВ'); return out; }
+            const words = v.word.split(/\s*[\/,—]\s*/), accs = (v.accent || v.word).split(/\s*[\/,—]\s*/);
+            words.forEach((w, i) => {
+                const c = clean(w);
+                if (!c || out.some(o => o.inf === c)) return;
+                const h = c.split(' ')[0];   // олон үгтэй бол эхний үг нь үйл үг
+                const sv = SV_VERBS.has(c) || /нуть(ся|сь)?$/.test(h) || (/^вы/.test(h) && !/(ывать|ивать|ать|ять)(ся|сь)?$/.test(h)) || (i > 0 && words.length === 2 && !/(ся|сь)$/.test(h) && !SV_VERBS.has(clean(words[0])) && !/(ова|ева)ть$/.test(h));
+                out.push({ inf: c, accent: (accs[i] || c).replace(/\(ся\)/g, '').trim(), aspect: sv ? 'СВ' : 'НСВ' });
+            });
+            return out;
+        }
+        function conjTableHtml(c) {
+            const e = s => escH(s);
+            const box = (title, sub, rows) => `<div class="bg-slate-50 rounded-2xl p-3 sm:p-4"><div class="font-extrabold text-slate-800">${title}</div><div class="text-[11px] font-bold text-slate-400 uppercase mb-2">${sub}</div>${rows}</div>`;
+            const six = forms => `<table class="w-full text-sm">${forms.map((f, i) => `<tr><td class="py-1 pr-2 text-slate-400 font-bold whitespace-nowrap w-16">${PRON[i]}</td><td class="py-1 font-bold text-indigo-800">${e(f)}</td></tr>`).join('')}</table>`;
+            const past = `<table class="w-full text-sm">${['он', 'она', 'оно', 'они'].map((p, i) => `<tr><td class="py-1 pr-2 text-slate-400 font-bold whitespace-nowrap w-16">${p}</td><td class="py-1 font-bold text-indigo-800">${e(c.past[i])}</td></tr>`).join('')}</table>`;
+            const pres = c.pres ? six(c.pres) : `<div class="text-sm text-slate-500">${c.aspect === 'СВ' ? 'Төгс хэлбэрийн (СВ) үйл үг одоо цагт хэрэглэгдэхгүй. Түүний хувилгасан хэлбэр нь <b>энгийн ирээдүй цаг</b> болно →' : 'Одоо цагт ихэвчлэн хэрэглэгдэхгүй (есть).'}</div>`;
+            return `<div class="space-y-3">
+                <div class="flex items-center gap-2"><span class="text-xl font-extrabold text-indigo-700 font-comfortaa">${e(c.inf)}</span>
+                    <span class="px-2.5 py-1 rounded-full text-xs font-bold ${c.aspect === 'СВ' ? 'bg-amber-100 text-amber-800' : 'bg-lime-100 text-lime-800'}">${c.aspect === 'СВ' ? 'СВ · төгс хэлбэр' : 'НСВ · төгс бус хэлбэр'}</span></div>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    ${box('Одоо цаг', 'Настоящее время', pres)}
+                    ${box('Өнгөрсөн цаг', 'Прошедшее время', past)}
+                    ${box('Ирээдүй цаг', c.futSimple ? 'Будущее простое' : 'Будущее сложное (быть + инф.)', six(c.fut))}
+                </div></div>`;
+        }
+        function openVerbConj(ev, id) {
+            if (ev && ev.target.closest('button')) return;
+            const v = (typeof vocabAllById === 'function' ? vocabAllById(id) : null) || wordById[id];
+            if (!v || v.pos !== 'verb') return;
+            const list = verbInfinitives(v).map(o => conjugate(o.inf, o.accent, o.aspect));
+            let el = document.getElementById('verb-conj-modal');
+            if (el) el.remove();
+            el = document.createElement('div');
+            el.id = 'verb-conj-modal';
+            el.className = 'fixed inset-0 z-[9998] bg-slate-900/50 flex items-start sm:items-center justify-center p-3 overflow-y-auto';
+            el.onclick = e => { if (e.target === el) el.remove(); };
+            el.innerHTML = `<div class="bg-white rounded-3xl shadow-2xl w-full max-w-3xl p-5 sm:p-6 space-y-5 my-4">
+                <div class="flex justify-between items-start gap-3"><div><div class="text-2xl sm:text-3xl font-extrabold text-indigo-700 font-comfortaa">${escH(v.accent || v.word)}</div>
+                    <div class="text-base font-bold text-slate-700 mt-1">${escH(v.mn)}</div><div class="text-xs text-slate-400 font-semibold mt-1">Үйл үгийг цагаар хувиргах</div></div>
+                    <button onclick="document.getElementById('verb-conj-modal').remove()" class="shrink-0 bg-slate-100 hover:bg-slate-200 text-slate-600 w-10 h-10 rounded-xl font-bold text-lg">✕</button></div>
+                ${list.map(conjTableHtml).join('<hr class="border-slate-100">')}
+            </div>`;
+            document.body.appendChild(el);
+        }
+
         function vocabCard(v) {
             const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
             let badge = '', body = '';
@@ -4123,7 +4298,16 @@
 
             const list = vocabAll().filter(vocabMatches)
                 .sort((a, b) => a.word.toLowerCase().localeCompare(b.word.toLowerCase(), 'ru'));
-            document.getElementById('vocab-list').innerHTML = list.map(v => learnedDecorate(v, vocabCard(v))).join('');
+            document.getElementById('vocab-list').innerHTML = list.map(v => {
+                let html = learnedDecorate(v, vocabCard(v));
+                if (v.pos === 'verb') {
+                    // Үйл үгийн карт дээр дарахад цагаар хувиргасан хүснэгт нээгдэнэ
+                    html = html.replace('<div class="bg-white p-4 rounded-2xl border', `<div onclick="openVerbConj(event, ${v.id})" title="Дарж цагаар хувиргах" class="cursor-pointer hover:shadow-md transition bg-white p-4 rounded-2xl border`);
+                    const i = html.lastIndexOf('</div>');
+                    html = html.slice(0, i) + '<div class="mt-3 text-xs font-bold text-indigo-500">👆 Дарж одоо, өнгөрсөн, ирээдүй цагаар хувиргана</div>' + html.slice(i);
+                }
+                return html;
+            }).join('');
             document.getElementById('vocab-shown-count').textContent = list.length;
             document.getElementById('vocab-total-count').textContent = vocabAll().length;
             const empty = document.getElementById('vocab-empty');
