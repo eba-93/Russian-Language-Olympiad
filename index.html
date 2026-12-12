@@ -126,6 +126,55 @@
 </head>
 <body class="min-h-screen text-slate-800 flex flex-col pb-12">
 
+    <!-- Messenger/Facebook/Instagram доторх хөтчөөс нээгдсэн бол жинхэнэ хөтөч рүү шилжихийг санал болгоно
+         (тэдгээр хөтөч дэлгэцийг хэвтүүлэхийг дэмждэггүй) -->
+    <div id="inapp-banner" class="hidden bg-amber-50 border-b-2 border-amber-300 text-amber-900 px-4 py-3">
+        <div class="max-w-6xl mx-auto flex flex-col sm:flex-row sm:items-center gap-3">
+            <div class="flex-grow text-sm">
+                <div class="font-extrabold">📱 Та апп-ыг Messenger дотроос нээсэн байна</div>
+                <div class="mt-0.5">Энд дэлгэц хэвтэхгүй. <b id="inapp-browser-name">Хөтөч</b>-өөр нээвэл бүрэн ажиллана.
+                    <span id="inapp-hint"></span></div>
+            </div>
+            <div class="flex gap-2 shrink-0">
+                <button onclick="openInBrowser()" class="bg-amber-500 hover:bg-amber-600 text-white px-4 py-2 rounded-xl font-bold text-sm transition btn-bounce">Хөтчөөр нээх</button>
+                <button onclick="dismissInAppBanner()" class="bg-white hover:bg-amber-100 text-amber-800 px-3 py-2 rounded-xl font-bold text-sm transition border border-amber-300" aria-label="Хаах">✕</button>
+            </div>
+        </div>
+    </div>
+    <script>
+        const UA = navigator.userAgent || '';
+        const IS_IN_APP = /FBAN|FBAV|FB_IAB|FBIOS|Messenger|Orca-Android|Instagram/i.test(UA);
+        const IS_IOS = /iPhone|iPad|iPod/i.test(UA) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+        function openInBrowser() {
+            const url = location.href;
+            if (IS_IOS) {
+                // iOS 17+ дээр Safari-г шууд нээнэ
+                location.href = 'x-safari-' + url;
+            } else {
+                // Android: Chrome-оор нээнэ, Chrome байхгүй бол ердийн хөтөч сонгогч гарна
+                const rest = url.replace(/^https?:\/\//, '');
+                const scheme = location.protocol.replace(':', '');
+                location.href = 'intent://' + rest + '#Intent;scheme=' + scheme + ';package=com.android.chrome;S.browser_fallback_url=' + encodeURIComponent(url) + ';end';
+            }
+            // Шууд нээгдэхгүй бол гараар хийх заавар харагдана
+            setTimeout(() => document.getElementById('inapp-hint').classList.add('font-bold'), 1500);
+        }
+        function dismissInAppBanner() {
+            document.getElementById('inapp-banner').classList.add('hidden');
+            try { sessionStorage.setItem('ru_inapp_dismissed', '1'); } catch (e) {}
+        }
+        (function () {
+            let dismissed = false;
+            try { dismissed = sessionStorage.getItem('ru_inapp_dismissed') === '1'; } catch (e) {}
+            if (!IS_IN_APP || dismissed) return;
+            document.getElementById('inapp-browser-name').textContent = IS_IOS ? 'Safari' : 'Chrome эсвэл Samsung Internet';
+            document.getElementById('inapp-hint').textContent = IS_IOS
+                ? 'Товч ажиллахгүй бол: баруун доод/дээд буланд байх ⋯ эсвэл 🧭 дүрсийг дараад «Safari-д нээх» гэснийг сонгоно уу.'
+                : 'Товч ажиллахгүй бол: баруун дээд буланд байх ⋮ дүрсийг дараад «Хөтчид нээх / Open in browser» гэснийг сонгоно уу.';
+            document.getElementById('inapp-banner').classList.remove('hidden');
+        })();
+    </script>
+
     <!-- Өнгөний загвар сонгогч -->
     <div id="theme-switcher" class="fixed bottom-4 left-4 z-[60]">
         <div id="theme-menu" class="hidden absolute bottom-14 left-0 w-44 bg-white rounded-2xl shadow-xl border border-slate-200 p-2 space-y-1">
