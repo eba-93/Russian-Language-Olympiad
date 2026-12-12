@@ -5604,7 +5604,8 @@
     const BATTLE_MODES = {};
     BATTLE_IDS.forEach(m => { BATTLE_MODES[m] = MODE_NAMES[m]; });
     const BATTLE_COUNTS = [10, 20, 30, 40];
-    const DEF_CFG = { enabled: true, modes: BATTLE_IDS.slice(), counts: BATTLE_COUNTS.slice() };
+    // open: багш «Тулаан»-ыг нээсэн үед л сурагчид хоорондоо тулалдана (анхдагчаар хаалттай)
+    const DEF_CFG = { open: false, modes: BATTLE_IDS.slice(), counts: BATTLE_COUNTS.slice() };
     const B = { docs: {}, cfg: Object.assign({}, DEF_CFG), unsubs: [], play: null, waiting: null, loaded: false, seen: {}, prev: {} };
     const cloudOK = () => Backend.mode === 'cloud' && Backend.db;
     const bdoc = id => Backend.db.collection('students').doc('battle-' + id);
@@ -5623,7 +5624,7 @@
     const main = document.querySelector('main');
     ['battle', 'battle-play', 'battle-admin'].forEach(n => main.insertAdjacentHTML('beforeend', `<div id="screen-${n}" class="hidden space-y-5"></div>`));
     const errCard = document.querySelector('#screen-home [onclick="startErrorCorrectionMode()"]');
-    if (errCard) errCard.insertAdjacentHTML('beforebegin', `<div onclick="showScreen('battle')" class="sm:col-span-2 lg:col-span-3 bg-gradient-to-br from-orange-500 to-rose-600 text-white p-6 rounded-2xl pixar-card cursor-pointer flex justify-between items-center shadow-lg">
+    if (errCard) errCard.insertAdjacentHTML('beforebegin', `<div id="home-battle-card" onclick="showScreen('battle')" class="hidden sm:col-span-2 lg:col-span-3 bg-gradient-to-br from-orange-500 to-rose-600 text-white p-6 rounded-2xl pixar-card cursor-pointer flex justify-between items-center shadow-lg">
         <div><div class="text-3xl mb-2">⚔️</div><h3 class="font-bold text-xl">Халз тулаан</h3><p class="text-orange-100 text-sm mt-1">Ангийн хүүхдээ урьж, ижил асуултаар өрсөлд.</p></div>
         <span id="home-battle-label" class="font-bold">Тулаанд орох &rarr;</span></div>`);
     const homeBanner = document.getElementById('home-exam-banner');
@@ -5633,9 +5634,16 @@
     applyRoleUI = function () {
         _apply();
         const teacher = !!currentUser && currentUser.role === 'teacher';
-        document.getElementById('nav-battle').classList.toggle('hidden', !isStudentView());
+        updateBattleVisibility();
         document.getElementById('nav-battle-admin').classList.toggle('hidden', !(teacher && !studentPreview));
     };
+
+    // Багш нээсэн үед л сурагчид «Тулаан» цэс, нүүр хуудасны карт харагдана
+    function updateBattleVisibility() {
+        const show = isStudentView() && !!B.cfg.open;
+        const nav = document.getElementById('nav-battle'); if (nav) nav.classList.toggle('hidden', !show);
+        const card = document.getElementById('home-battle-card'); if (card) card.classList.toggle('hidden', !show);
+    }
 
     const _show = showScreen;
     showScreen = function (id) {
@@ -5669,7 +5677,7 @@
             if (d.exists) {
                 const c = d.data();
                 // v=2-оос өмнөх (3 дасгалтай) тохиргоог бүх дасгал болгож шинэчилнэ
-                B.cfg = c.v === 2 ? Object.assign({}, DEF_CFG, c) : Object.assign({}, DEF_CFG, { enabled: c.enabled !== false });
+                B.cfg = Object.assign({}, DEF_CFG, c.v >= 2 ? { modes: c.modes || DEF_CFG.modes, counts: c.counts || DEF_CFG.counts } : {}, { open: c.open === true });
             }
             onBattleChange();
         }, () => {}));
@@ -5714,7 +5722,7 @@
         const me = myMail();
         Object.values(B.docs).forEach(d => {
             const prev = B.prev[d.id];
-            if (d.bTo === me && d.status === 'invited' && !B.seen[d.id]) {
+            if (d.bTo === me && d.status === 'invited' && B.cfg.open && !B.seen[d.id]) {
                 B.seen[d.id] = 1;
                 const t = '⚔️ ' + d.fromName + ' тулаанд урилаа';
                 const b = modeLabel(d) + ' · ' + d.qs.length + ' асуулт';
@@ -5740,6 +5748,7 @@
         });
     }
     function onBattleChange() {
+        updateBattleVisibility();
         notifyChanges();
         updateBattleBadge();
         // Урисан хүн хүлээж байхад нөгөөх нь зөвшөөрвөл шууд орно
@@ -5751,7 +5760,8 @@
         else if (vis('battle-play')) renderPlay(true);
         else if (vis('home')) renderBattleBanner();
     }
-    const pendingFor = () => Object.values(B.docs).filter(d => d.bTo === myMail() && d.status === 'invited');
+    // Сурагч хоорондын урилга зөвхөн тулаан нээлттэй үед харагдана (багшийн зарласан тулаан үргэлж)
+    const pendingFor = () => B.cfg.open ? Object.values(B.docs).filter(d => d.bTo === myMail() && d.status === 'invited') : [];
     const activeMine = () => Object.values(B.docs).filter(d => d.status === 'active' && (d.bFrom === myMail() || d.bTo === myMail()) && !(d.bFrom === myMail() ? d.doneA : d.doneB));
     function updateBattleBadge() {
         const n = currentUser && isStudentView() && userData ? pendingFor().length + activeMine().length : 0;
@@ -5907,6 +5917,7 @@
     // --- үйлдлүүд ---
     async function battleInvite() {
         if (!userData) return alert('Сурагчийн харагдацад тулаан хийх боломжгүй.');
+        if (!B.cfg.open) return alert('Тулаан хаалттай байна. Багш нээхэд тулалдах боломжтой.');
         const to = document.getElementById('bt-opp').value;
         const mode = Number(document.getElementById('bt-mode').value);
         const n = Number(document.getElementById('bt-n').value);
@@ -5921,6 +5932,7 @@
         catch (e) { alert('Урилга илгээж чадсангүй. Интернэт эсвэл Firebase-ийн эрхийг шалгана уу.'); console.warn(e); }
     }
     async function battleAccept(id) {
+        if (!B.cfg.open && !(B.docs[id] && B.docs[id].byTeacher)) return alert('Тулаан хаалттай байна. Багш нээхэд тулалдах боломжтой.');
         await bdoc(id).update({ status: 'active', startAt: Date.now() });
         B.docs[id].status = 'active';
         openBattle(id);
@@ -6211,13 +6223,13 @@
         const mineAll = Object.values(B.docs).filter(d => d.bFrom === me || d.bTo === me).sort((a, b) => b.created - a.created);
         const live = mineAll.filter(d => d.status === 'invited' || (d.status === 'active' && !isFinished(d)));
         const past = mineAll.filter(d => !live.includes(d)).slice(0, 10);
-        const form = B.cfg.enabled && modes.length && counts.length ? `<div class="bg-white rounded-3xl border border-orange-200 shadow-md p-5 space-y-3"><h3 class="font-extrabold text-slate-800">Шинэ тулаан эхлүүлэх</h3>
+        const form = B.cfg.open && modes.length && counts.length ? `<div class="bg-white rounded-3xl border border-orange-200 shadow-md p-5 space-y-3"><h3 class="font-extrabold text-slate-800">Шинэ тулаан эхлүүлэх</h3>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <label class="text-xs font-bold text-slate-500">Өрсөлдөгч<select id="bt-opp" class="mt-1 w-full px-4 py-3 rounded-xl border-2 border-slate-200 font-semibold text-slate-800 outline-none focus:border-orange-500"><option value="">Сонгох…</option>${opps.map(s => `<option value="${esc(s.email)}">${esc(s.name)}</option>`).join('')}</select></label>
                 <label class="text-xs font-bold text-slate-500">Дасгал<select id="bt-mode" class="mt-1 w-full px-4 py-3 rounded-xl border-2 border-slate-200 font-semibold text-slate-800 outline-none focus:border-orange-500">${modes.map(m => `<option value="${m}">${esc(BATTLE_MODES[m])}</option>`).join('')}</select></label>
                 <label class="text-xs font-bold text-slate-500">Асуултын тоо<select id="bt-n" class="mt-1 w-full px-4 py-3 rounded-xl border-2 border-slate-200 font-semibold text-slate-800 outline-none focus:border-orange-500">${counts.map(n => `<option value="${n}">${n} асуулт</option>`).join('')}</select></label>
                 <div class="flex items-end"><button onclick="battleInvite()" class="w-full bg-orange-500 hover:bg-orange-600 text-white font-bold py-3 rounded-xl shadow">⚔️ Урих</button></div></div></div>`
-            : '<div class="bg-slate-100 border border-slate-200 rounded-2xl p-5 text-slate-600 font-bold">Багш тулааныг одоогоор түр хаасан байна.</div>';
+            : '<div class="bg-slate-100 border border-slate-200 rounded-2xl p-5 text-slate-600 font-bold">🔒 Тулаан хаалттай байна. Багш тулааныг нээхэд ангийнхантайгаа тулалдах боломжтой болно.</div>';
         root.innerHTML = head + form +
             `<div class="space-y-2"><h3 class="font-extrabold text-slate-700">Идэвхтэй урилга, тулаан</h3>${live.map(statusLine).join('') || '<div class="text-slate-400 text-sm">Одоогоор алга</div>'}</div>` +
             `<div class="space-y-2"><h3 class="font-extrabold text-slate-700">Сүүлийн тулаанууд</h3>${past.map(statusLine).join('') || '<div class="text-slate-400 text-sm">Алга</div>'}</div>` + winTableHtml();
@@ -6341,10 +6353,14 @@
         const keptAnn = keepForm('ba-box');
         const c = B.cfg;
         const cfg = `<div class="bg-white rounded-3xl border border-slate-100 shadow-md p-5 space-y-4"><h3 class="font-extrabold text-slate-800">Тохиргоо</h3>
-            <label class="flex items-center gap-2 font-bold text-slate-700"><input type="checkbox" id="bc-enabled" ${c.enabled ? 'checked' : ''} style="width:1.15rem;height:1.15rem;accent-color:#ea580c"> Сурагчид тулаан хийж болно</label>
             <div><div class="text-sm font-bold text-slate-500 mb-1">Сурагчид сонгож болох асуултын тоо:</div><div class="flex flex-wrap gap-4">${BATTLE_COUNTS.map(n => `<label class="flex items-center gap-2 text-sm font-semibold text-slate-700"><input type="checkbox" name="bc-count" value="${n}" ${(c.counts || []).includes(n) ? 'checked' : ''} style="width:1.1rem;height:1.1rem;accent-color:#ea580c"> ${n}</label>`).join('')}</div></div>
             <div><div class="text-sm font-bold text-slate-500 mb-1">Зөвшөөрөх дасгалууд:</div><div class="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1.5">${BATTLE_IDS.map(m => `<label class="flex items-center gap-2 text-sm font-semibold text-slate-700"><input type="checkbox" name="bc-mode" value="${m}" ${(c.modes || []).includes(m) ? 'checked' : ''} style="width:1.1rem;height:1.1rem;accent-color:#ea580c"> ${esc(BATTLE_MODES[m])}</label>`).join('')}</div></div>
             <button onclick="battleSaveCfg()" class="bg-orange-500 hover:bg-orange-600 text-white font-bold px-5 py-2.5 rounded-xl">Хадгалах</button></div>`;
+        const openCard = c.open
+            ? `<div class="bg-emerald-50 border-2 border-emerald-300 rounded-3xl p-5 flex flex-wrap items-center justify-between gap-3"><div><div class="font-extrabold text-emerald-800 text-lg">🟢 Тулаан нээлттэй</div><div class="text-sm text-emerald-700">Сурагчид «⚔️ Тулаан» цэсээр орж хоорондоо тулалдаж байна.</div></div>
+                <button onclick="battleSetOpen(false)" class="bg-white border-2 border-rose-300 text-rose-700 hover:bg-rose-50 font-extrabold px-5 py-3 rounded-xl">🔒 Тулаан хаах</button></div>`
+            : `<div class="bg-slate-50 border-2 border-slate-200 rounded-3xl p-5 flex flex-wrap items-center justify-between gap-3"><div><div class="font-extrabold text-slate-800 text-lg">🔒 Тулаан хаалттай</div><div class="text-sm text-slate-600">Сурагчдад «Тулаан» цэс харагдахгүй. Нээвэл сурагчид бие биеэ урьж тулалдана.</div></div>
+                <button onclick="battleSetOpen(true)" class="bg-orange-500 hover:bg-orange-600 text-white font-extrabold px-5 py-3 rounded-xl shadow">⚔️ Тулаан нээх</button></div>`;
         const list = Object.values(B.docs).sort((a, b) => b.created - a.created);
         const stLabel = d => isFinished(d) ? '<span class="text-emerald-600 font-bold">Дууссан</span>' : { invited: '<span class="text-slate-500 font-bold">Урьсан</span>', active: '<span class="text-orange-600 font-bold">Явагдаж байна</span>', declined: '<span class="text-slate-400 font-bold">Татгалзсан</span>', cancelled: '<span class="text-rose-500 font-bold">Цуцлагдсан</span>' }[d.status] || d.status;
         const rows = list.map(d => {
@@ -6356,7 +6372,7 @@
                 <td class="p-3 text-center">${stLabel(d)}${w === 'draw' ? ' · тэнцсэн' : ''}</td>
                 <td class="p-3 whitespace-nowrap">${d.status === 'invited' || (d.status === 'active' && !fin) ? `<button onclick="battleAdminCancel('${d.id}')" class="text-xs font-bold text-amber-700 mr-2">Цуцлах</button>` : ''}<button onclick="battleAdminDelete('${d.id}')" class="text-xs font-bold text-rose-600">Устгах</button></td></tr>`;
         }).join('');
-        root.innerHTML = head + announceHtml() + cfg + `<div class="bg-white rounded-3xl border border-slate-100 shadow-md overflow-hidden"><div class="p-4 bg-slate-50/60 border-b border-slate-100 flex justify-between items-center"><h3 class="font-bold text-slate-800">Бүх тулаан (${list.length})</h3>
+        root.innerHTML = head + openCard + announceHtml() + cfg + `<div class="bg-white rounded-3xl border border-slate-100 shadow-md overflow-hidden"><div class="p-4 bg-slate-50/60 border-b border-slate-100 flex justify-between items-center"><h3 class="font-bold text-slate-800">Бүх тулаан (${list.length})</h3>
             <button onclick="battleClearFinished()" class="text-xs font-bold bg-white border border-rose-200 text-rose-600 px-3 py-1.5 rounded-lg hover:bg-rose-50">Дууссан, цуцалсныг цэвэрлэх</button></div>
             <div class="overflow-x-auto"><table class="w-full text-left text-sm"><thead class="bg-slate-100/70 text-slate-500 uppercase text-xs"><tr><th class="p-3">Огноо</th><th class="p-3">Урьсан</th><th class="p-3">Урисан</th><th class="p-3">Дасгал</th><th class="p-3 text-center">Оноо</th><th class="p-3 text-center">Төлөв</th><th class="p-3"></th></tr></thead>
             <tbody class="divide-y divide-slate-100">${rows || '<tr><td class="p-4 text-slate-400" colspan="7">Тулаан хараахан хийгдээгүй</td></tr>'}</tbody></table></div></div>` + winTableHtml();
@@ -6364,13 +6380,18 @@
     }
     async function battleSaveCfg() {
         const cfg = {
-            v: 2,
-            enabled: document.getElementById('bc-enabled').checked,
+            v: 3,
+            open: !!B.cfg.open,
             counts: [...document.querySelectorAll('input[name="bc-count"]:checked')].map(i => Number(i.value)),
             modes: [...document.querySelectorAll('input[name="bc-mode"]:checked')].map(i => Number(i.value))
         };
         if (!cfg.modes.length || !cfg.counts.length) return alert('Дасгал болон асуултын тооноос хамгийн багадаа нэгийг сонгоно уу.');
         try { await bcfgDoc().set(cfg); B.cfg = cfg; alert('Хадгаллаа.'); renderBattleAdmin(); } catch (e) { alert('Хадгалж чадсангүй.'); }
+    }
+    async function battleSetOpen(open) {
+        const cfg = { v: 3, open: !!open, modes: B.cfg.modes || DEF_CFG.modes, counts: B.cfg.counts || DEF_CFG.counts };
+        try { await bcfgDoc().set(cfg); B.cfg = Object.assign({}, DEF_CFG, cfg); renderBattleAdmin(); }
+        catch (e) { alert('Хадгалж чадсангүй. Интернэт эсвэл Firebase-ийн эрхийг шалгана уу.'); }
     }
     async function battleAdminCancel(id) { if (confirm('Энэ тулааныг цуцлах уу?')) await bdoc(id).update({ status: 'cancelled', cancelledBy: 'teacher' }); }
     async function battleAdminDelete(id) { if (confirm('Тулааныг устгах уу?')) { try { await bdoc(id).delete(); delete B.docs[id]; renderBattleAdmin(); } catch (e) { alert('Устгаж чадсангүй.'); } } }
@@ -6383,13 +6404,13 @@
 
     // inline onclick-д хэрэгтэй функцүүдийг глобал болгох
     Object.assign(window, { battleInvite, battleAccept, battleDecline, battleCancel, openBattle, battlePick, battleForfeit,
-        battleSubmit, battleSaveCfg, battleAdminCancel, battleAdminDelete, battleClearFinished, battleProfile, closeBattleProfile, battleAnnounce });
+        battleSubmit, battleSaveCfg, battleSetOpen, battleAdminCancel, battleAdminDelete, battleClearFinished, battleProfile, closeBattleProfile, battleAnnounce });
 
     // --- нэвтрэх / гарах холбоос ---
     const _bus = beginUserSession;
     beginUserSession = async function (user) { await _bus(user); startBattleListeners(); updateBattleBadge(); renderBattleBanner(); };
     const _lo = doLogout;
-    doLogout = function () { stopBattleListeners(); B.play = null; B.waiting = null; _lo(); };
+    doLogout = function () { stopBattleListeners(); B.play = null; B.waiting = null; B.cfg = Object.assign({}, DEF_CFG); _lo(); };
 })();
 
 </script>
