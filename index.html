@@ -2315,6 +2315,7 @@
             textInputContainer.classList.add('hidden');
             svgImageContainer.classList.add('hidden');
             promptContainer.classList.remove('hide-question-text');
+            document.getElementById('question-subtext').classList.remove('hidden');
             document.getElementById('user-text-input').placeholder = "Введите ответ здесь";
             // 9.4-д өгүүлбэр урт тул үсгийн хэмжээг бага зэрэг жижигсгэнэ
             document.getElementById('question-target').className = (currentQuizMode === 94 || isPhraseMode(currentQuizMode))
@@ -2375,16 +2376,18 @@
                 vinp.placeholder = "Введите глагол в нужной форме";
                 vinp.focus();
             } else if (isPhraseMode(currentQuizMode)) {
-                document.getElementById('prompt-badge').textContent = `${caseOf(currentQuizMode).name} · ${q._pl ? 'множественное число' : 'единственное число'}`;
+                document.getElementById('prompt-badge').textContent = `${caseOf(currentQuizMode).name}`;
                 setupCasePhrase(q, caseOf(currentQuizMode));
+                document.getElementById('question-subtext').classList.add('hidden');
                 textInputContainer.classList.remove('hidden');
                 const pinp = document.getElementById('user-text-input');
                 pinp.value = '';
                 pinp.placeholder = `Напишите оба слова в ${caseOf(currentQuizMode).short}.`;
                 pinp.focus();
             } else if (isWordMode(currentQuizMode)) {
-                document.getElementById('prompt-badge').textContent = `${caseOf(currentQuizMode).name} · ${q._pl ? 'множественное число' : 'единственное число'}`;
+                document.getElementById('prompt-badge').textContent = `${caseOf(currentQuizMode).name}`;
                 document.getElementById('question-target').textContent = q._pl ? pluralData[q.id][0] : q.accent;
+                document.getElementById('question-subtext').classList.add('hidden');
                 document.getElementById('question-subtext').textContent = `${q.mn} (${q._pl ? 'олон тоо' : 'ганц тоо'}) · ${caseOf(currentQuizMode).ask} — напишите в ${caseOf(currentQuizMode).short}.`;
                 textInputContainer.classList.remove('hidden');
                 const ginp = document.getElementById('user-text-input');
