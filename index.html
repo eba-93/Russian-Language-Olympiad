@@ -220,7 +220,7 @@
                     <span id="exam-badge" class="bg-rose-500 text-white text-xs px-2 py-0.5 rounded-full font-extrabold hidden">0</span>
                 </button>
                 <button id="nav-vocab" onclick="showScreen('vocab')" class="bg-sky-50 hover:bg-sky-100 text-sky-800 px-4 py-2 rounded-xl font-bold text-sm transition flex items-center gap-1.5 border border-sky-200">
-                    <span>📖 Словарь</span>
+                    <span>📖 Учим слова</span>
                 </button>
                 <button id="nav-padezhi" onclick="showScreen('padezhi')" class="bg-cyan-50 hover:bg-cyan-100 text-cyan-800 px-4 py-2 rounded-xl font-bold text-sm transition flex items-center gap-1.5 border border-cyan-200">
                     <span>🧩 Падежи</span>
@@ -417,7 +417,7 @@
 
                 <div onclick="showScreen('vocab')" class="sm:col-span-2 lg:col-span-3 bg-white p-6 rounded-2xl border border-sky-200 pixar-card cursor-pointer flex flex-col justify-between group">
                     <div>
-                        <div class="h-14 px-4 rounded-2xl bg-sky-100 text-sky-700 flex items-center justify-center font-bold text-xl mb-4 group-hover:scale-110 transition-transform">📖 Словарь · Үгсийн сан</div>
+                        <div class="h-14 px-4 rounded-2xl bg-sky-100 text-sky-700 flex items-center justify-center font-bold text-xl mb-4 group-hover:scale-110 transition-transform">📖 Учим слова · Үгсийн сан</div>
                         <h3 class="font-bold text-slate-800 text-xl">Бүх үгсийн сан</h3>
                         <p class="text-slate-500 text-sm mt-2">Нэр үг, тэмдэг нэр, үйл үгийг шүүж, хайж үзээд бүх үгээ судал.</p>
                     </div>
@@ -797,11 +797,16 @@
         <div id="screen-vocab" class="hidden space-y-4">
             <div class="flex justify-between items-start gap-3">
                 <div class="min-w-0">
-                    <h2 class="text-2xl sm:text-3xl font-extrabold text-slate-900 font-comfortaa">📖 Словарь</h2>
+                    <h2 class="text-2xl sm:text-3xl font-extrabold text-slate-900 font-comfortaa">📖 Учим слова</h2>
                     <p class="text-xs sm:text-sm text-slate-500 mt-1">Үгсийн сан · <span id="vocab-shown-count">0</span> / <span id="vocab-total-count">0</span> үг</p>
                 </div>
                 <button onclick="showScreen('home')" class="shrink-0 bg-white border border-slate-200 text-slate-600 px-4 py-2 rounded-xl text-sm font-bold hover:bg-slate-50 transition">&larr; Буцах</button>
             </div>
+
+            <!-- Бүх үг / Цээжилсэн үгс -->
+            <div id="vocab-tabs" class="grid grid-cols-2 gap-2"></div>
+            <!-- Нэр үг, тэмдэг нэр, үйл үгийн тоо -->
+            <div id="vocab-counts" class="grid grid-cols-3 gap-2 sm:gap-3"></div>
 
             <!-- Шүүлтүүр: утсанд хүрэх тохиромжтой, гүйлгэж болдог -->
             <div class="bg-white rounded-2xl border border-slate-100 shadow-sm p-3 space-y-3">
@@ -1739,7 +1744,7 @@
         }
         function setStudentPreview(on) {
             studentPreview = on;
-            userStats = {}; ensureStats();   // туршилтын статистикийг цэвэрлэнэ
+            userStats = {}; ensureStats(); previewLearned = {};   // туршилтын статистикийг цэвэрлэнэ
             applyRoleUI();
             updateErrorBadge();
             updateExamBadge();
@@ -2897,7 +2902,7 @@
         // appSec: апп нээлттэй, сурагч сүүлийн 3 минутад идэвхтэй байсан хугацаа (сек)
         // now: яг одоо хийж буй дасгал { k, label, i, n, t } · ping: сүүлийн дохио · hid: өөр цонх руу шилжсэн
         const IDLE_MS = 3 * 60000, PING_MS = 20000, ONLINE_MS = 75000;
-        const SCREEN_MN = { home: 'Нүүр хуудас', stats: 'Миний статистик', verbs: 'Үйл үгийн цэс', padezhi: 'Падежийн цэс', vocab: 'Словарь үзэж байна',
+        const SCREEN_MN = { home: 'Нүүр хуудас', stats: 'Миний статистик', verbs: 'Үйл үгийн цэс', padezhi: 'Падежийн цэс', vocab: 'Учим слова үзэж байна',
             exams: 'Шалгалтын цэс', 'error-menu': 'Алдааны цэс', result: 'Дасгалын үр дүн харж байна', quiz: 'Дасгал', battle: 'Тулааны цэс', 'battle-play': 'Тулаан' };
         var curScreen = 'home', lastInput = Date.now(), lastTick = Date.now();   // var: showScreen эрт дуудагдахад алдаа гаргахгүй
         ['pointerdown', 'keydown', 'touchstart', 'scroll', 'mousemove'].forEach(ev => document.addEventListener(ev, () => { lastInput = Date.now(); }, { passive: true }));
@@ -3012,7 +3017,7 @@
         vocabularyData.forEach(v => { wordById[v.id] = v; });
 
         function summarize(d) {
-            const out = { has: !!d, logins: 0, last: 0, first: 0, lastActive: 0, sec: 0, sessions: 0, answers: 0, correct: 0, mastered: 0, errors: 0, perMode: {}, topics: {}, loginList: [], sessionList: [] };
+            const out = { has: !!d, logins: 0, last: 0, first: 0, lastActive: 0, sec: 0, sessions: 0, answers: 0, correct: 0, mastered: 0, errors: 0, perMode: {}, topics: {}, loginList: [], sessionList: [], learned: { noun: 0, adj: 0, verb: 0, all: 0 }, learnedList: [] };
             if (!d) return out;
             out.logins = (d.logins || []).length;
             out.loginList = (d.logins || []).slice().reverse();
@@ -3030,6 +3035,8 @@
                 pm.last = Math.max(pm.last, se.t);
             });
             out.sessionList = (d.sessions || []).slice().reverse();
+            out.learnedList = Object.keys(d.learned || {}).map(id => ({ w: vocabAllById(id), t: d.learned[id] })).filter(x => x.w).sort((a, b) => b.t - a.t);
+            out.learned = countByPos(out.learnedList.map(x => x.w));
             Object.keys(d.stats || {}).forEach(id => {
                 const st = d.stats[id], w = wordById[id];
                 if (!w) return;
@@ -3113,6 +3120,7 @@
                     <td class="p-4 text-center">${s.answers}</td>
                     <td class="p-4 text-center font-extrabold ${pct(s.correct, s.answers) >= 70 ? 'text-emerald-600' : 'text-amber-600'}">${s.answers ? pct(s.correct, s.answers) + '%' : '—'}</td>
                     <td class="p-4 text-center text-emerald-600 font-bold">${s.mastered}</td>
+                    <td class="p-4 text-center"><b class="text-emerald-700">${s.learned.all}</b><div class="text-xs text-slate-400 font-semibold">${s.learned.noun} · ${s.learned.adj} · ${s.learned.verb}</div></td>
                     <td class="p-4 text-center text-amber-600 font-bold">${s.errors}</td>
                 </tr>`).join('');
 
@@ -3148,7 +3156,7 @@
                         <thead class="bg-slate-100/70 text-slate-500 uppercase text-xs"><tr>
                             <th class="p-4">Сурагч · төлөв</th><th class="p-4">Сүүлд хандсан</th><th class="p-4 text-center">Нэвтрэлт</th>
                             <th class="p-4 text-center">Апп-д зарцуулсан</th><th class="p-4 text-center">Дасгал</th><th class="p-4 text-center">Хариулт</th>
-                            <th class="p-4 text-center">Зөв %</th><th class="p-4 text-center">Тогтоосон үг</th><th class="p-4 text-center">Алдаатай үг</th>
+                            <th class="p-4 text-center">Зөв %</th><th class="p-4 text-center">Тогтоосон үг</th><th class="p-4 text-center">Цээжилсэн үг<div class="normal-case font-semibold">нэр · тэмд · үйл</div></th><th class="p-4 text-center">Алдаатай үг</th>
                         </tr></thead>
                         <tbody class="divide-y divide-slate-100">${overviewRows}</tbody>
                     </table></div>
@@ -3160,6 +3168,32 @@
 
         function bar(p, color) {
             return `<div class="w-full bg-slate-100 h-2.5 rounded-full overflow-hidden"><div class="${color} h-full" style="width:${p}%"></div></div>`;
+        }
+
+        // Багшийн хяналт: сурагчийн «Учим слова»-д цээжилсэн гэж тэмдэглэсэн үгс
+        function renderLearnedDetail(s) {
+            const total = countByPos(vocabAll());
+            const L = s.learned;
+            const cards = ['noun', 'adj', 'verb'].map(k => {
+                const p = pct(L[k], total[k]);
+                return `<div class="bg-slate-50 rounded-2xl p-4"><div class="text-xs font-bold text-slate-500 uppercase">${VOCAB_POS_NAMES[k]}</div>
+                    <div class="text-2xl font-extrabold text-slate-800 mt-0.5">${L[k]} <span class="text-sm text-slate-400">/ ${total[k]}</span></div>
+                    <div class="mt-2">${bar(p, 'bg-emerald-500')}</div></div>`;
+            }).join('');
+            const words = s.learnedList.length
+                ? `<div class="flex flex-wrap gap-1.5 mt-4">${s.learnedList.map(x => {
+                    const c = { noun: 'bg-blue-50 text-blue-800 border-blue-200', adj: 'bg-violet-50 text-violet-800 border-violet-200', verb: 'bg-lime-50 text-lime-800 border-lime-200' }[x.w.pos] || 'bg-slate-50 border-slate-200';
+                    return `<span title="${escH(x.w.mn)} · ${fmtDate(x.t)}" class="px-2.5 py-1 rounded-lg border text-sm font-bold ${c}">${escH(x.w.accent || x.w.word)}</span>`;
+                }).join('')}</div>
+                <div class="text-xs text-slate-400 mt-2">Сүүлд тэмдэглэсэн үг эхэндээ · үг дээр хулганаа барьвал утга, огноо харагдана. Цэнхэр — нэр үг, ягаан — тэмдэг нэр, ногоон — үйл үг.</div>`
+                : '<div class="text-sm text-slate-400 mt-4">Цээжилсэн гэж тэмдэглэсэн үг алга байна.</div>';
+            return `<div class="bg-white rounded-3xl border border-slate-100 shadow-md overflow-hidden">
+                <div class="p-5 bg-slate-50/60 border-b border-slate-100 flex flex-wrap justify-between items-center gap-2">
+                    <h4 class="font-bold text-slate-800">✅ Учим слова — цээжилсэн үгс</h4>
+                    <span class="text-sm font-extrabold text-emerald-700">Нийт ${L.all} / ${total.all} үг</span>
+                </div>
+                <div class="p-5"><div class="grid grid-cols-1 sm:grid-cols-3 gap-3">${cards}</div>${words}</div>
+            </div>`;
         }
 
         function renderStudentDetail(email) {
@@ -3239,6 +3273,8 @@
                     </div>
                 </div>
 
+                ${renderLearnedDetail(s)}
+
                 <div class="bg-white rounded-3xl border border-slate-100 shadow-md overflow-hidden">
                     <div class="p-5 bg-slate-50/60 border-b border-slate-100"><h4 class="font-bold text-slate-800">Дасгал тус бүрийн гүйцэтгэл ба зарцуулсан хугацаа</h4></div>
                     <div class="overflow-x-auto"><table class="w-full text-left text-sm">
@@ -3295,7 +3331,54 @@
         // =====================================================================
         // СЛОВАРЬ: бүх үгсийн сан (сурагч, багш хоёулаа үзнэ)
         // =====================================================================
-        const vocabState = { pos: 'all', sub: 'all', q: '' };
+        const vocabState = { pos: 'all', sub: 'all', q: '', learned: false };
+        const VOCAB_POS_NAMES = { noun: 'Нэр үг', adj: 'Тэмдэг нэр', verb: 'Үйл үг' };
+
+        // ---- Цээжилсэн үгс: userData.learned = { үгийн id: тэмдэглэсэн цаг } ----
+        // Багш "сурагч шиг харах" горимд байхад userData = null тул түр санах ойд л хадгална.
+        let previewLearned = {};
+        const canMarkLearned = () => isStudentView();
+        function learnedMap() {
+            if (userData) return (userData.learned = userData.learned || {});
+            return previewLearned;
+        }
+        const isLearned = id => !!learnedMap()[id];
+        function toggleLearned(id) {
+            if (!canMarkLearned()) return;
+            const m = learnedMap();
+            if (m[id]) delete m[id]; else m[id] = Date.now();
+            if (userData) persistSoon();
+            renderVocab();
+        }
+        // pos бүрээр тоолно: { noun, adj, verb, all }
+        function countByPos(list) {
+            const c = { noun: 0, adj: 0, verb: 0, all: list.length };
+            list.forEach(v => { if (c[v.pos] != null) c[v.pos]++; });
+            return c;
+        }
+        // Словарьт харагдах бүх үг (нэмэлт үгсийн өргөтгөл __vocabDisplayData-г тохируулна)
+        const vocabAll = () => window.__vocabDisplayData || vocabularyData;
+        let vocabAllByIdCache = null;
+        function vocabAllById(id) {
+            if (!vocabAllByIdCache || vocabAllByIdCache.n !== vocabAll().length) {
+                vocabAllByIdCache = { n: vocabAll().length, m: {} };
+                vocabAll().forEach(v => { vocabAllByIdCache.m[v.id] = v; });
+            }
+            return vocabAllByIdCache.m[id];
+        }
+        // Картад «Цээжилсэн» товч, ногоон хүрээ нэмнэ (ямар ч төрлийн картад ажиллана)
+        function learnedDecorate(v, html) {
+            const done = isLearned(v.id);
+            let out = html;
+            if (done) out = out.replace('border border-slate-100 shadow-sm', 'border border-emerald-300 ring-1 ring-emerald-200 shadow-sm');
+            if (!canMarkLearned()) return out;
+            const btn = `<button onclick="toggleLearned(${v.id})" aria-pressed="${done}" class="mt-3 w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl border-2 text-sm font-bold transition btn-bounce ${done ? 'bg-emerald-500 border-emerald-500 text-white' : 'bg-white border-slate-200 text-slate-500 hover:border-emerald-400 hover:text-emerald-700'}">
+                    <span class="w-5 h-5 rounded-md border-2 flex items-center justify-center text-xs ${done ? 'bg-white border-white text-emerald-600' : 'border-slate-300'}">${done ? '✓' : ''}</span>
+                    ${done ? 'Цээжилсэн' : 'Цээжилсэн гэж тэмдэглэх'}</button>`;
+            const i = out.lastIndexOf('</div>');
+            return out.slice(0, i) + btn + out.slice(i);
+        }
+        function setVocabLearned(on) { vocabState.learned = on; vocabState.pos = 'all'; vocabState.sub = 'all'; renderVocab(); }
         const VOCAB_POS = [
             ['all', 'Бүгд'], ['noun', 'Нэр үг'], ['adj', 'Тэмдэг нэр'], ['verb', 'Үйл үг']
         ];
@@ -3318,6 +3401,7 @@
         }
 
         function vocabMatches(v) {
+            if (vocabState.learned && !isLearned(v.id)) return false;
             if (vocabState.pos !== 'all' && v.pos !== vocabState.pos) return false;
             const sub = vocabState.sub;
             if (sub !== 'all') {
@@ -3386,19 +3470,47 @@
             const posBox = document.getElementById('vocab-pos-chips');
             const subBox = document.getElementById('vocab-sub-chips');
             if (!posBox) return;
-            posBox.innerHTML = VOCAB_POS.map(([k, label]) => vocabChip(label, vocabState.pos === k, `setVocabPos('${k}')`)).join('');
+            // Цээжилсэн горимыг зөвхөн сурагч (эсвэл сурагч шиг харж буй багш) ашиглана
+            if (!canMarkLearned()) vocabState.learned = false;
+            const totalC = countByPos(vocabAll());
+            const learnedList = vocabAll().filter(v => isLearned(v.id));
+            const learnedC = countByPos(learnedList);
+            const tabs = document.getElementById('vocab-tabs');
+            tabs.classList.toggle('hidden', !canMarkLearned());
+            const tabCls = on => on ? 'bg-indigo-600 text-white border-indigo-600 shadow-md' : 'bg-white text-slate-600 border-slate-200 hover:bg-indigo-50';
+            tabs.innerHTML = `
+                <button onclick="setVocabLearned(false)" class="px-3 py-3 rounded-2xl border-2 font-extrabold text-sm sm:text-base transition ${tabCls(!vocabState.learned)}">📖 Бүх үг <span class="opacity-80">(${totalC.all})</span></button>
+                <button onclick="setVocabLearned(true)" class="px-3 py-3 rounded-2xl border-2 font-extrabold text-sm sm:text-base transition ${vocabState.learned ? 'bg-emerald-500 text-white border-emerald-500 shadow-md' : 'bg-white text-emerald-700 border-emerald-200 hover:bg-emerald-50'}">✅ Цээжилсэн үгс <span class="opacity-80">(${learnedC.all})</span></button>`;
+            const baseC = vocabState.learned ? learnedC : totalC;
+            const posStyle = { noun: ['🏠', 'text-blue-700', 'bg-blue-500'], adj: ['🎨', 'text-violet-700', 'bg-violet-500'], verb: ['🏃', 'text-lime-700', 'bg-lime-500'] };
+            document.getElementById('vocab-counts').innerHTML = ['noun', 'adj', 'verb'].map(k => {
+                const [ic, tc, bc] = posStyle[k];
+                const active = vocabState.pos === k;
+                const main = vocabState.learned ? `${learnedC[k]}<span class="text-sm text-slate-400 font-bold"> / ${totalC[k]}</span>` : totalC[k];
+                const prog = vocabState.learned || (canMarkLearned() && learnedC.all)
+                    ? `<div class="w-full bg-slate-100 h-1.5 rounded-full overflow-hidden mt-2"><div class="${bc} h-full" style="width:${totalC[k] ? Math.round(learnedC[k] / totalC[k] * 100) : 0}%"></div></div>
+                       <div class="text-[11px] font-bold text-slate-400 mt-1">Цээжилсэн: ${learnedC[k]}</div>` : '';
+                return `<button onclick="setVocabPos('${active ? 'all' : k}')" class="text-left bg-white p-3 sm:p-4 rounded-2xl border-2 ${active ? 'border-indigo-400' : 'border-slate-100'} shadow-sm transition hover:border-indigo-200">
+                    <div class="text-xs sm:text-sm font-bold text-slate-500">${ic} ${VOCAB_POS_NAMES[k]}</div>
+                    <div class="text-2xl sm:text-3xl font-extrabold ${tc} mt-0.5">${main}</div>${prog}</button>`;
+            }).join('');
+            posBox.innerHTML = VOCAB_POS.map(([k, label]) => vocabChip(`${label} (${baseC[k]})`, vocabState.pos === k, `setVocabPos('${k}')`)).join('');
             const subs = vocabSubFilters();
             subBox.classList.toggle('hidden', subs.length === 0);
             subBox.innerHTML = subs.map(([k, label]) => vocabChip(label, vocabState.sub === k, `setVocabSub('${k}')`)).join('');
 
-            const list = vocabularyData.filter(vocabMatches)
+            const list = vocabAll().filter(vocabMatches)
                 .sort((a, b) => a.word.toLowerCase().localeCompare(b.word.toLowerCase(), 'ru'));
-            document.getElementById('vocab-list').innerHTML = list.map(vocabCard).join('');
+            document.getElementById('vocab-list').innerHTML = list.map(v => learnedDecorate(v, vocabCard(v))).join('');
             document.getElementById('vocab-shown-count').textContent = list.length;
-            document.getElementById('vocab-total-count').textContent = vocabularyData.length;
-            document.getElementById('vocab-empty').classList.toggle('hidden', list.length > 0);
+            document.getElementById('vocab-total-count').textContent = vocabAll().length;
+            const empty = document.getElementById('vocab-empty');
+            empty.textContent = vocabState.learned && !learnedC.all
+                ? 'Цээжилсэн үг алга байна. «Бүх үг» хэсгээс цээжилсэн үгээ тэмдэглээрэй.'
+                : 'Үг олдсонгүй';
+            empty.classList.toggle('hidden', list.length > 0);
             const homeLbl = document.getElementById('home-vocab-count-label');
-            if (homeLbl) homeLbl.textContent = `Нийт үг: ${vocabularyData.length}`;
+            if (homeLbl) homeLbl.textContent = `Нийт үг: ${vocabAll().length}`;
         }
 
         // =====================================================================
@@ -4550,6 +4662,7 @@
     };
 
     vocabMatches = function (v) {
+        if (vocabState.learned && !isLearned(v.id)) return false;
         if (vocabState.pos !== 'all' && v.pos !== vocabState.pos) return false;
         const sub = vocabState.sub;
         if (sub !== 'all') {
@@ -4600,25 +4713,8 @@
         </div>`;
     };
 
-    // ---- Жагсаалт ба тоо ----
-    renderVocab = function () {
-        const posBox = document.getElementById('vocab-pos-chips');
-        const subBox = document.getElementById('vocab-sub-chips');
-        if (!posBox) return;
-        posBox.innerHTML = VOCAB_POS.map(([k, label]) => vocabChip(label, vocabState.pos === k, `setVocabPos('${k}')`)).join('');
-        const subs = vocabSubFilters();
-        subBox.classList.toggle('hidden', subs.length === 0);
-        subBox.innerHTML = subs.map(([k, label]) => vocabChip(label, vocabState.sub === k, `setVocabSub('${k}')`)).join('');
-
-        const list = vocabDisplayData.filter(vocabMatches)
-            .sort((a, b) => a.word.toLowerCase().localeCompare(b.word.toLowerCase(), 'ru'));
-        document.getElementById('vocab-list').innerHTML = list.map(vocabCard).join('');
-        document.getElementById('vocab-shown-count').textContent = list.length;
-        document.getElementById('vocab-total-count').textContent = vocabDisplayData.length;
-        document.getElementById('vocab-empty').classList.toggle('hidden', list.length > 0);
-        const homeLbl = document.getElementById('home-vocab-count-label');
-        if (homeLbl) homeLbl.textContent = `Нийт үг: ${vocabDisplayData.length}`;
-    };
+    // ---- Жагсаалт ба тоо: үндсэн renderVocab нь энэ жагсаалтыг ашиглана ----
+    window.__vocabDisplayData = vocabDisplayData;
 
     const origBadge = updateErrorBadge;
     updateErrorBadge = function () {
