@@ -5,11 +5,63 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Орос хэлний сорил - Дом, быт, еда, город</title>
     <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        // ===== Өнгөний загвар (theme) =====
+        // indigo / violet / purple ангиудыг CSS хувьсагчаар солих тул бүх дэлгэц нэг дор өнгөө солино.
+        const THEME_SHADES = [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950];
+        const PALETTES = {
+            indigo:  ['eef2ff','e0e7ff','c7d2fe','a5b4fc','818cf8','6366f1','4f46e5','4338ca','3730a3','312e81','1e1b4b'],
+            violet:  ['f5f3ff','ede9fe','ddd6fe','c4b5fd','a78bfa','8b5cf6','7c3aed','6d28d9','5b21b6','4c1d95','2e1065'],
+            purple:  ['faf5ff','f3e8ff','e9d5ff','d8b4fe','c084fc','a855f7','9333ea','7e22ce','6b21a8','581c87','3b0764'],
+            blue:    ['eff6ff','dbeafe','bfdbfe','93c5fd','60a5fa','3b82f6','2563eb','1d4ed8','1e40af','1e3a8a','172554'],
+            sky:     ['f0f9ff','e0f2fe','bae6fd','7dd3fc','38bdf8','0ea5e9','0284c7','0369a1','075985','0c4a6e','082f49'],
+            cyan:    ['ecfeff','cffafe','a5f3fc','67e8f9','22d3ee','06b6d4','0891b2','0e7490','155e75','164e63','083344'],
+            emerald: ['ecfdf5','d1fae5','a7f3d0','6ee7b7','34d399','10b981','059669','047857','065f46','064e3b','022c22'],
+            teal:    ['f0fdfa','ccfbf1','99f6e4','5eead4','2dd4bf','14b8a6','0d9488','0f766e','115e59','134e4a','042f2e'],
+            green:   ['f0fdf4','dcfce7','bbf7d0','86efac','4ade80','22c55e','16a34a','15803d','166534','14532d','052e16'],
+            fuchsia: ['fdf4ff','fae8ff','f5d0fe','f0abfc','e879f9','d946ef','c026d3','a21caf','86198f','701a75','4a044e'],
+            pink:    ['fdf2f8','fce7f3','fbcfe8','f9a8d4','f472b6','ec4899','db2777','be185d','9d174d','831843','500724'],
+        };
+        // [нэр, үндсэн (indigo-г орлох), хоёрдогч (violet), гуравдагч (purple), арын өнгө 1, арын өнгө 2]
+        const THEMES = {
+            indigo:  { name: 'Индиго',   swatch: '#4f46e5', map: ['indigo', 'violet', 'purple'],   bg: ['#f0f4ff', '#e8eefb'] },
+            ocean:   { name: 'Далай',    swatch: '#0284c7', map: ['sky', 'blue', 'cyan'],          bg: ['#effaff', '#e0f0fb'] },
+            forest:  { name: 'Ой',       swatch: '#059669', map: ['emerald', 'teal', 'green'],     bg: ['#effcf6', '#e2f5ec'] },
+            berry:   { name: 'Жимс',     swatch: '#c026d3', map: ['fuchsia', 'purple', 'pink'],    bg: ['#fdf4ff', '#f6e9fb'] },
+        };
+        const hexToRgb = h => [0, 2, 4].map(i => parseInt(h.substr(i, 2), 16)).join(' ');
+        function applyTheme(key) {
+            const t = THEMES[key] || THEMES.indigo;
+            const root = document.documentElement.style;
+            ['indigo', 'violet', 'purple'].forEach((slot, i) => {
+                PALETTES[t.map[i]].forEach((hex, j) => root.setProperty(`--c-${slot}-${THEME_SHADES[j]}`, hexToRgb(hex)));
+            });
+            root.setProperty('--app-bg-1', t.bg[0]);
+            root.setProperty('--app-bg-2', t.bg[1]);
+            try { localStorage.setItem('ru_theme', THEMES[key] ? key : 'indigo'); } catch (e) {}
+            document.querySelectorAll('[data-theme-opt]').forEach(b => b.setAttribute('aria-pressed', b.dataset.themeOpt === key ? 'true' : 'false'));
+        }
+        function toggleThemeMenu(e) {
+            if (e) e.stopPropagation();
+            document.getElementById('theme-menu').classList.toggle('hidden');
+        }
+        document.addEventListener('click', e => {
+            const m = document.getElementById('theme-menu');
+            if (m && !m.classList.contains('hidden') && !e.target.closest('#theme-switcher')) m.classList.add('hidden');
+        });
+        const themeColor = slot => Object.fromEntries(THEME_SHADES.map(n => [n, `rgb(var(--c-${slot}-${n}) / <alpha-value>)`]));
+        if (window.tailwind) tailwind.config = { theme: { extend: { colors: { indigo: themeColor('indigo'), violet: themeColor('violet'), purple: themeColor('purple') } } } };
+        let savedTheme = 'indigo';
+        try { savedTheme = localStorage.getItem('ru_theme') || 'indigo'; } catch (e) {}
+        applyTheme(savedTheme);
+        document.addEventListener('DOMContentLoaded', () => applyTheme(savedTheme));
+    </script>
     <link href="https://fonts.googleapis.com/css2?family=Comfortaa:wght@400;600;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
     <style>
         body {
             font-family: 'Nunito', sans-serif;
-            background: linear-gradient(135deg, #f0f4ff 0%, #e8eefb 100%);
+            background: linear-gradient(135deg, var(--app-bg-1, #f0f4ff) 0%, var(--app-bg-2, #e8eefb) 100%);
+            background-attachment: fixed;
         }
         .font-comfortaa {
             font-family: 'Comfortaa', cursive;
@@ -20,7 +72,7 @@
         }
         .pixar-card:hover {
             transform: translateY(-4px);
-            box-shadow: 0 20px 30px -10px rgba(79, 70, 229, 0.2);
+            box-shadow: 0 20px 30px -10px rgb(var(--c-indigo-600) / 0.2);
         }
         .btn-bounce:active {
             transform: scale(0.96);
@@ -50,12 +102,25 @@
         }
         /* Шалгалтын үед зөв/буруу хариултыг нууна, сонгосон хариултыг л тодруулна */
         body.exam-blind #options-container button:disabled { background:#f8fafc !important; color:#334155 !important; border-color:#e2e8f0 !important; opacity:1; }
-        body.exam-blind #options-container button.exam-picked { background:#e0e7ff !important; color:#312e81 !important; border-color:#6366f1 !important; }
+        body.exam-blind #options-container button.exam-picked { background:rgb(var(--c-indigo-100)) !important; color:rgb(var(--c-indigo-900)) !important; border-color:rgb(var(--c-indigo-500)) !important; }
         body.exam-blind #quiz-score-box { display:none; }
-        #screen-exams input[type=checkbox], #screen-exam-admin input[type=checkbox] { width:1.15rem; height:1.15rem; accent-color:#4f46e5; }
+        #screen-exams input[type=checkbox], #screen-exam-admin input[type=checkbox] { width:1.15rem; height:1.15rem; accent-color:rgb(var(--c-indigo-600)); }
+        #theme-menu button[aria-pressed=true] { background: rgb(var(--c-indigo-50)); box-shadow: inset 0 0 0 2px rgb(var(--c-indigo-300)); }
     </style>
 </head>
 <body class="min-h-screen text-slate-800 flex flex-col pb-12">
+
+    <!-- Өнгөний загвар сонгогч -->
+    <div id="theme-switcher" class="fixed bottom-4 left-4 z-[60]">
+        <div id="theme-menu" class="hidden absolute bottom-14 left-0 w-44 bg-white rounded-2xl shadow-xl border border-slate-200 p-2 space-y-1">
+            <div class="px-3 pt-1 pb-2 text-xs font-extrabold text-slate-400 uppercase tracking-wide">Өнгөний загвар</div>
+            <button data-theme-opt="indigo" onclick="applyTheme('indigo')" class="w-full flex items-center gap-3 px-3 py-2 rounded-xl hover:bg-slate-50 font-bold text-sm text-slate-700 text-left transition"><span class="w-5 h-5 rounded-full shadow-inner" style="background:#4f46e5"></span>Индиго</button>
+            <button data-theme-opt="ocean" onclick="applyTheme('ocean')" class="w-full flex items-center gap-3 px-3 py-2 rounded-xl hover:bg-slate-50 font-bold text-sm text-slate-700 text-left transition"><span class="w-5 h-5 rounded-full shadow-inner" style="background:#0284c7"></span>Далай</button>
+            <button data-theme-opt="forest" onclick="applyTheme('forest')" class="w-full flex items-center gap-3 px-3 py-2 rounded-xl hover:bg-slate-50 font-bold text-sm text-slate-700 text-left transition"><span class="w-5 h-5 rounded-full shadow-inner" style="background:#059669"></span>Ой</button>
+            <button data-theme-opt="berry" onclick="applyTheme('berry')" class="w-full flex items-center gap-3 px-3 py-2 rounded-xl hover:bg-slate-50 font-bold text-sm text-slate-700 text-left transition"><span class="w-5 h-5 rounded-full shadow-inner" style="background:#c026d3"></span>Жимс</button>
+        </div>
+        <button onclick="toggleThemeMenu(event)" title="Өнгөний загвар солих" aria-label="Өнгөний загвар солих" class="w-12 h-12 rounded-full bg-white shadow-lg border border-indigo-100 text-2xl flex items-center justify-center hover:scale-105 transition btn-bounce">🎨</button>
+    </div>
 
     <!-- Header Navigation -->
     <header id="app-header" class="hidden bg-white/80 backdrop-blur-md sticky top-0 z-50 border-b border-indigo-100 shadow-sm">
@@ -5436,7 +5501,7 @@
         const cell = v => v == null ? '<span class="text-slate-300">—</span>' : `<b class="${v >= 80 ? 'text-emerald-600' : v >= 60 ? 'text-amber-600' : 'text-rose-600'}">${v}%</b>`;
         const table = rows.length ? `<div class="overflow-x-auto"><table class="w-full text-left text-sm"><thead class="bg-slate-100/70 text-slate-500 uppercase text-xs"><tr>
                 <th class="p-2.5 w-10"></th><th class="p-2.5">Сэдэв</th><th class="p-2.5 text-center">Тулаанд зөв</th><th class="p-2.5 text-center">Дасгалд зөв</th><th class="p-2.5 text-center">Сул сурагч</th></tr></thead>
-            <tbody class="divide-y divide-slate-100">${rows.map((r, i) => `<tr><td class="p-2.5 text-center"><input type="checkbox" name="ba-topic" value="${esc(r.k)}" ${i === 0 ? 'checked' : ''} style="width:1.1rem;height:1.1rem;accent-color:#4f46e5"></td>
+            <tbody class="divide-y divide-slate-100">${rows.map((r, i) => `<tr><td class="p-2.5 text-center"><input type="checkbox" name="ba-topic" value="${esc(r.k)}" ${i === 0 ? 'checked' : ''} style="width:1.1rem;height:1.1rem;accent-color:rgb(var(--c-indigo-600))"></td>
                 <td class="p-2.5 font-bold text-slate-700">${esc(topicLabel(r.k))}</td>
                 <td class="p-2.5 text-center">${cell(r.bp)} <span class="text-xs text-slate-400">(${r.bn})</span></td>
                 <td class="p-2.5 text-center">${cell(r.pp)} <span class="text-xs text-slate-400">(${r.pn})</span></td>
@@ -5453,7 +5518,7 @@
                 <div class="flex items-end"><button onclick="battleAnnounce()" ${rows.length ? '' : 'disabled'} class="w-full bg-indigo-600 hover:bg-indigo-700 disabled:opacity-40 text-white font-bold py-2.5 rounded-xl shadow">⚔️ Тулаан зарлах</button></div>
             </div>
             <div><div class="text-xs font-bold text-slate-500 mb-1">Оролцох сурагчид (санамсаргүй хосоор хуваана):</div>
-                <div class="flex flex-wrap gap-x-4 gap-y-1.5">${studs.map(st => `<label class="flex items-center gap-2 text-sm font-semibold text-slate-700"><input type="checkbox" name="ba-stud" value="${esc(st.email)}" checked style="width:1.1rem;height:1.1rem;accent-color:#4f46e5"> ${esc(st.name)}</label>`).join('')}</div></div>
+                <div class="flex flex-wrap gap-x-4 gap-y-1.5">${studs.map(st => `<label class="flex items-center gap-2 text-sm font-semibold text-slate-700"><input type="checkbox" name="ba-stud" value="${esc(st.email)}" checked style="width:1.1rem;height:1.1rem;accent-color:rgb(var(--c-indigo-600))"> ${esc(st.name)}</label>`).join('')}</div></div>
         </div>`;
     }
     // Дахин зурахад багшийн сонголтыг хадгална
