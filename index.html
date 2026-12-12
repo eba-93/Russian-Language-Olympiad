@@ -3499,6 +3499,12 @@
             if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
         }
 
+        // Урамшууллын цол (өндрөөс нам руу)
+        const STUDENT_RANKS = [
+            { name: 'General', icon: '🎖️', cls: 'bg-amber-100 text-amber-800 border-amber-300' },
+            { name: 'Captain', icon: '⭐', cls: 'bg-sky-100 text-sky-800 border-sky-300' },
+            { name: 'Officer', icon: '🔰', cls: 'bg-emerald-100 text-emerald-800 border-emerald-300' }
+        ];
         function drawTeacher() {
             const root = document.getElementById('teacher-root');
             const students = ROSTER.filter(r => r.role === 'student');
@@ -3528,8 +3534,19 @@
                 ? '<div class="bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm rounded-2xl p-4">☁️ Өгөгдөл Firebase дээр хадгалагдаж байна — бүх сурагчийн мэдээлэл бүх төхөөрөмж дээр харагдана.</div>'
                 : '<div class="bg-amber-50 border border-amber-200 text-amber-900 text-sm rounded-2xl p-4">⚠️ Одоогоор өгөгдөл зөвхөн <b>энэ хөтөч/төхөөрөмж</b> дээр хадгалагдаж байна. Сурагчид өөр компьютер, утаснаас хийсэн дасгалыг багш харахын тулд кодын <code>FIREBASE_CONFIG</code>-ийг тохируулна уу.</div>';
 
-            const overviewRows = sums.map(({ st, s }) => `
+            // Апп-д зарцуулсан хугацаагаар буурах дарааллаар эрэмбэлж, цол олгоно
+            const ranked = sums.slice().sort((a, b) => (b.s.appSec || 0) - (a.s.appSec || 0) || a.st.name.localeCompare(b.st.name));
+            const active = ranked.filter(x => (x.s.appSec || 0) > 0);
+            const third = Math.ceil(active.length / 3);
+            const rankOf = x => {
+                const i = active.indexOf(x);
+                if (i < 0) return null;
+                return i < third ? STUDENT_RANKS[0] : i < 2 * third ? STUDENT_RANKS[1] : STUDENT_RANKS[2];
+            };
+            const overviewRows = ranked.map((x, i) => { const { st, s } = x; const rk = rankOf(x); return `
                 <tr onclick="selectStudent('${st.email}')" class="cursor-pointer hover:bg-indigo-50/60 transition ${st.email === teacherSelected ? 'bg-indigo-50' : ''}">
+                    <td class="p-4 text-center font-extrabold text-slate-400">${i + 1}</td>
+                    <td class="p-4 text-center">${rk ? `<span class="inline-block whitespace-nowrap px-2.5 py-1 rounded-full border text-xs font-extrabold ${rk.cls}">${rk.icon} ${rk.name}</span>` : '<span class="text-slate-300">—</span>'}</td>
                     <td class="p-4 font-bold text-slate-800">${st.name}<div class="text-xs font-semibold text-slate-400">${st.email}</div>${s.has ? `<div class="text-xs font-semibold mt-1 ${s.live.on ? 'text-emerald-700' : 'text-slate-400'}">${s.live.dot} ${escH(s.live.text)}</div>` : ''}</td>
                     <td class="p-4">${s.has ? fmtDate(s.last) : '—'}<div class="text-xs text-slate-400">${fmtAgo(s.last)}</div></td>
                     <td class="p-4 text-center font-bold">${s.logins}</td>
@@ -3540,7 +3557,7 @@
                     <td class="p-4 text-center text-emerald-600 font-bold">${s.mastered}</td>
                     <td class="p-4 text-center"><b class="text-emerald-700">${s.learned.all}</b><div class="text-xs text-slate-400 font-semibold">${s.learned.noun} · ${s.learned.adj} · ${s.learned.verb}</div></td>
                     <td class="p-4 text-center text-amber-600 font-bold">${s.errors}</td>
-                </tr>`).join('');
+                </tr>`; }).join('');
 
             root.innerHTML = `
                 ${modeBanner}
@@ -3569,10 +3586,11 @@
                 </div>
 
                 <div class="bg-white rounded-3xl border border-slate-100 shadow-md overflow-hidden">
-                    <div class="p-5 bg-slate-50/60 border-b border-slate-100"><h3 class="font-bold text-slate-800 text-lg">Сурагчид <span class="text-sm font-semibold text-slate-400">· мөр дээр дарж дэлгэрэнгүйг харна</span></h3></div>
+                    <div class="p-5 bg-slate-50/60 border-b border-slate-100"><h3 class="font-bold text-slate-800 text-lg">Сурагчид <span class="text-sm font-semibold text-slate-400">· апп-д зарцуулсан хугацаагаар эрэмбэлсэн · мөр дээр дарж дэлгэрэнгүйг харна</span></h3>
+                        <div class="text-xs font-semibold text-slate-500 mt-1.5">Цол: ${STUDENT_RANKS.map(r => r.icon + ' ' + r.name).join(' › ')} — хамгийн их цаг зарцуулсан эхний гуравны нэг нь General, дараагийнх нь Captain, бусад нь Officer</div></div>
                     <div class="overflow-x-auto"><table class="w-full text-left text-sm">
                         <thead class="bg-slate-100/70 text-slate-500 uppercase text-xs"><tr>
-                            <th class="p-4">Сурагч · төлөв</th><th class="p-4">Сүүлд хандсан</th><th class="p-4 text-center">Нэвтрэлт</th>
+                            <th class="p-4 text-center">№</th><th class="p-4 text-center">Цол</th><th class="p-4">Сурагч · төлөв</th><th class="p-4">Сүүлд хандсан</th><th class="p-4 text-center">Нэвтрэлт</th>
                             <th class="p-4 text-center">Апп-д зарцуулсан</th><th class="p-4 text-center">Дасгал</th><th class="p-4 text-center">Хариулт</th>
                             <th class="p-4 text-center">Зөв %</th><th class="p-4 text-center">Тогтоосон үг</th><th class="p-4 text-center">Цээжилсэн үг<div class="normal-case font-semibold">нэр · тэмд · үйл</div></th><th class="p-4 text-center">Алдаатай үг</th>
                         </tr></thead>
