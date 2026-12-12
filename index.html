@@ -3308,6 +3308,47 @@
             else { lastInput = Date.now(); pushPresence(); }
         });
 
+        // ---------- Цонх солихыг хянах (тулаан, багшийн шалгалт) ----------
+        // 1 дэх удаа: сануулга · 2 дахь удаа: тулаанд хожигдсон / шалгалт дууссан гэж тооцно
+        const focusGuard = { cur: null, lastAt: 0 };
+        // opt: { strikes, isLive(), onWarn(), onFail(), warnText, failText }
+        function guardStart(opt) { focusGuard.cur = Object.assign({ strikes: 0 }, opt); }
+        function guardStop() { focusGuard.cur = null; }
+        function guardModal(icon, title, text, tone) {
+            let el = document.getElementById('focus-guard-modal');
+            if (el) el.remove();
+            el = document.createElement('div');
+            el.id = 'focus-guard-modal';
+            el.style.cssText = 'position:fixed;inset:0;z-index:10000;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:16px';
+            const c = tone === 'bad' ? '#e11d48' : '#d97706';
+            el.innerHTML = `<div style="background:#fff;border-radius:24px;max-width:420px;width:100%;padding:24px;text-align:center;box-shadow:0 20px 50px rgba(0,0,0,.3);border:3px solid ${c}">
+                <div style="font-size:48px;line-height:1">${icon}</div>
+                <div style="font-weight:800;font-size:20px;color:${c};margin-top:10px">${title}</div>
+                <div style="color:#334155;font-size:15px;margin-top:8px;line-height:1.45">${text}</div>
+                <button style="margin-top:18px;background:${c};color:#fff;font-weight:800;padding:12px 28px;border-radius:14px;font-size:15px">Ойлголоо</button></div>`;
+            el.querySelector('button').onclick = () => el.remove();
+            document.body.appendChild(el);
+        }
+        function guardLeave() {
+            const g = focusGuard.cur;
+            if (!g) return;
+            if (!g.isLive()) { guardStop(); return; }
+            const now = Date.now();
+            if (now - focusGuard.lastAt < 2000) return;   // blur ба visibilitychange нэг үйлдлээр давхар ирнэ
+            focusGuard.lastAt = now;
+            g.strikes++;
+            if (g.strikes === 1) {
+                if (g.onWarn) g.onWarn();
+                guardModal('⚠️', 'Анхааруулга!', g.warnText, 'warn');
+            } else {
+                guardStop();
+                g.onFail();
+                guardModal('⛔', g.failTitle, g.failText, 'bad');
+            }
+        }
+        document.addEventListener('visibilitychange', () => { if (document.hidden) guardLeave(); });
+        window.addEventListener('blur', () => guardLeave());
+
         // ---------- Апп-д зарцуулсан хугацаа + одоогийн төлөв ----------
         // appSec: апп нээлттэй, сурагч сүүлийн 3 минутад идэвхтэй байсан хугацаа (сек)
         // now: яг одоо хийж буй дасгал { k, label, i, n, t } · ping: сүүлийн дохио · hid: өөр цонх руу шилжсэн
@@ -4169,6 +4210,15 @@
             if (kind === 'main') {
                 examCtx.deadline = Date.now() + exam.durationMin * 60000;
                 timer.classList.remove('hidden');
+                const ctx = examCtx;
+                guardStart({
+                    isLive: () => examCtx === ctx,
+                    warnText: 'Шалгалтын үеэр өөр цонх, таб эсвэл апп руу шилжиж болохгүй. <b>Дахин шилжвэл шалгалт шууд дуусч</b>, хариулаагүй асуултууд буруу гэж тооцогдоно.',
+                    failTitle: 'Шалгалт дууслаа',
+                    failText: 'Та шалгалтын үеэр дахин өөр цонх руу шилжсэн тул шалгалт дууслаа. Хариулаагүй асуултууд буруу гэж тооцогдсон бөгөөд багшид мэдэгдэнэ.',
+                    onWarn: () => { ctx.warned = 1; },
+                    onFail: () => { ctx.left = 1; finishExam(); }
+                });
                 examTick();
                 examTimerId = setInterval(examTick, 1000);
             }
@@ -4187,6 +4237,7 @@
             }
         }
         function stopExamUI() {
+            if (focusGuard.cur && examCtx) guardStop();
             clearInterval(examTimerId); examTimerId = null;
             examCtx = null;
             document.body.classList.remove('exam-blind');
@@ -4196,7 +4247,10 @@
         function finishExam() {
             if (!examCtx) return;
             const id = examCtx.exam.id;
+            const flags = { warned: examCtx.warned, left: examCtx.left };
             endSession(true);
+            const rm = userData && userData.exams && userData.exams[id] && userData.exams[id].main;
+            if (rm && examCtx && examCtx.kind === 'main') { if (flags.warned) rm.warned = 1; if (flags.left) rm.left = 1; }
             Promise.resolve(persistNow()).then(ok => {
                 if (ok === false) alert('⚠ Үр дүнг сервер дээр хадгалж чадсангүй. Интернэтээ шалгаад энэ хуудсыг бүү хаа, багшдаа мэдэгд.');
             });
@@ -4511,7 +4565,7 @@
                     return `<td class="p-1.5 text-center"><div class="rounded-lg py-1.5 font-extrabold text-xs ${pctColor(p)}">${p === null ? '—' : p + '%'}</div></td>`;
                 }).join('');
                 return `<tr onclick="adminStudent='${r.st.email}'; drawExamAdmin(); document.getElementById('exam-student-detail').scrollIntoView({behavior:'smooth'})" class="cursor-pointer hover:bg-indigo-50/60 ${adminStudent === r.st.email ? 'bg-indigo-50' : ''}">
-                    <td class="p-3 font-bold text-slate-800 whitespace-nowrap">${escH(r.st.name)}</td>
+                    <td class="p-3 font-bold text-slate-800 whitespace-nowrap">${escH(r.st.name)}${r.main && r.main.left ? '<div class="text-xs font-bold text-rose-600">⛔ Цонх 2 удаа сольсон — шалгалт зогссон</div>' : r.main && r.main.warned ? '<div class="text-xs font-bold text-amber-600">⚠️ Цонх 1 удаа сольсон</div>' : ''}</td>
                     <td class="p-3 text-center">${status}</td>
                     <td class="p-3 text-center font-bold whitespace-nowrap">${r.main ? r.main.c + ' / ' + r.main.n : '—'}</td>
                     <td class="p-3 text-center font-extrabold ${r.p === null ? 'text-slate-300' : r.p >= 70 ? 'text-emerald-600' : 'text-amber-600'}">${r.p === null ? '—' : r.p + '%'}</td>
@@ -5655,7 +5709,7 @@
             window.scrollTo({ top: 0, behavior: 'smooth' });
             return;
         }
-        if (id !== 'battle-play') { B.play = null; if (userData && userData.now && userData.now.k === 'b') setNow(null); }
+        if (id !== 'battle-play') { if (B.play) guardStop(); B.play = null; if (userData && userData.now && userData.now.k === 'b') setNow(null); }
         _show(id);
         if (id === 'battle' && isStudentView()) renderBattle();
         if (id === 'battle-play') renderPlay();
@@ -5946,6 +6000,16 @@
         const have = (d['ans' + side.toUpperCase()] || []).length;
         B.play = { id, side, idx: have, locked: false, t0: Date.now() };
         showScreen('battle-play');
+        const S = side.toUpperCase();
+        if (d.status === 'active' && !d[doneKey(side)]) guardStart({
+            strikes: d['warn' + S] || 0,
+            isLive: () => { const x = B.docs[id]; return !!(B.play && B.play.id === id && x && x.status === 'active' && !x[doneKey(side)]); },
+            warnText: 'Тулааны үеэр өөр цонх, таб эсвэл апп руу шилжиж болохгүй. <b>Дахин шилжвэл та шууд хожигдсон гэж тооцогдоно.</b>',
+            failTitle: 'Та хожигдлоо',
+            failText: 'Та тулааны үеэр дахин өөр цонх руу шилжсэн тул хожигдсон гэж тооцогдлоо.',
+            onWarn: () => { B.docs[id]['warn' + S] = 1; bdoc(id).update({ ['warn' + S]: 1 }).catch(() => {}); },
+            onFail: () => battleLoseByLeave(id, side)
+        });
         setNow({ k: 'b', label: 'Тулаан: ' + (side === 'a' ? d.toName : d.fromName) + '-тай · ' + modeLabel(d), i: have, n: d.qs.length });
     }
 
@@ -5953,6 +6017,9 @@
     const doneKey = side => 'done' + side.toUpperCase();
     function tally(arr) { return (arr || []).reduce((s, x) => { const [ok, ms] = x.split(':').map(Number); return { c: s.c + ok, t: s.t + ms }; }, { c: 0, t: 0 }); }
     function winnerOf(d) {
+        // Цонх сольсны улмаас хожигдсон тал
+        if (d.lostA && !d.lostB) return 'b';
+        if (d.lostB && !d.lostA) return 'a';
         const a = tally(d.ansA), b = tally(d.ansB);
         if (a.c !== b.c) return a.c > b.c ? 'a' : 'b';
         if (a.t !== b.t) return a.t < b.t ? 'a' : 'b';
@@ -5985,9 +6052,12 @@
             if (isFinished(d)) {
                 const w = winnerOf(d), me = tally(mine), th = tally(theirs);
                 const title = w === 'draw' ? '🤝 Тэнцлээ' : w === p.side ? '🏆 Та хожлоо!' : '😔 Энэ удаа ялагдлаа';
+                const lostMe = d['lost' + p.side.toUpperCase()], lostOpp = d['lost' + opp.toUpperCase()];
+                const why = lostMe ? '<div class="text-rose-600 font-bold">⛔ Та тулааны үеэр 2 удаа өөр цонх руу шилжсэн тул хожигдсон гэж тооцогдлоо.</div>'
+                    : lostOpp ? `<div class="text-emerald-700 font-bold">${esc(oppName)} тулааны үеэр 2 удаа өөр цонх руу шилжсэн тул хожигдлоо.</div>` : '';
                 body = `<div class="text-center space-y-3"><div class="text-4xl font-extrabold">${title}</div>
                     <div class="text-slate-600 font-semibold">Та ${me.c} / ${total} (${(me.t / 1000).toFixed(1)} сек) · ${esc(oppName)} ${th.c} / ${total} (${(th.t / 1000).toFixed(1)} сек)</div>
-                    <p class="text-xs text-slate-400">Оноо тэнцвэл хугацаа бага нь хожно.</p></div>`;
+                    ${why}<p class="text-xs text-slate-400">Оноо тэнцвэл хугацаа бага нь хожно.</p></div>`;
             } else body = `<div class="text-center space-y-2"><div class="text-4xl">⏳</div><div class="font-bold text-slate-700">Та дуусгалаа. ${esc(oppName)}-ийг хүлээж байна…</div><div class="text-sm text-slate-500">Таны оноо: ${tally(mine).c} / ${total}</div></div>`;
             root.innerHTML = back + hud + `<div class="bg-white rounded-3xl border border-slate-100 shadow-xl p-8">${body}</div>`;
             return;
@@ -6056,6 +6126,18 @@
             else if (i === k) b.className = 'p-5 rounded-2xl border-2 bg-rose-500 text-white border-rose-600 font-bold text-lg';
         });
         recordAnswer(ok, ms);
+    }
+    // Цонх 2 дахь удаагаа сольсон: үлдсэн асуулт буруу, тал хожигдсон
+    function battleLoseByLeave(id, side) {
+        const d = B.docs[id];
+        if (!d) return;
+        const arr = (d[keyOf(side)] || []).slice();
+        while (arr.length < d.qs.length) arr.push('0:0');
+        const S = side.toUpperCase();
+        d[keyOf(side)] = arr; d[doneKey(side)] = 1; d['lost' + S] = 1;
+        bdoc(id).update({ [keyOf(side)]: arr, [doneKey(side)]: 1, ['lost' + S]: 1 }).catch(() => {});
+        if (userData && userData.now && userData.now.k === 'b') setNow(null);
+        if (B.play && B.play.id === id) renderPlay();
     }
     function battleForfeit() {
         const p = B.play;
