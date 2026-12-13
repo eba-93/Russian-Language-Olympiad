@@ -2906,7 +2906,21 @@
             recordAttempt(q.id, isCorrect);
             saveStats();
             updateScoreDisplay();
+
+            // Сонгох асуултад «следующий» дарах шаардлагагүй: хариултыг харуулсны дараа автоматаар шилжинэ
+            const isChoice = document.getElementById('text-input-container').classList.contains('hidden');
+            const nextBtn = document.getElementById('btn-next-question');
+            nextBtn.classList.toggle('hidden', isChoice);
+            clearTimeout(autoNextTimer);
+            if (isChoice) {
+                const idx = currentQuestionIndex, qs = quizQuestions;
+                autoNextTimer = setTimeout(() => {
+                    const scr = document.getElementById('screen-quiz');
+                    if (qs === quizQuestions && idx === currentQuestionIndex && answered && scr && !scr.classList.contains('hidden')) nextQuestion();
+                }, isCorrect ? 900 : 2000);
+            }
         }
+        let autoNextTimer = null;
 
         // Оноог орос хэлний тооны нэрийн дагуу харуулах: 1 балл, 2-4 балла, 5+ баллов
         function scoreWord(n) {
