@@ -518,7 +518,9 @@
                 </div>
             </div>
 
-            <div class="bg-white p-8 sm:p-12 rounded-3xl border border-slate-100 shadow-xl text-center space-y-8">
+            <div class="bg-white p-8 sm:p-12 rounded-3xl border border-slate-100 shadow-xl text-center space-y-8" style="position:relative">
+                <!-- Сонгох асуултын зөв / буруу тэмдэг (картын дээд талд) -->
+                <div id="answer-mark" class="hidden" style="position:absolute;top:-28px;left:50%;transform:translateX(-50%);width:56px;height:56px;border-radius:9999px;display:flex;align-items:center;justify-content:center;font-size:30px;font-weight:900;color:#fff;border:4px solid #fff;box-shadow:0 6px 18px rgba(15,23,42,.25);z-index:5;margin:0"></div>
                 <div id="question-prompt-container">
                     <span id="prompt-badge" class="bg-indigo-50 text-indigo-600 text-xs sm:text-sm px-4 py-1.5 rounded-full font-bold uppercase tracking-wider">Орос үг</span>
                     <h2 id="question-target" class="text-4xl sm:text-5xl font-extrabold text-slate-900 mt-4 font-comfortaa">---</h2>
@@ -2323,6 +2325,7 @@
             const feedbackBox = document.getElementById('feedback-box');
 
             feedbackBox.classList.add('hidden');
+            document.getElementById('answer-mark').classList.add('hidden');
             optionsContainer.classList.add('hidden');
             textInputContainer.classList.add('hidden');
             svgImageContainer.classList.add('hidden');
@@ -2579,6 +2582,7 @@
                 const btn = document.createElement('button');
                 btn.className = "p-5 rounded-2xl border-2 border-slate-100 bg-slate-50/50 hover:bg-indigo-50/50 hover:border-indigo-300 font-bold text-slate-700 transition text-lg btn-bounce shadow-sm text-center";
                 btn.textContent = targetType === 'mn' ? opt.mn : opt.accent;
+                if (isSameAnswer(opt, correctItem)) btn.dataset.ok = '1';
                 btn.onclick = () => checkMultipleChoiceAnswer(opt, correctItem, btn);
                 optionsContainer.appendChild(btn);
             });
@@ -2593,6 +2597,7 @@
                 const btn = document.createElement('button');
                 btn.className = "p-5 rounded-2xl border-2 border-slate-100 bg-slate-50/50 hover:bg-indigo-50/50 hover:border-indigo-300 font-bold text-slate-700 transition text-lg btn-bounce shadow-sm text-center";
                 btn.textContent = label;
+                if (label === genderLabels[correctItem.gender]) btn.dataset.ok = '1';
                 btn.onclick = () => checkGenderAnswer(label, correctItem, btn);
                 optionsContainer.appendChild(btn);
             });
@@ -2911,6 +2916,20 @@
             const isChoice = document.getElementById('text-input-container').classList.contains('hidden');
             const nextBtn = document.getElementById('btn-next-question');
             nextBtn.classList.toggle('hidden', isChoice);
+            if (isChoice) {
+                // Зөв/буруу-г доор бичихгүй, картын дээд талд тэмдгээр харуулна
+                feedbackBox.classList.add('hidden');
+                const mark = document.getElementById('answer-mark');
+                const exam = examCtx && examCtx.kind === 'main';
+                mark.textContent = exam ? '📝' : isCorrect ? '✓' : '✕';
+                mark.style.background = exam ? '#64748b' : isCorrect ? '#10b981' : '#f43f5e';
+                mark.classList.remove('hidden');
+                // Буруу бол зөв хариултыг ногооноор тодруулна (шалгалтын үед биш)
+                if (!isCorrect && !exam) document.querySelectorAll('#options-container button[data-ok="1"]').forEach(b => {
+                    b.classList.remove('bg-slate-50/50', 'border-slate-100');
+                    b.classList.add('bg-emerald-500', 'text-white', 'border-emerald-600');
+                });
+            }
             clearTimeout(autoNextTimer);
             if (isChoice) {
                 const idx = currentQuestionIndex, qs = quizQuestions;
