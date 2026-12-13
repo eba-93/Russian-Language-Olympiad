@@ -520,7 +520,7 @@
 
             <div class="bg-white p-8 sm:p-12 rounded-3xl border border-slate-100 shadow-xl text-center space-y-8" style="position:relative">
                 <!-- Сонгох асуултын зөв / буруу тэмдэг (картын дээд талд) -->
-                <div id="answer-mark" class="hidden" style="position:absolute;top:-28px;left:50%;transform:translateX(-50%);width:56px;height:56px;border-radius:9999px;display:flex;align-items:center;justify-content:center;font-size:30px;font-weight:900;color:#fff;border:4px solid #fff;box-shadow:0 6px 18px rgba(15,23,42,.25);z-index:5;margin:0"></div>
+                <div id="answer-mark" style="position:absolute;top:-28px;left:50%;transform:translateX(-50%);width:56px;height:56px;border-radius:9999px;display:none;align-items:center;justify-content:center;font-size:30px;font-weight:900;color:#fff;border:4px solid #fff;box-shadow:0 6px 18px rgba(15,23,42,.25);z-index:5;margin:0"></div>
                 <div id="question-prompt-container">
                     <span id="prompt-badge" class="bg-indigo-50 text-indigo-600 text-xs sm:text-sm px-4 py-1.5 rounded-full font-bold uppercase tracking-wider">Орос үг</span>
                     <h2 id="question-target" class="text-4xl sm:text-5xl font-extrabold text-slate-900 mt-4 font-comfortaa">---</h2>
@@ -2325,7 +2325,7 @@
             const feedbackBox = document.getElementById('feedback-box');
 
             feedbackBox.classList.add('hidden');
-            document.getElementById('answer-mark').classList.add('hidden');
+            document.getElementById('answer-mark').style.display = 'none';
             document.getElementById('user-text-input').style.borderColor = '';
             optionsContainer.classList.add('hidden');
             textInputContainer.classList.add('hidden');
@@ -2922,7 +2922,7 @@
             const exam = examCtx && examCtx.kind === 'main';
             mark.textContent = exam ? '📝' : isCorrect ? '✓' : '✕';
             mark.style.background = exam ? '#64748b' : isCorrect ? '#10b981' : '#f43f5e';
-            mark.classList.remove('hidden');
+            mark.style.display = 'flex';
             feedbackIcon.style.display = 'none';
             feedbackText.style.display = 'none';
             if (!isChoice) {
