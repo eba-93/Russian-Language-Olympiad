@@ -2326,6 +2326,7 @@
 
             feedbackBox.classList.add('hidden');
             document.getElementById('answer-mark').classList.add('hidden');
+            document.getElementById('user-text-input').style.borderColor = '';
             optionsContainer.classList.add('hidden');
             textInputContainer.classList.add('hidden');
             svgImageContainer.classList.add('hidden');
@@ -2916,14 +2917,22 @@
             const isChoice = document.getElementById('text-input-container').classList.contains('hidden');
             const nextBtn = document.getElementById('btn-next-question');
             nextBtn.classList.toggle('hidden', isChoice);
+            // Зөв/буруу-г бичгээр биш, картын дээд талд тэмдгээр харуулна (сонгох ба бичих дасгалд)
+            const mark = document.getElementById('answer-mark');
+            const exam = examCtx && examCtx.kind === 'main';
+            mark.textContent = exam ? '📝' : isCorrect ? '✓' : '✕';
+            mark.style.background = exam ? '#64748b' : isCorrect ? '#10b981' : '#f43f5e';
+            mark.classList.remove('hidden');
+            feedbackIcon.style.display = 'none';
+            feedbackText.style.display = 'none';
+            if (!isChoice) {
+                // Бичих дасгал: оруулсан хариултын хүрээг ногоон / улаан болгож, доор зөв хариулт ба «следующий» үлдэнэ
+                const inp = document.getElementById('user-text-input');
+                if (!exam) inp.style.borderColor = isCorrect ? '#10b981' : '#f43f5e';
+                if (exam) feedbackDetail.textContent = 'Хариулт бүртгэгдлээ';
+            }
             if (isChoice) {
-                // Зөв/буруу-г доор бичихгүй, картын дээд талд тэмдгээр харуулна
                 feedbackBox.classList.add('hidden');
-                const mark = document.getElementById('answer-mark');
-                const exam = examCtx && examCtx.kind === 'main';
-                mark.textContent = exam ? '📝' : isCorrect ? '✓' : '✕';
-                mark.style.background = exam ? '#64748b' : isCorrect ? '#10b981' : '#f43f5e';
-                mark.classList.remove('hidden');
                 // Буруу бол зөв хариултыг ногооноор тодруулна (шалгалтын үед биш)
                 if (!isCorrect && !exam) document.querySelectorAll('#options-container button[data-ok="1"]').forEach(b => {
                     b.classList.remove('bg-slate-50/50', 'border-slate-100');
