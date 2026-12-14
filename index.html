@@ -769,6 +769,11 @@
                     <p class="text-slate-500 text-base font-bold mt-2">о ком? о чём?</p>
                     <p class="text-slate-400 text-xs font-semibold mt-3">30 дасгал: 10 м.р. · ср.р. + 10 ж.р. + 10 олон тоо</p>
                 </div>
+                <div onclick="showScreen('case-learn')" class="bg-amber-50 p-6 rounded-2xl border border-amber-200 pixar-card cursor-pointer text-center">
+                    <h3 class="font-bold text-amber-800 text-xl">📖 Суръя</h3>
+                    <p class="text-amber-700 text-base font-bold mt-2">Угтвар үг · үйл үг</p>
+                    <p class="text-amber-600/80 text-xs font-semibold mt-3">Падеж бүрийн угтвар үг (монгол орчуулгатай) ба тухайн падежийг шаарддаг үйл үгс</p>
+                </div>
             </div>
 
             <div class="bg-white rounded-3xl border border-slate-100 shadow-md overflow-hidden">
@@ -899,6 +904,56 @@
                             <tr><td class="p-4 font-bold text-slate-700">Тэмдэг нэр: эм род</td><td class="p-4 font-extrabold text-rose-700">-ой / -ей</td><td class="p-4 text-slate-600">но́вая → но́вой, хоро́шая → хоро́шей</td></tr>
                             <tr><td class="p-4 font-bold text-slate-700">Тэмдэг нэр: олон тоо</td><td class="p-4 font-extrabold text-rose-700">-ых / -их</td><td class="p-4 text-slate-600">но́вые → но́вых, хоро́шие → хоро́ших</td></tr>
                         </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- ПАДЕЖИ: СУРЪЯ -->
+        <div id="screen-case-learn" class="hidden space-y-6">
+            <div class="flex justify-between items-center gap-3">
+                <div>
+                    <h2 class="text-3xl font-extrabold text-slate-900 font-comfortaa">📖 Суръя</h2>
+                    <p class="text-sm text-slate-500 mt-1">Падежаа сонгоод угтвар үг, үйл үгсийг судлаарай</p>
+                </div>
+                <button onclick="showScreen('padezhi')" class="bg-white border border-slate-200 text-slate-600 px-5 py-2.5 rounded-xl text-sm font-bold hover:bg-slate-50 transition">&larr; Буцах</button>
+            </div>
+
+            <div id="case-learn-chips" class="flex flex-wrap gap-2"></div>
+
+            <div class="bg-white rounded-3xl border border-slate-100 shadow-md overflow-hidden">
+                <div class="p-6 bg-slate-50/50 border-b border-slate-100">
+                    <h3 id="case-learn-prep-title" class="font-bold text-slate-800 text-lg">Угтвар үгс</h3>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-sm">
+                        <thead class="bg-slate-100/70 text-slate-500 uppercase text-xs">
+                            <tr>
+                                <th class="p-4">Предлог</th>
+                                <th class="p-4">Монгол орчуулга</th>
+                                <th class="p-4">Пример</th>
+                            </tr>
+                        </thead>
+                        <tbody id="case-learn-prep-body" class="divide-y divide-slate-100"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-3xl border border-slate-100 shadow-md overflow-hidden">
+                <div class="p-6 bg-slate-50/50 border-b border-slate-100">
+                    <h3 id="case-learn-verb-title" class="font-bold text-slate-800 text-lg">Үйл үгс</h3>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-sm">
+                        <thead class="bg-slate-100/70 text-slate-500 uppercase text-xs">
+                            <tr>
+                                <th class="p-4">Глагол</th>
+                                <th class="p-4">Управление</th>
+                                <th class="p-4">Монгол орчуулга</th>
+                                <th class="p-4">Пример</th>
+                            </tr>
+                        </thead>
+                        <tbody id="case-learn-verb-body" class="divide-y divide-slate-100"></tbody>
                     </table>
                 </div>
             </div>
@@ -2190,6 +2245,7 @@
             else if (screenId === 'stats') renderStatsScreen();
             else if (screenId === 'error-menu') renderErrorMenuScreen();
             else if (screenId === 'verbs') renderVerbsScreen();
+            else if (screenId === 'case-learn') renderCaseLearn();
             else if (screenId === 'vocab') renderVocab();
             else if (screenId === 'exams') renderExamsScreen();
             else if (screenId === 'exam-admin') renderExamAdmin();
@@ -2542,6 +2598,88 @@
             if (currentQuizMode === 93) detail = `${q.accent} + ${q.task.q} → ${answer}  ·  ${ex}`;
             else detail = `${q.task.form} — ${q.mn}`;
             showFeedback(isCorrect, q, isCorrect ? detail : `Зөв хариулт: ${detail}`);
+        }
+
+        // ---------- Падежи → «Суръя»: угтвар үг + үйл үг ----------
+        // Үйл үгсийг «Глаголы» хэсгийн сангаас (verbs) управлениеор нь шүүж авна
+        const CASE_LEARN = [
+            { key: "Род", name: "Родительный падеж", short: "Р.п", ask: "кого? чего?", preps: [
+                ["без", "-гүй, -гүйгээр", "чай <b>без</b> сахара"],
+                ["у", "-д (дэргэд); -д байх (эзэмшил)", "<b>у</b> брата есть машина"],
+                ["из", "-аас (дотроос нь)", "приехал <b>из</b> Москвы"],
+                ["с / со", "-аас (гадаргуу, газраас)", "пришёл <b>с</b> работы"],
+                ["от", "-аас (хүнээс); -аас холдох", "письмо <b>от</b> мамы"],
+                ["до", "хүртэл", "дойти <b>до</b> парка"],
+                ["для", "-д зориулж, -ын төлөө", "подарок <b>для</b> друга"],
+                ["около", "ойролцоо, дэргэд", "<b>около</b> дома"],
+                ["после", "-ын дараа", "<b>после</b> урока"],
+                ["кроме", "-аас бусад", "все, <b>кроме</b> меня"],
+                ["вокруг", "эргэн тойронд", "<b>вокруг</b> озера"],
+                ["напротив", "эсрэг талд", "<b>напротив</b> банка"],
+                ["мимо", "хажуугаар нь (өнгөрөх)", "пройти <b>мимо</b> магазина"],
+                ["из-за", "-ын улмаас; ард нь (-аас)", "<b>из-за</b> дождя"]
+            ] },
+            { key: "Дат", name: "Дательный падеж", short: "Д.п", ask: "кому? чему?", preps: [
+                ["к / ко", "руу, -д (хүн рүү, зүйл рүү ойртох)", "идти <b>к</b> врачу"],
+                ["по", "дагуу, -аар (гудамжаар); -ын (хичээлийн)", "гулять <b>по</b> улице, экзамен <b>по</b> физике"],
+                ["благодаря", "-ын ачаар", "<b>благодаря</b> другу"],
+                ["согласно", "-ын дагуу (журмын)", "<b>согласно</b> правилу"]
+            ] },
+            { key: "Вин", name: "Винительный падеж", short: "В.п", ask: "кого? что?", preps: [
+                ["в / во", "руу (дотогш нь)", "идти <b>в</b> школу"],
+                ["на", "руу (дээр нь); -д (арга хэмжээнд)", "пойти <b>на</b> концерт"],
+                ["за", "-ын төлөө; -д (хугацаанд)", "спасибо <b>за</b> помощь"],
+                ["через", "дамжин; -ын дараа", "<b>через</b> неделю"],
+                ["про", "тухай (ярианы)", "фильм <b>про</b> собаку"],
+                ["под", "доор нь (руу)", "положить <b>под</b> стол"],
+                ["сквозь", "нэвт, дундуур нь", "<b>сквозь</b> окно"]
+            ] },
+            { key: "Твор", name: "Творительный падеж", short: "Т.п", ask: "кем? чем?", preps: [
+                ["с / со", "-тай хамт", "гулять <b>с</b> другом"],
+                ["за", "ард нь, цаана; -аар (авахаар)", "<b>за</b> домом; пойти <b>за</b> хлебом"],
+                ["над", "дээр, дээгүүр; -ын талаар (бодох)", "<b>над</b> столом; думать <b>над</b> задачей"],
+                ["под", "доор (байх)", "<b>под</b> кроватью"],
+                ["перед", "өмнө (нь)", "<b>перед</b> школой"],
+                ["между", "хооронд", "<b>между</b> домом и парком"],
+                ["рядом с", "хажууд", "<b>рядом с</b> парком"]
+            ] },
+            { key: "Пред", name: "Предложный падеж", short: "П.п", ask: "о ком? о чём?", preps: [
+                ["в / во", "-д (дотор нь)", "жить <b>в</b> городе"],
+                ["на", "-д (дээр нь); -аар (унаагаар); хэлээр", "<b>на</b> столе; ехать <b>на</b> автобусе"],
+                ["о / об / обо", "тухай", "думать <b>о</b> маме, <b>об</b> отце"],
+                ["при", "-ын үед; дэргэд, харьяа", "<b>при</b> университете"]
+            ] }
+        ];
+        let caseLearnIdx = 0;
+        function setCaseLearn(i) {
+            caseLearnIdx = i;
+            renderCaseLearn();
+        }
+        function renderCaseLearn() {
+            const c = CASE_LEARN[caseLearnIdx];
+            const pats = v => (v.pats || []).filter(p => p[2] === c.key);
+            const list = verbs.filter(v => pats(v).length);
+            document.getElementById('case-learn-chips').innerHTML = CASE_LEARN.map((x, i) => {
+                const cls = i === caseLearnIdx
+                    ? 'bg-indigo-600 text-white border-indigo-600 shadow-md'
+                    : 'bg-white text-slate-600 border-slate-200 hover:bg-indigo-50';
+                return `<button onclick="setCaseLearn(${i})" class="px-4 py-2 rounded-full border text-sm font-bold transition ${cls}">${x.name} <span class="opacity-70">(${x.ask})</span></button>`;
+            }).join('');
+            document.getElementById('case-learn-prep-title').textContent = `${c.name} (${c.ask}): угтвар үгс`;
+            document.getElementById('case-learn-prep-body').innerHTML = c.preps.map(p => `
+                <tr class="hover:bg-slate-50/80 transition align-top">
+                    <td class="p-4 font-extrabold text-indigo-600 font-comfortaa whitespace-nowrap">${p[0]}</td>
+                    <td class="p-4 font-semibold text-slate-700">${p[1]}</td>
+                    <td class="p-4 text-slate-600">${p[2]}</td>
+                </tr>`).join('');
+            document.getElementById('case-learn-verb-title').textContent = `${c.short} асуултыг шаарддаг үйл үгс (${list.length})`;
+            document.getElementById('case-learn-verb-body').innerHTML = list.map(v => `
+                <tr class="hover:bg-slate-50/80 transition align-top">
+                    <td class="p-4 font-bold text-indigo-600 font-comfortaa whitespace-nowrap">${v.accent}</td>
+                    <td class="p-4 text-slate-700">${pats(v).map(p => `<div><span class="font-bold">${p[0]}</span> <span class="text-slate-500">(${p[1]})</span></div>`).join('')}</td>
+                    <td class="p-4 font-semibold text-slate-700">${v.mn}</td>
+                    <td class="p-4 text-slate-600">${v.ex[0][0].replace('___', '<b>' + v.ex[0][1] + '</b>')}</td>
+                </tr>`).join('');
         }
 
         function setVerbGroup(g) {
@@ -3461,7 +3599,7 @@
         // appSec: апп нээлттэй, сурагч сүүлийн 3 минутад идэвхтэй байсан хугацаа (сек)
         // now: яг одоо хийж буй дасгал { k, label, i, n, t } · ping: сүүлийн дохио · hid: өөр цонх руу шилжсэн
         const IDLE_MS = 3 * 60000, PING_MS = 20000, ONLINE_MS = 75000;
-        const SCREEN_MN = { home: 'Нүүр хуудас', stats: 'Миний статистик', verbs: 'Үйл үгийн цэс', padezhi: 'Падежийн цэс', vocab: 'Учим слова үзэж байна',
+        const SCREEN_MN = { home: 'Нүүр хуудас', stats: 'Миний статистик', verbs: 'Үйл үгийн цэс', padezhi: 'Падежийн цэс', 'case-learn': 'Падеж: Суръя', vocab: 'Учим слова үзэж байна',
             exams: 'Шалгалтын цэс', 'error-menu': 'Алдааны цэс', result: 'Дасгалын үр дүн харж байна', quiz: 'Дасгал', battle: 'Тулааны цэс', 'battle-play': 'Тулаан' };
         var curScreen = 'home', lastInput = Date.now(), lastTick = Date.now();   // var: showScreen эрт дуудагдахад алдаа гаргахгүй
         ['pointerdown', 'keydown', 'touchstart', 'scroll', 'mousemove'].forEach(ev => document.addEventListener(ev, () => { lastInput = Date.now(); }, { passive: true }));
