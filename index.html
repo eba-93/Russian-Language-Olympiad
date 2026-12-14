@@ -3197,10 +3197,42 @@
                 }
                 return true;
             },
+            // ===== Түүхийн архив: үндсэн баримтаас илүүдсэн хуучин сесс, нэвтрэлтийг сар бүрийн тусдаа баримтад хадгална =====
+            // students/hist-<имэйл>-<YYYY-MM> { bType:'hist', email, month, sessions:[], logins:[] } — нэг ч мэдээлэл устахгүй
+            async archive(email, month, key, items) {
+                const id = 'hist-' + email + '-' + month;
+                const packed = key === 'sessions' ? this.pack({ sessions: items }).sessions : items.slice();
+                if (this.mode === 'cloud') {
+                    try {
+                        await this.db.collection('students').doc(id).set({ bType: 'hist', email, month, [key]: firebase.firestore.FieldValue.arrayUnion(...packed) }, { merge: true });
+                        return true;
+                    } catch (e) { console.warn('Архивлах алдаа:', e); return false; }
+                }
+                try {
+                    const h = JSON.parse(localStorage.getItem('ru_' + id)) || { sessions: [], logins: [] };
+                    h[key] = (h[key] || []).concat(items);
+                    localStorage.setItem('ru_' + id, JSON.stringify(h));
+                    return true;
+                } catch (e) { return false; }
+            },
+            async getHist(email, month) {
+                const id = 'hist-' + email + '-' + month;
+                if (this.mode === 'cloud') {
+                    try { const d = await this.db.collection('students').doc(id).get(); return d.exists ? this.unpack(d.data()) : { sessions: [], logins: [] }; }
+                    catch (e) { console.warn(e); return null; }
+                }
+                try { return JSON.parse(localStorage.getItem('ru_' + id)) || { sessions: [], logins: [] }; } catch (e) { return { sessions: [], logins: [] }; }
+            },
             async getAll() {
                 const out = {};
                 if (this.mode === 'cloud') {
-                    try { (await this.db.collection('students').get()).forEach(d => { out[d.id] = this.unpack(d.data()); }); return out; }
+                    // Зөвхөн сурагчдын баримтыг татна (тулаан, даалгавар, түүхийн архивыг биш)
+                    try {
+                        const studs = ROSTER.filter(r => r.role === 'student');
+                        const docs = await Promise.all(studs.map(r => this.db.collection('students').doc(r.email).get().catch(() => null)));
+                        docs.forEach((d, i) => { if (d && d.exists) out[studs[i].email] = this.unpack(d.data()); });
+                        return out;
+                    }
                     catch (e) { console.warn(e); }
                 }
                 ROSTER.filter(r => r.role === 'student').forEach(r => { const d = this.localGet(r.email); if (d) out[r.email] = d; });
@@ -3208,6 +3240,24 @@
             }
         };
 
+        // Үндсэн баримтад сүүлийн 250–300 бичлэг үлдэж, хуучныг нь сарын архив руу зөөнө (архивлаж чадаагүй бол устгахгүй)
+        const monthKey = ts => { const d = new Date(ts); return d.getFullYear() + '-' + pad2(d.getMonth() + 1); };
+        const archiving = {};
+        function archiveOverflow(key) {
+            const arr = userData && userData[key];
+            if (!arr || arr.length <= 300 || archiving[key]) return;
+            const old = arr.slice(0, arr.length - 250), email = userData.email;
+            const byMonth = {};
+            old.forEach(x => { const m = monthKey(key === 'logins' ? x : x.t); (byMonth[m] = byMonth[m] || []).push(x); });
+            archiving[key] = true;
+            Promise.all(Object.keys(byMonth).map(m => Backend.archive(email, m, key, byMonth[m]))).then(oks => {
+                archiving[key] = false;
+                if (!oks.every(Boolean) || !userData || userData.email !== email) return;
+                const gone = new Set(old);
+                userData[key] = userData[key].filter(x => !gone.has(x));
+                persistSoon();
+            });
+        }
         let persistTimer = null;
         function persistSoon() {
             if (!userData) return;
@@ -3247,7 +3297,7 @@
                 userData = Object.assign({ email: user.email, name: user.name, firstLogin: Date.now(), logins: [], stats: {}, sessions: [] }, saved || {});
                 userData.name = user.name;
                 userData.logins.push(Date.now());
-                if (userData.logins.length > 300) userData.logins = userData.logins.slice(-300);
+                archiveOverflow('logins'); archiveOverflow('sessions');
                 userData.lastLogin = Date.now();
                 userData.lastActive = Date.now();
                 userData.firstLogin = firstSeen(userData) || userData.firstLogin;
@@ -3337,7 +3387,7 @@
                 c: s.a.reduce((x, r) => x + r[1], 0),
                 n: s.a.length, tot: s.total, done: completed ? 1 : 0, a: s.a
             });
-            if (userData.sessions.length > 300) userData.sessions = userData.sessions.slice(-300);
+            archiveOverflow('sessions');
             userData.lastActive = Date.now();
             persistSoon();
         }
@@ -3659,9 +3709,14 @@
             const t1 = nextDayStart(t0), inDay = t => t >= t0 && t < t1;
             const out = { logins: [], sec: 0, acts: [], answers: 0, correct: 0, last: 0 };
             if (!d) return out;
-            out.logins = (d.logins || []).filter(inDay).sort((a, b) => a - b);
+            // Архивласан (хуучин) түүхийг нэмж нийлүүлнэ
+            const h = histCache[d.email + '|' + monthKey(t0)] || {};
+            const logins = [...new Set((d.logins || []).concat(h.logins || []))];
+            const seen = new Set(), sessions = [];
+            (d.sessions || []).concat(h.sessions || []).forEach(se => { const k = se.t + '|' + se.m; if (!seen.has(k)) { seen.add(k); sessions.push(se); } });
+            out.logins = logins.filter(inDay).sort((a, b) => a - b);
             out.sec = (d.appDays || {})[dayKey(t0)] || 0;
-            (d.sessions || []).filter(se => inDay(se.t)).forEach(se => {
+            sessions.filter(se => inDay(se.t)).forEach(se => {
                 out.acts.push({ t: se.t, name: MODE_NAMES[se.m] || String(se.m), sec: se.sec || 0, c: se.c || 0, n: se.n || 0, tot: se.tot || se.n || 0, done: !!se.done });
                 out.answers += se.n || 0; out.correct += se.c || 0;
             });
@@ -3698,7 +3753,21 @@
             viewDay = s.getTime() >= dayStartOf(Date.now()) ? 0 : s.getTime();
             drawTeacher();
         }
+        // Багшийн сонгосон сарын архивыг сурагч бүрээр ачаална
+        const histCache = {};
+        let histLoading = '';
+        function ensureHist(students, t0) {
+            const m = monthKey(t0);
+            const need = students.filter(st => !histCache[st.email + '|' + m]);
+            if (!need.length || histLoading === m) return;
+            histLoading = m;
+            Promise.all(need.map(st => Backend.getHist(st.email, m).then(h => { if (h) histCache[st.email + '|' + m] = h; }))).then(() => {
+                histLoading = '';
+                if (teacherView === 'today' && monthKey(viewDayStart()) === m) drawTeacher();
+            });
+        }
         function drawToday(root, students) {
+            ensureHist(students, viewDayStart());
             const rows = students.map(st => ({ st, s: summarize(teacherCache[st.email]), t: todayOf(teacherCache[st.email]) }))
                 .sort((a, b) => b.t.sec - a.t.sec || b.t.acts.length - a.t.acts.length || a.st.name.localeCompare(b.st.name));
             const act = rows.filter(r => r.t.active), idle = rows.filter(r => !r.t.active);
