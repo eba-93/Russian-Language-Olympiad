@@ -1459,7 +1459,18 @@
             62: "Ученики идут из {}.",
         };
         // Тэмдэг нэрийн Р.п: эр/дунд → -ого/-его, эм → -ой/-ей
+        // Зөөлөн үндэстэй тэмдэг нэр (-ний: синий, последний, средний, летний...) — тусгай төгсгөл
+        const isSoftAdj = adj => /ний$/.test(adj.word);
+        const SOFT_ADJ_END = {
+            gen: { m: 'его', n: 'его', f: 'ей', pl: 'их' },
+            dat: { m: 'ему', n: 'ему', f: 'ей', pl: 'им' },
+            acc: { m: 'ий', n: 'ее', f: 'юю', pl: 'ие' },
+            ins: { m: 'им', n: 'им', f: 'ей', pl: 'ими' },
+            prep: { m: 'ем', n: 'ем', f: 'ей', pl: 'их' }
+        };
+        const softAdj = (adj, c, key) => adj.accent.slice(0, -2) + SOFT_ADJ_END[c][key];
         function genitiveAdjective(adj, key) {
+            if (isSoftAdj(adj)) return softAdj(adj, 'gen', key);
             const soft = /[жшщч]ий$/.test(adj.word);
             const end = key === 'f' ? (soft ? "ей" : "ой") : (soft ? "его" : "ого");
             if (adj.accent.endsWith("о́й")) return adj.accent.slice(0, -3) + (key === 'f' ? "о́й" : "о́го");
@@ -1575,6 +1586,7 @@
         }
         // Тэмдэг нэрийн Р.п олон тоо: -ых / -их
         function genitivePluralAdjective(adj) {
+            if (isSoftAdj(adj)) return softAdj(adj, 'gen', 'pl');
             const i = /[гкхжшщч](ий|ой)$/.test(adj.word);
             if (adj.accent.endsWith("о́й")) return adj.accent.slice(0, -3) + (i ? "и́х" : "ы́х");
             return adj.accent.slice(0, -2) + (i ? "их" : "ых");
@@ -1729,6 +1741,7 @@
         }
         // Тэмдэг нэрийн Д.п: эр/дунд → -ому/-ему, эм → -ой/-ей, олон → -ым/-им
         function dativeAdjective(adj, key) {
+            if (isSoftAdj(adj)) return softAdj(adj, 'dat', key);
             if (key === 'pl') {
                 const i = /[гкхжшщч](ий|ой)$/.test(adj.word);
                 if (adj.accent.endsWith("о́й")) return adj.accent.slice(0, -3) + (i ? "и́м" : "ы́м");
@@ -1817,6 +1830,7 @@
         function accusativeAdjective(adj, key, noun) {
             if (noun && noun.anim && key === 'm') return genitiveAdjective(adj, 'm');
             if (noun && noun.anim && key === 'pl') return genitivePluralAdjective(adj);
+            if (isSoftAdj(adj)) return softAdj(adj, 'acc', key);
             if (key === 'f') return adjEnding(adj, "ую");
             if (key === 'n') return adjEnding(adj, "Oе");
             if (key === 'pl') return adjEnding(adj, "Yе");
@@ -1906,6 +1920,7 @@
         }
         // Тэмдэг нэрийн Т.п: эр/дунд → -ым/-им, эм → -ой/-ей, олон → -ыми/-ими
         function instrumentalAdjective(adj, key) {
+            if (isSoftAdj(adj)) return softAdj(adj, 'ins', key);
             if (key === 'f') return adjEnding(adj, "Oй");
             if (key === 'pl') return adjEnding(adj, "Yми");
             return adjEnding(adj, "Yм");
@@ -1990,6 +2005,7 @@
         }
         // Тэмдэг нэрийн П.п: эр/дунд → -ом/-ем, эм → -ой/-ей, олон → -ых/-их
         function prepositionalAdjective(adj, key) {
+            if (isSoftAdj(adj)) return softAdj(adj, 'prep', key);
             if (key === 'f') return adjEnding(adj, "Oй");
             if (key === 'pl') return adjEnding(adj, "Yх");
             return adjEnding(adj, "Oм");
