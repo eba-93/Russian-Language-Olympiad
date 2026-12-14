@@ -921,6 +921,19 @@
 
             <div id="case-learn-chips" class="flex flex-wrap gap-2"></div>
 
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                <div onclick="startQuiz(161 + caseLearnIdx)" class="bg-white p-6 rounded-2xl border border-slate-100 pixar-card cursor-pointer text-center">
+                    <div class="h-14 rounded-2xl bg-amber-100 text-amber-700 flex items-center justify-center font-bold text-xl mb-4">✍️ ___ школу</div>
+                    <h3 class="font-bold text-slate-800 text-xl">Угтвар үгийн дасгал</h3>
+                    <p id="case-learn-quiz-sub" class="text-slate-500 text-sm mt-2">Сонгосон падежийн угтвар үгс</p>
+                </div>
+                <div onclick="startQuiz(160)" class="bg-white p-6 rounded-2xl border border-slate-100 pixar-card cursor-pointer text-center">
+                    <div class="h-14 rounded-2xl bg-cyan-100 text-cyan-700 flex items-center justify-center font-bold text-xl mb-4">🔀 Р.п · Д.п · В.п · Т.п · П.п</div>
+                    <h3 class="font-bold text-slate-800 text-xl">Бүх падеж холимог</h3>
+                    <p class="text-slate-500 text-sm mt-2">Угтвар үг → падеж, орчуулга → угтвар үг, нөхөх (20 тест)</p>
+                </div>
+            </div>
+
             <div class="bg-white rounded-3xl border border-slate-100 shadow-md overflow-hidden">
                 <div class="p-6 bg-slate-50/50 border-b border-slate-100">
                     <h3 id="case-learn-prep-title" class="font-bold text-slate-800 text-lg">Угтвар үгс</h3>
@@ -2278,6 +2291,15 @@
                 return;
             }
 
+            // «Суръя»: угтвар үгийн дасгал
+            if (PREP_QUIZ_MODES.includes(mode)) {
+                quizQuestions = buildPrepQuestions(mode);
+                showScreen('quiz');
+                beginSession(mode);
+                loadQuestion();
+                return;
+            }
+
             // Падежийн дасгалууд (30 асуулт)
             if (CASE_SETS[mode]) {
                 quizQuestions = buildCaseQuestions(mode);
@@ -2375,6 +2397,9 @@
                 92: "Глаголы: монгольский → русский",
                 93: "Управление глаголов",
                 94: "Вставьте глагол",
+                166: "Предлоги и падежи",
+                167: "Предлоги и падежи",
+                168: "Предлоги и падежи",
                 101: "Родительный падеж",
                 102: "Родительный падеж",
                 103: "Дательный падеж",
@@ -2406,7 +2431,7 @@
             document.getElementById('question-subtext').classList.remove('hidden');
             document.getElementById('user-text-input').placeholder = "Введите ответ здесь";
             // 9.4-д өгүүлбэр урт тул үсгийн хэмжээг бага зэрэг жижигсгэнэ
-            document.getElementById('question-target').className = (currentQuizMode === 94 || isPhraseMode(currentQuizMode))
+            document.getElementById('question-target').className = (currentQuizMode === 94 || isPrepQ(currentQuizMode) || isPhraseMode(currentQuizMode))
                 ? "text-2xl sm:text-4xl leading-snug font-extrabold text-slate-900 mt-4 font-comfortaa"
                 : "text-4xl sm:text-5xl font-extrabold text-slate-900 mt-4 font-comfortaa";
 
@@ -2454,6 +2479,8 @@
                 document.getElementById('question-target').textContent = q.accent;
                 document.getElementById('question-subtext').innerHTML = `Вопрос: <span class="text-slate-900 font-black text-2xl align-middle">${q.task.q}</span> — выберите падеж (и предлог)`;
                 setupVerbChoice(q);
+            } else if (isPrepQ(currentQuizMode)) {
+                setupPrepQuestion(q);
             } else if (currentQuizMode === 94) {
                 document.getElementById('prompt-badge').textContent = "Вставьте глагол";
                 document.getElementById('question-target').textContent = q.task.sentence;
@@ -2666,6 +2693,7 @@
                 return `<button onclick="setCaseLearn(${i})" class="px-4 py-2 rounded-full border text-sm font-bold transition ${cls}">${x.name} <span class="opacity-70">(${x.ask})</span></button>`;
             }).join('');
             document.getElementById('case-learn-prep-title').textContent = `${c.name} (${c.ask}): угтвар үгс`;
+            document.getElementById('case-learn-quiz-sub').textContent = `${c.name}: орчуулга → угтвар үг, нөхөх`;
             document.getElementById('case-learn-prep-body').innerHTML = c.preps.map(p => `
                 <tr class="hover:bg-slate-50/80 transition align-top">
                     <td class="p-4 font-extrabold text-indigo-600 font-comfortaa whitespace-nowrap">${p[0]}</td>
@@ -2680,6 +2708,110 @@
                     <td class="p-4 font-semibold text-slate-700">${v.mn}</td>
                     <td class="p-4 text-slate-600">${v.ex[0][0].replace('___', '<b>' + v.ex[0][1] + '</b>')}</td>
                 </tr>`).join('');
+        }
+
+        // ---------- «Суръя»: угтвар үгийн дасгал ----------
+        // 160: бүх падеж холимог, 161–165: нэг падеж. Асуултын төрөл: 166 угтвар → падеж, 167 орчуулга → угтвар, 168 нөхөх
+        const PREP_QUIZ_MODES = [160, 161, 162, 163, 164, 165];
+        const isPrepQ = m => m >= 166 && m <= 168;
+        const prepVariants = w => w.split('/').map(x => x.trim());
+        const stripB = h => h.replace(/<\/?b>/g, '');
+        const caseVariants = ci => new Set(CASE_LEARN[ci].preps.flatMap(p => prepVariants(p[0])));
+        // Хэд хэдэн падежид ордог угтвар үг (в, на, с, за, под ...)
+        const prepMultiCase = (ci, p) => prepVariants(p[0]).some(w => CASE_LEARN.some((c, j) => j !== ci && caseVariants(j).has(w)));
+        // Жишээнээс нэг угтвар үгтэй хэсгийг авч хоосон зай болгоно
+        function prepFillOf(p) {
+            const seg = p[2].split(/;\s*|,\s*/).find(x => x.includes('<b>'));
+            if (!seg) return null;
+            const m = seg.match(/<b>(.*?)<\/b>/);
+            return { sentence: seg.replace(/<b>.*?<\/b>/, '___'), answer: m[1], full: stripB(seg) };
+        }
+        function buildPrepQuestions(mode) {
+            const idxs = mode === 160 ? CASE_LEARN.map((c, i) => i) : [mode - 161];
+            const toCase = [], toPrep = [], fill = [];
+            idxs.forEach(ci => CASE_LEARN[ci].preps.forEach((p, pi) => {
+                const base = { id: `prep_${CASE_LEARN[ci].key}_${pi}`, _noStats: true, accent: p[0], mn: p[1], desc: CASE_LEARN[ci].name, task: { ci, pi } };
+                if (mode === 160 && !prepMultiCase(ci, p)) toCase.push({ ...base, _mode: 166 });
+                toPrep.push({ ...base, _mode: 167 });
+                const f = prepFillOf(p);
+                if (f) fill.push({ ...base, _mode: 168, task: { ci, pi, ...f } });
+            }));
+            const pools = [shuffle(toCase), shuffle(toPrep), shuffle(fill)];
+            const out = [];
+            while (out.length < 20 && pools.some(a => a.length)) {
+                pools.forEach(a => { if (a.length && out.length < 20) out.push(a.shift()); });
+            }
+            return shuffle(out);
+        }
+        function setupPrepQuestion(q) {
+            const t = q.task, c = CASE_LEARN[t.ci], p = c.preps[t.pi];
+            const target = document.getElementById('question-target');
+            const sub = document.getElementById('question-subtext');
+            let answer, labels;
+            if (currentQuizMode === 166) {
+                document.getElementById('prompt-badge').textContent = "Предлог → падеж";
+                target.textContent = p[0];
+                sub.textContent = "С каким падежом употребляется этот предлог?";
+                answer = c.name;
+                labels = CASE_LEARN.map(x => x.name);
+            } else if (currentQuizMode === 167) {
+                document.getElementById('prompt-badge').textContent = `Предлог · ${c.short}`;
+                target.textContent = p[1];
+                sub.textContent = `Выберите предлог (${c.name}, ${c.ask})`;
+                answer = p[0];
+                const mine = new Set(prepVariants(p[0]));
+                const d = [];
+                for (const x of shuffle(CASE_LEARN.flatMap(cc => cc.preps.map(pp => pp[0])))) {
+                    if (x === answer || d.includes(x) || prepVariants(x).some(w => mine.has(w))) continue;
+                    d.push(x);
+                    if (d.length === 3) break;
+                }
+                labels = shuffle([answer, ...d]);
+            } else {
+                document.getElementById('prompt-badge').textContent = "Вставьте предлог";
+                target.textContent = t.sentence;
+                sub.textContent = `Падеж: ${c.name} (${c.ask})`;
+                answer = t.answer;
+                // зөвхөн өөр падежийн угтвар үгс. Нэр үгийн хэлбэр давхцдаг падежуудыг хооронд нь хольдоггүй:
+                // Д.п ↔ П.п (маме, улице), Р.п ↔ В.п (дома, работы = олон тооны В.п)
+                const twin = { "Дат": "Пред", "Пред": "Дат", "Род": "Вин", "Вин": "Род" }[c.key];
+                const own = caseVariants(t.ci);
+                const d = [];
+                CASE_LEARN.forEach((cc, j) => { if (j !== t.ci && cc.key !== twin) cc.preps.forEach(pp => {
+                    const w = prepVariants(pp[0])[0];
+                    if (!prepVariants(pp[0]).some(v => own.has(v)) && !d.includes(w)) d.push(w);
+                }); });
+                labels = shuffle([answer, ...shuffle(d).slice(0, 3)]);
+            }
+            const box = document.getElementById('options-container');
+            box.classList.remove('hidden');
+            box.innerHTML = '';
+            labels.forEach(label => {
+                const btn = document.createElement('button');
+                btn.className = "p-5 rounded-2xl border-2 border-slate-100 bg-slate-50/50 hover:bg-indigo-50/50 hover:border-indigo-300 font-bold text-slate-700 transition text-lg btn-bounce shadow-sm text-center";
+                btn.textContent = label;
+                btn.onclick = () => checkPrepChoice(label, answer, btn);
+                box.appendChild(btn);
+            });
+        }
+        function checkPrepChoice(label, answer, clickedBtn) {
+            if (answered) return;
+            answered = true;
+            const q = quizQuestions[currentQuestionIndex];
+            const c = CASE_LEARN[q.task.ci], p = c.preps[q.task.pi];
+            const isCorrect = label === answer;
+            const buttons = document.getElementById('options-container').querySelectorAll('button');
+            buttons.forEach(btn => btn.disabled = true);
+            clickedBtn.classList.remove('bg-slate-50/50', 'border-slate-100');
+            clickedBtn.classList.add(...(isCorrect ? ['bg-emerald-500', 'text-white', 'border-emerald-600'] : ['bg-rose-500', 'text-white', 'border-rose-600']));
+            if (!isCorrect) buttons.forEach(btn => {
+                if (btn.textContent === answer) {
+                    btn.classList.remove('bg-slate-50/50', 'border-slate-100');
+                    btn.classList.add('bg-emerald-500', 'text-white', 'border-emerald-600');
+                }
+            });
+            const detail = `${p[0]} — ${p[1]} · ${c.short} (${c.ask}) · ${stripB(p[2])}`;
+            showFeedback(isCorrect, q, isCorrect ? detail : `Зөв хариулт: ${detail}`);
         }
 
         function setVerbGroup(g) {
@@ -3031,11 +3163,11 @@
 
             feedbackBox.classList.remove('hidden', 'bg-emerald-50', 'bg-rose-50', 'text-emerald-900', 'text-rose-900', 'border-emerald-200', 'border-rose-200');
 
-            if (!userStats[q.id]) userStats[q.id] = { correct: 0, wrong: 0 };
+            const st = q._noStats ? { correct: 0, wrong: 0 } : (userStats[q.id] || (userStats[q.id] = { correct: 0, wrong: 0 }));
 
             if (isCorrect) {
                 score += 1;
-                userStats[q.id].correct += 1;
+                st.correct += 1;
                 feedbackBox.classList.add('bg-emerald-50', 'text-emerald-900', 'border', 'border-emerald-200');
                 feedbackIcon.textContent = "🎉";
                 feedbackText.textContent = "Зөв байна!";
@@ -3043,7 +3175,7 @@
                     ? `${q.accent} — ${genderLabels[q.gender]}`
                     : `${q.accent} — ${q.mn} (${q.desc})`;
             } else {
-                userStats[q.id].wrong += 1;
+                st.wrong += 1;
                 feedbackBox.classList.add('bg-rose-50', 'text-rose-900', 'border', 'border-rose-200');
                 feedbackIcon.textContent = "❌";
                 feedbackText.textContent = "Буруу байна!";
@@ -3683,6 +3815,12 @@
             130: 'Винительный падеж',
             140: 'Творительный падеж',
             150: 'Предложный падеж',
+            160: 'Угтвар үг: бүх падеж',
+            161: 'Угтвар үг: Р.п',
+            162: 'Угтвар үг: Д.п',
+            163: 'Угтвар үг: В.п',
+            164: 'Угтвар үг: Т.п',
+            165: 'Угтвар үг: П.п',
             err: 'Алдаан дээр ажиллах'
         };
         const NOUN_TOPICS = {
@@ -6595,6 +6733,10 @@
         }
         if (CASE_SETS[mode]) {
             quizQuestions = buildCaseQuestions(mode);
+            showScreen('quiz'); beginSession(mode); loadQuestion(); return;
+        }
+        if (PREP_QUIZ_MODES.includes(mode)) {
+            quizQuestions = buildPrepQuestions(mode);
             showScreen('quiz'); beginSession(mode); loadQuestion(); return;
         }
         if (mode === 78) {
