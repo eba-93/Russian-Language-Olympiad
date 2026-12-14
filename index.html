@@ -744,27 +744,27 @@
             </div>
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
-                <div onclick="startQuiz(110)" class="bg-white p-6 rounded-2xl border border-slate-100 pixar-card cursor-pointer text-center">
+                <div onclick="openCaseMenu(110)" class="bg-white p-6 rounded-2xl border border-slate-100 pixar-card cursor-pointer text-center">
                     <h3 class="font-bold text-slate-800 text-xl">Родительный падеж</h3>
                     <p class="text-slate-500 text-base font-bold mt-2">кого? чего?</p>
                     <p class="text-slate-400 text-xs font-semibold mt-3">30 дасгал: 10 м.р. · ср.р. + 10 ж.р. + 10 олон тоо</p>
                 </div>
-                <div onclick="startQuiz(120)" class="bg-white p-6 rounded-2xl border border-slate-100 pixar-card cursor-pointer text-center">
+                <div onclick="openCaseMenu(120)" class="bg-white p-6 rounded-2xl border border-slate-100 pixar-card cursor-pointer text-center">
                     <h3 class="font-bold text-slate-800 text-xl">Дательный падеж</h3>
                     <p class="text-slate-500 text-base font-bold mt-2">кому? чему?</p>
                     <p class="text-slate-400 text-xs font-semibold mt-3">30 дасгал: 10 м.р. · ср.р. + 10 ж.р. + 10 олон тоо</p>
                 </div>
-                <div onclick="startQuiz(130)" class="bg-white p-6 rounded-2xl border border-slate-100 pixar-card cursor-pointer text-center">
+                <div onclick="openCaseMenu(130)" class="bg-white p-6 rounded-2xl border border-slate-100 pixar-card cursor-pointer text-center">
                     <h3 class="font-bold text-slate-800 text-xl">Винительный падеж</h3>
                     <p class="text-slate-500 text-base font-bold mt-2">кого? что?</p>
                     <p class="text-slate-400 text-xs font-semibold mt-3">30 дасгал: 10 м.р. · ср.р. + 10 ж.р. + 10 олон тоо</p>
                 </div>
-                <div onclick="startQuiz(140)" class="bg-white p-6 rounded-2xl border border-slate-100 pixar-card cursor-pointer text-center">
+                <div onclick="openCaseMenu(140)" class="bg-white p-6 rounded-2xl border border-slate-100 pixar-card cursor-pointer text-center">
                     <h3 class="font-bold text-slate-800 text-xl">Творительный падеж</h3>
                     <p class="text-slate-500 text-base font-bold mt-2">кем? чем?</p>
                     <p class="text-slate-400 text-xs font-semibold mt-3">30 дасгал: 10 м.р. · ср.р. + 10 ж.р. + 10 олон тоо</p>
                 </div>
-                <div onclick="startQuiz(150)" class="bg-white p-6 rounded-2xl border border-slate-100 pixar-card cursor-pointer text-center">
+                <div onclick="openCaseMenu(150)" class="bg-white p-6 rounded-2xl border border-slate-100 pixar-card cursor-pointer text-center">
                     <h3 class="font-bold text-slate-800 text-xl">Предложный падеж</h3>
                     <p class="text-slate-500 text-base font-bold mt-2">о ком? о чём?</p>
                     <p class="text-slate-400 text-xs font-semibold mt-3">30 дасгал: 10 м.р. · ср.р. + 10 ж.р. + 10 олон тоо</p>
@@ -899,6 +899,49 @@
                             <tr><td class="p-4 font-bold text-slate-700">Тэмдэг нэр: эм род</td><td class="p-4 font-extrabold text-rose-700">-ой / -ей</td><td class="p-4 text-slate-600">но́вая → но́вой, хоро́шая → хоро́шей</td></tr>
                             <tr><td class="p-4 font-bold text-slate-700">Тэмдэг нэр: олон тоо</td><td class="p-4 font-extrabold text-rose-700">-ых / -их</td><td class="p-4 text-slate-600">но́вые → но́вых, хоро́шие → хоро́ших</td></tr>
                         </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- ПАДЕЖ: ДЭД ЦЭС (тийн ялгал бүрийн) -->
+        <div id="screen-case-menu" class="hidden space-y-6">
+            <div class="flex justify-between items-center gap-3">
+                <div>
+                    <h2 id="case-menu-title" class="text-3xl font-extrabold text-slate-900 font-comfortaa">Падеж</h2>
+                    <p id="case-menu-ask" class="text-base text-slate-500 font-bold mt-1"></p>
+                </div>
+                <button onclick="showScreen('padezhi')" class="bg-white border border-slate-200 text-slate-600 px-5 py-2.5 rounded-xl text-sm font-bold hover:bg-slate-50 transition">&larr; Буцах</button>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                <div id="case-menu-nouns" class="bg-white p-6 rounded-2xl border border-slate-100 pixar-card cursor-pointer text-center">
+                    <div class="h-14 rounded-2xl bg-cyan-100 text-cyan-700 flex items-center justify-center font-bold text-xl mb-4">📘 Нэр үг · тэмдэг нэр</div>
+                    <h3 class="font-bold text-slate-800 text-xl">Хувилгах дасгал</h3>
+                    <p class="text-slate-400 text-xs font-semibold mt-3">30 дасгал: 10 м.р. · ср.р. + 10 ж.р. + 10 олон тоо</p>
+                </div>
+                <div id="case-menu-verbs" class="bg-white p-6 rounded-2xl border border-slate-100 pixar-card cursor-pointer text-center">
+                    <div class="h-14 rounded-2xl bg-violet-100 text-violet-700 flex items-center justify-center font-bold text-xl mb-4">🔗 Глагол + падеж</div>
+                    <h3 class="font-bold text-slate-800 text-xl">Үйл үгтэй ажиллах</h3>
+                    <p id="case-menu-verbs-sub" class="text-slate-400 text-xs font-semibold mt-3"></p>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-3xl border border-slate-100 shadow-md overflow-hidden">
+                <div class="p-6 bg-slate-50/50 border-b border-slate-100">
+                    <h3 id="case-menu-table-title" class="font-bold text-slate-800 text-lg">Энэ падежийг шаарддаг үйл үгс</h3>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-sm">
+                        <thead class="bg-slate-100/70 text-slate-500 uppercase text-xs">
+                            <tr>
+                                <th class="p-4">Глагол</th>
+                                <th class="p-4">Управление</th>
+                                <th class="p-4">Монгол орчуулга</th>
+                                <th class="p-4">Пример</th>
+                            </tr>
+                        </thead>
+                        <tbody id="case-menu-verbs-body" class="divide-y divide-slate-100"></tbody>
                     </table>
                 </div>
             </div>
@@ -2190,6 +2233,7 @@
             else if (screenId === 'stats') renderStatsScreen();
             else if (screenId === 'error-menu') renderErrorMenuScreen();
             else if (screenId === 'verbs') renderVerbsScreen();
+            else if (screenId === 'case-menu') renderCaseMenu();
             else if (screenId === 'vocab') renderVocab();
             else if (screenId === 'exams') renderExamsScreen();
             else if (screenId === 'exam-admin') renderExamAdmin();
@@ -2216,6 +2260,15 @@
             // 9-р хэсэг: үйл үгийн дасгалууд (9.1–9.4)
             if (mode >= 91 && mode <= 94) {
                 quizQuestions = buildVerbQuestions(mode);
+                showScreen('quiz');
+                beginSession(mode);
+                loadQuestion();
+                return;
+            }
+
+            // Падеж + үйл үг
+            if (CASE_VERB_MODES[mode]) {
+                quizQuestions = buildCaseVerbQuestions(mode);
                 showScreen('quiz');
                 beginSession(mode);
                 loadQuestion();
@@ -2319,6 +2372,7 @@
                 92: "Глаголы: монгольский → русский",
                 93: "Управление глаголов",
                 94: "Вставьте глагол",
+                95: "Глагол + падеж",
                 101: "Родительный падеж",
                 102: "Родительный падеж",
                 103: "Дательный падеж",
@@ -2350,7 +2404,7 @@
             document.getElementById('question-subtext').classList.remove('hidden');
             document.getElementById('user-text-input').placeholder = "Введите ответ здесь";
             // 9.4-д өгүүлбэр урт тул үсгийн хэмжээг бага зэрэг жижигсгэнэ
-            document.getElementById('question-target').className = (currentQuizMode === 94 || isPhraseMode(currentQuizMode))
+            document.getElementById('question-target').className = (currentQuizMode === 94 || currentQuizMode === 95 || isPhraseMode(currentQuizMode))
                 ? "text-2xl sm:text-4xl leading-snug font-extrabold text-slate-900 mt-4 font-comfortaa"
                 : "text-4xl sm:text-5xl font-extrabold text-slate-900 mt-4 font-comfortaa";
 
@@ -2397,6 +2451,11 @@
                 document.getElementById('prompt-badge').textContent = "Управление";
                 document.getElementById('question-target').textContent = q.accent;
                 document.getElementById('question-subtext').innerHTML = `Вопрос: <span class="text-slate-900 font-black text-2xl align-middle">${q.task.q}</span> — выберите падеж (и предлог)`;
+                setupVerbChoice(q);
+            } else if (currentQuizMode === 95) {
+                document.getElementById('prompt-badge').textContent = `Глагол + ${q.task.short}`;
+                document.getElementById('question-target').textContent = `${q.task.q}  (${q.task.label})`;
+                document.getElementById('question-subtext').textContent = "Какой глагол требует такого управления?";
                 setupVerbChoice(q);
             } else if (currentQuizMode === 94) {
                 document.getElementById('prompt-badge').textContent = "Вставьте глагол";
@@ -2498,6 +2557,15 @@
                     if (d.length === 3) break;
                 }
                 labels = shuffle([answer, ...d]);
+            } else if (currentQuizMode === 95) {
+                // Падеж + үйл үг: энэ падежийг шаарддаг үйл үг + энэ падежгүй 3 үйл үг
+                answer = q.accent;
+                const d = [];
+                for (const v of shuffle(verbs.filter(v => !(v.pats || []).some(p => p[2] === t.c)))) {
+                    if (!d.includes(v.accent)) d.push(v.accent);
+                    if (d.length === 3) break;
+                }
+                labels = shuffle([answer, ...d]);
             } else {
                 // 9.3: зөв управление + өөр падежтай 3 буруу сонголт
                 answer = t.label;
@@ -2540,8 +2608,77 @@
             const ex = q.ex[0][0].replace('___', q.ex[0][1]);
             let detail;
             if (currentQuizMode === 93) detail = `${q.accent} + ${q.task.q} → ${answer}  ·  ${ex}`;
+            else if (currentQuizMode === 95) detail = `${q.accent} + ${q.task.q} (${q.task.label}) — ${q.mn}  ·  ${ex}`;
             else detail = `${q.task.form} — ${q.mn}`;
             showFeedback(isCorrect, q, isCorrect ? detail : `Зөв хариулт: ${detail}`);
+        }
+
+        // ---------- Падеж бүрийн дэд цэс: «Үйл үгтэй ажиллах» ----------
+        // Үйл үгсийг «Глаголы» хэсгийн жагсаалтаас (verbs) тухайн падежийн управлениеор нь шүүнэ
+        const CASE_INFO = {
+            110: { key: "Род", short: "Р.п", name: "Родительный падеж", ask: "кого? чего?", verbMode: 119 },
+            120: { key: "Дат", short: "Д.п", name: "Дательный падеж", ask: "кому? чему?", verbMode: 129 },
+            130: { key: "Вин", short: "В.п", name: "Винительный падеж", ask: "кого? что?", verbMode: 139 },
+            140: { key: "Твор", short: "Т.п", name: "Творительный падеж", ask: "кем? чем?", verbMode: 149 },
+            150: { key: "Пред", short: "П.п", name: "Предложный падеж", ask: "о ком? о чём?", verbMode: 159 }
+        };
+        const CASE_VERB_MODES = { 119: 110, 129: 120, 139: 130, 149: 140, 159: 150 };
+        let caseMenuSet = 110;
+        const casePats = (v, key) => (v.pats || []).filter(p => p[2] === key);
+        const verbsForCase = key => verbs.filter(v => casePats(v, key).length);
+
+        function openCaseMenu(set) {
+            caseMenuSet = set;
+            showScreen('case-menu');
+        }
+
+        function renderCaseMenu() {
+            const info = CASE_INFO[caseMenuSet];
+            if (!info) return;
+            const list = verbsForCase(info.key);
+            document.getElementById('case-menu-title').textContent = info.name;
+            document.getElementById('case-menu-ask').textContent = info.ask;
+            document.getElementById('case-menu-nouns').onclick = () => startQuiz(caseMenuSet);
+            document.getElementById('case-menu-verbs').onclick = () => startQuiz(info.verbMode);
+            document.getElementById('case-menu-verbs-sub').textContent =
+                `${list.length} үйл үг · управление сонгох, үйл үг сонгох, нөхөж бичих (20 хүртэл тест)`;
+            document.getElementById('case-menu-table-title').textContent = `${info.short} шаарддаг үйл үгс (${list.length})`;
+            const body = document.getElementById('case-menu-verbs-body');
+            body.innerHTML = '';
+            list.forEach(v => {
+                const tr = document.createElement('tr');
+                tr.className = "hover:bg-slate-50/80 transition align-top";
+                tr.innerHTML = `
+                    <td class="p-4 font-bold text-indigo-600 font-comfortaa whitespace-nowrap">${v.accent}</td>
+                    <td class="p-4 text-slate-700">${casePats(v, info.key).map(p => `<div><span class="font-bold">${p[0]}</span> <span class="text-slate-500">(${p[1]})</span></div>`).join('')}</td>
+                    <td class="p-4 font-semibold text-slate-700">${v.mn}</td>
+                    <td class="p-4 text-slate-600">${v.ex[0][0].replace('___', '<b>' + v.ex[0][1] + '</b>')}</td>
+                `;
+                body.appendChild(tr);
+            });
+        }
+
+        // 3 төрөл холино: 93 (управление сонгох), 95 (үйл үг сонгох), 94 (үйл үг нөхөж бичих)
+        function buildCaseVerbQuestions(mode) {
+            const info = CASE_INFO[CASE_VERB_MODES[mode]];
+            const list = verbsForCase(info.key);
+            const ctrl = [], pick = [], fill = [];
+            list.forEach(v => {
+                const pats = casePats(v, info.key);
+                pats.forEach(p => ctrl.push({ ...v, _mode: 93, task: { q: p[0], label: p[1], c: p[2] } }));
+                const p = pats[Math.floor(Math.random() * pats.length)];
+                pick.push({ ...v, _mode: 95, task: { q: p[0], label: p[1], c: p[2], short: info.short } });
+                v.ex.forEach(e => fill.push({ ...v, _mode: 94, task: {
+                    sentence: e[0], answer: e[1], inf: e[2], full: e[0].replace('___', e[1])
+                } }));
+            });
+            // төрөл бүрээс ээлжлэн авч 20 хүртэл асуулт бүрдүүлнэ
+            const pools = [shuffle(ctrl), shuffle(pick), shuffle(fill)];
+            const out = [];
+            while (out.length < 20 && pools.some(a => a.length)) {
+                pools.forEach(a => { if (a.length && out.length < 20) out.push(a.shift()); });
+            }
+            return shuffle(out);
         }
 
         function setVerbGroup(g) {
@@ -3461,7 +3598,7 @@
         // appSec: апп нээлттэй, сурагч сүүлийн 3 минутад идэвхтэй байсан хугацаа (сек)
         // now: яг одоо хийж буй дасгал { k, label, i, n, t } · ping: сүүлийн дохио · hid: өөр цонх руу шилжсэн
         const IDLE_MS = 3 * 60000, PING_MS = 20000, ONLINE_MS = 75000;
-        const SCREEN_MN = { home: 'Нүүр хуудас', stats: 'Миний статистик', verbs: 'Үйл үгийн цэс', padezhi: 'Падежийн цэс', vocab: 'Учим слова үзэж байна',
+        const SCREEN_MN = { home: 'Нүүр хуудас', stats: 'Миний статистик', verbs: 'Үйл үгийн цэс', padezhi: 'Падежийн цэс', 'case-menu': 'Падежийн дэд цэс', vocab: 'Учим слова үзэж байна',
             exams: 'Шалгалтын цэс', 'error-menu': 'Алдааны цэс', result: 'Дасгалын үр дүн харж байна', quiz: 'Дасгал', battle: 'Тулааны цэс', 'battle-play': 'Тулаан' };
         var curScreen = 'home', lastInput = Date.now(), lastTick = Date.now();   // var: showScreen эрт дуудагдахад алдаа гаргахгүй
         ['pointerdown', 'keydown', 'touchstart', 'scroll', 'mousemove'].forEach(ev => document.addEventListener(ev, () => { lastInput = Date.now(); }, { passive: true }));
@@ -3545,6 +3682,12 @@
             130: 'Винительный падеж',
             140: 'Творительный падеж',
             150: 'Предложный падеж',
+            95: 'Глагол + падеж (үйл үг сонгох)',
+            119: 'Р.п: үйл үгтэй ажиллах',
+            129: 'Д.п: үйл үгтэй ажиллах',
+            139: 'В.п: үйл үгтэй ажиллах',
+            149: 'Т.п: үйл үгтэй ажиллах',
+            159: 'П.п: үйл үгтэй ажиллах',
             err: 'Алдаан дээр ажиллах'
         };
         const NOUN_TOPICS = {
@@ -6457,6 +6600,10 @@
         }
         if (CASE_SETS[mode]) {
             quizQuestions = buildCaseQuestions(mode);
+            showScreen('quiz'); beginSession(mode); loadQuestion(); return;
+        }
+        if (CASE_VERB_MODES[mode]) {
+            quizQuestions = buildCaseVerbQuestions(mode);
             showScreen('quiz'); beginSession(mode); loadQuestion(); return;
         }
         if (mode === 78) {
