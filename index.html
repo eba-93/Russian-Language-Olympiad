@@ -4224,7 +4224,7 @@
         }
 
         // Багшийн хяналт: сурагчийн «Учим слова»-д цээжилсэн гэж тэмдэглэсэн үгс
-        function renderLearnedDetail(s) {
+        function renderLearnedDetail(s, email) {
             const total = countByPos(vocabAll());
             const L = s.learned;
             const cards = ['noun', 'adj', 'verb'].map(k => {
@@ -4245,7 +4245,8 @@
                     <h4 class="font-bold text-slate-800">✅ Учим слова — цээжилсэн үгс</h4>
                     <span class="text-sm font-extrabold text-emerald-700">Нийт ${L.all} / ${total.all} үг</span>
                 </div>
-                <div class="p-5"><div class="grid grid-cols-1 sm:grid-cols-3 gap-3">${cards}</div>${words}</div>
+                <div class="p-5"><div class="grid grid-cols-1 sm:grid-cols-3 gap-3">${cards}</div>${words}
+                    ${email && window.learnedTaskBoxHtml ? `<div id="lt-box" data-email="${escH(email)}">${window.learnedTaskBoxHtml(email)}</div>` : ''}</div>
             </div>`;
         }
 
@@ -4326,7 +4327,7 @@
                     </div>
                 </div>
 
-                ${renderLearnedDetail(s)}
+                ${renderLearnedDetail(s, email)}
 
                 <div class="bg-white rounded-3xl border border-slate-100 shadow-md overflow-hidden">
                     <div class="p-5 bg-slate-50/60 border-b border-slate-100"><h4 class="font-bold text-slate-800">Дасгал тус бүрийн гүйцэтгэл ба зарцуулсан хугацаа</h4></div>
@@ -7909,6 +7910,7 @@
     }
     function onTaskChange() {
         notifyTasks();
+        ltRefresh();
         const vis = id => { const el = document.getElementById('screen-' + id); return el && !el.classList.contains('hidden'); };
         if (vis('battle-admin')) renderBattleAdmin();
         else if (vis('home')) renderBattleBanner();
@@ -7916,6 +7918,275 @@
         const tl = document.getElementById('tk-list');
         if (prof && prof.style.display !== 'none' && tl) tl.innerHTML = taskListForHtml(tl.dataset.email);
     }
+    // =====================================================================
+    // ЦЭЭЖИЛСЭН ҮГЭЭР ДААЛГАВАР: сурагчийн цээжилсэн нэр үг (+ тэмдэг нэр)-ийг
+    // угтвар үгтэй өгүүлбэрт падежаар хувилгаж бичүүлнэ
+    //  · илгээх бүрт цээжилсэн нэр үг + тэмдэг нэрийн 50%-ийг санамсаргүй сонгоно
+    //    (өмнөх даалгаварт цөөн орсон үгс түрүүлж сонгогдоно → нэг үг давтагдахгүй)
+    //  · сонгосон үгсийн 50% нь ганц тоо, 50% нь олон тоо
+    //  · падеж, угтвар үгийг ээлжлэн тэнцвэртэй хуваарилна
+    // =====================================================================
+    MODE_NAMES.learned = 'Цээжилсэн үгс: падежаар хувилгах';
+    const LT_CASES = [CASE_GEN, CASE_DAT, CASE_ACC, CASE_INS, CASE_PREP];
+    const LT_SG = [genitiveForms, dativeForms, accusativeForms, instrumentalForms, prepositionalForms];
+    // [угтвар үг, өгүүлбэр ({} = нэр үг)] — амьтай, амьгүй аль ч нэр үгэнд тохирох өгүүлбэрүүд
+    const LT_PREPS = [
+        [['без', 'Как жить без {}?'], ['у', 'Мы встретились у {}.'], ['для', 'Это подарок для {}.'], ['около', 'Мы долго стояли около {}.'],
+         ['мимо', 'Мы прошли мимо {}.'], ['кроме', 'Я помню всё, кроме {}.'], ['до', 'Мы дошли до {}.']],
+        [['к', 'Мы подошли к {}.'], ['по', 'Я очень скучаю по {}.'], ['благодаря', 'Всё получилось благодаря {}.'], ['навстречу', 'Мы пошли навстречу {}.']],
+        [['про', 'Мы говорили про {}.'], ['на', 'Посмотри на {}!'], ['за', 'Спасибо за {}.'], ['в', 'Я верю в {}.']],
+        [['с', 'Он пришёл с {}.'], ['рядом с', 'Мы сидели рядом с {}.'], ['перед', 'Мы стояли перед {}.'], ['за', 'Я пошёл за {}.'], ['над', 'Мы долго думали над {}.']],
+        [['о', 'Мы говорили о {}.'], ['в', 'Я уверен в {}.'], ['на', 'Всё держится на {}.'], ['при', 'Это случилось при {}.']]
+    ];
+    const LT_CASE_SHORT = ['Р.п', 'Д.п', 'В.п', 'Т.п', 'П.п'];
+    // амьтан: В.п олон тоо = Р.п (собак, кошек)
+    vocabularyData.forEach(v => { if (v.extra && v.pos === 'noun' && ['собака', 'кошка'].includes(v.word)) v.anim = true; });
+
+    // --- нэмэлт нэр үгийн олон тоо: [Им, Р, Д, Т, П] (В.п = амьтай бол Р.п, үгүй бол Им.п) ---
+    // Олон тоо нь утгагүй (тоолж болохгүй, хийсвэр) үгс ба олон үгтэй нэр томьёо олон тоонд орохгүй
+    const XPL_FULL = {
+        'ребёнок': ['дети', 'детей', 'детям', 'детьми', 'детях'], 'человек': ['люди', 'людей', 'людям', 'людьми', 'людях'],
+        'друг': ['друзья', 'друзей', 'друзьям', 'друзьями', 'друзьях'], 'брат': ['братья', 'братьев', 'братьям', 'братьями', 'братьях'],
+        'сын': ['сыновья', 'сыновей', 'сыновьям', 'сыновьями', 'сыновьях'], 'муж': ['мужья', 'мужей', 'мужьям', 'мужьями', 'мужьях'],
+        'стул': ['стулья', 'стульев', 'стульям', 'стульями', 'стульях'], 'дерево': ['деревья', 'деревьев', 'деревьям', 'деревьями', 'деревьях'],
+        'мать': ['матери', 'матерей', 'матерям', 'матерями', 'матерях'], 'дочь': ['дочери', 'дочерей', 'дочерям', 'дочерьми', 'дочерях'],
+        'лошадь': ['лошади', 'лошадей', 'лошадям', 'лошадьми', 'лошадях'], 'сосед': ['соседи', 'соседей', 'соседям', 'соседями', 'соседях'],
+        'учитель': ['учителя', 'учителей', 'учителям', 'учителями', 'учителях'], 'директор': ['директора', 'директоров', 'директорам', 'директорами', 'директорах'],
+        'повар': ['повара', 'поваров', 'поварам', 'поварами', 'поварах'], 'паспорт': ['паспорта', 'паспортов', 'паспортам', 'паспортами', 'паспортах'],
+        'отпуск': ['отпуска', 'отпусков', 'отпускам', 'отпусками', 'отпусках'], 'лес': ['леса', 'лесов', 'лесам', 'лесами', 'лесах'],
+        'глаз': ['глаза', 'глаз', 'глазам', 'глазами', 'глазах'], 'вечер': ['вечера', 'вечеров', 'вечерам', 'вечерами', 'вечерах'],
+        'остров': ['острова', 'островов', 'островам', 'островами', 'островах'], 'цвет': ['цвета', 'цветов', 'цветам', 'цветами', 'цветах'],
+        'год': ['годы', 'лет', 'годам', 'годами', 'годах'], 'день': ['дни', 'дней', 'дням', 'днями', 'днях'],
+        'рот': ['рты', 'ртов', 'ртам', 'ртами', 'ртах'], 'ухо': ['уши', 'ушей', 'ушам', 'ушами', 'ушах'],
+        'яйцо': ['яйца', 'яиц', 'яйцам', 'яйцами', 'яйцах'], 'письмо': ['письма', 'писем', 'письмам', 'письмами', 'письмах'],
+        'кольцо': ['кольца', 'колец', 'кольцам', 'кольцами', 'кольцах'], 'море': ['моря', 'морей', 'морям', 'морями', 'морях'],
+        'поле': ['поля', 'полей', 'полям', 'полями', 'полях'], 'озеро': ['озёра', 'озёр', 'озёрам', 'озёрами', 'озёрах'],
+        'яблоко': ['яблоки', 'яблок', 'яблокам', 'яблоками', 'яблоках'], 'кресло': ['кресла', 'кресел', 'креслам', 'креслами', 'креслах'],
+        'сердце': ['сердца', 'сердец', 'сердцам', 'сердцами', 'сердцах'], 'платье': ['платья', 'платьев', 'платьям', 'платьями', 'платьях'],
+        'полотнище': ['полотнища', 'полотнищ', 'полотнищам', 'полотнищами', 'полотнищах'], 'воскресенье': ['воскресенья', 'воскресений', 'воскресеньям', 'воскресеньями', 'воскресеньях'],
+        'семья': ['семьи', 'семей', 'семьям', 'семьями', 'семьях'], 'статья': ['статьи', 'статей', 'статьям', 'статьями', 'статьях'],
+        'сестра': ['сёстры', 'сестёр', 'сёстрам', 'сёстрами', 'сёстрах'], 'жена': ['жёны', 'жён', 'жёнам', 'жёнами', 'жёнах'],
+        'звезда': ['звёзды', 'звёзд', 'звёздам', 'звёздами', 'звёздах'], 'песня': ['песни', 'песен', 'песням', 'песням', 'песнях'],
+        'борец': ['борцы', 'борцов', 'борцам', 'борцами', 'борцах'], 'полководец': ['полководцы', 'полководцев', 'полководцам', 'полководцами', 'полководцах'],
+        'продавец': ['продавцы', 'продавцов', 'продавцам', 'продавцами', 'продавцах'], 'отец': ['отцы', 'отцов', 'отцам', 'отцами', 'отцах'],
+        'цветок': ['цветы', 'цветов', 'цветам', 'цветами', 'цветах'], 'ветер': ['ветры', 'ветров', 'ветрам', 'ветрами', 'ветрах'],
+        'орёл': ['орлы', 'орлов', 'орлам', 'орлами', 'орлах'], 'месяц': ['месяцы', 'месяцев', 'месяцам', 'месяцами', 'месяцах'],
+        'фото': ['фото', 'фото', 'фото', 'фото', 'фото'], 'место': ['места', 'мест', 'местам', 'местами', 'местах']
+    };
+    XPL_FULL['песня'][3] = 'песнями';
+    // эм/эр -а, -я үгийн Р.п олон тоо (тэг төгсгөл, жийрэг эгшигтэй)
+    const XPL_GEN = {
+        'ромашка': 'ромашек', 'сосна': 'сосен', 'девочка': 'девочек', 'остановка': 'остановок', 'рубашка': 'рубашек', 'ручка': 'ручек',
+        'полка': 'полок', 'сумка': 'сумок', 'кошка': 'кошек', 'чашка': 'чашек', 'тарелка': 'тарелок', 'вилка': 'вилок',
+        'сковородка': 'сковородок', 'куртка': 'курток', 'юбка': 'юбок', 'шкатулка': 'шкатулок', 'студентка': 'студенток',
+        'бабушка': 'бабушек', 'дедушка': 'дедушек', 'внучка': 'внучек'
+    };
+    const XPL_NONE = new Set(('баранина бахрома благополучие богатство борщ борьба воздух время выносливость говядина детство единство ' +
+        'загрязнение здоровье земляника информация качество кефир конина красота кумыс малина мастерство мебель население независимость ' +
+        'отвага патриотизм пение плавание посуда почва свобода сметана смородина солнце счастье творог тепло точность фантастика черника ' +
+        'электричество пища еда молоко мясо сахар чай кофе погода картофель вино пиво сок снег небо обувь полдень полночь рассвет детство ' +
+        'жизнь власть память ум мир свет утро лето зима весна осень начало конец мороженое пальто путь мечта трава самооценка среда ' +
+        'почта земля солянка партер свитер лист час дело лекарство общество государство время лицо выбор').split(/\s+/));
+    // Энгийн дүрмээр олон тоо үүсгэнэ; итгэлгүй бол null
+    function xPlural(w) {
+        if (XPL_FULL[w]) return XPL_FULL[w];
+        if (XPL_NONE.has(w) || /\s/.test(w)) return null;
+        const st = w.slice(0, -1), l1 = w.slice(-1), l2 = w.slice(-2);
+        const velSib = /[гкхжшщч]$/, sib = /[жшщч]$/;
+        if (/(ец|ок|ек|ёк|ень|ин)$/.test(w) && !/[аяоеь]$/.test(w)) return null;
+        if (l1 === 'а' || l1 === 'я') {
+            if (l2 === 'ия') return [st + 'и', st.slice(0, -1) + 'ий', st + 'ям', st + 'ями', st + 'ях'];
+            const soft = l1 === 'я';
+            const nom = st + (soft || velSib.test(st) ? 'и' : 'ы');
+            const gen = XPL_GEN[w] || (soft ? st + 'ь' : st);
+            if (!XPL_GEN[w] && /[^аеёиоуыэюяйь][кн]$/.test(st)) return null;   // жийрэг эгшигтэй байж магадгүй
+            return [nom, gen, st + (soft ? 'ям' : 'ам'), st + (soft ? 'ями' : 'ами'), st + (soft ? 'ях' : 'ах')];
+        }
+        if (l1 === 'ь') {
+            const s = sib.test(st);
+            return [st + 'и', st + 'ей', st + (s ? 'ам' : 'ям'), st + (s ? 'ами' : 'ями'), st + (s ? 'ах' : 'ях')];
+        }
+        if (l2 === 'ие') return [st + 'я', st.slice(0, -1) + 'ий', st + 'ям', st + 'ями', st + 'ях'];
+        if (l1 === 'о') {
+            if (/[^аеёиоуыэюяйь][^аеёиоуыэюяйь]$/.test(st)) return null;   // окно → окон гэх мэт
+            return [st + 'а', st, st + 'ам', st + 'ами', st + 'ах'];
+        }
+        if (/[бвгджзклмнпрстфхцчшщ]$/.test(w)) {
+            const nom = w + (velSib.test(w) ? 'и' : 'ы');
+            const gen = w + (sib.test(w) ? 'ей' : l1 === 'ц' ? 'ев' : 'ов');
+            return [nom, gen, w + 'ам', w + 'ами', w + 'ах'];
+        }
+        return null;
+    }
+
+    // Нэр үгийн хэлбэр: pl=false → ганц тоо, ci = падежийн дугаар (0 Р.п … 4 П.п)
+    function ltNounNom(n, pl) {
+        if (!pl) return n.gender === 'мн.ч.' ? null : n.accent;
+        if (pluralData[n.id]) return pluralData[n.id][0];
+        const f = n.extra && xPlural(cleanRu(n.word));
+        return f ? f[0] : null;
+    }
+    function ltNounForm(n, pl, ci) {
+        try {
+            if (!pl) return n.gender === 'мн.ч.' ? null : (LT_SG[ci][n.id] || null);
+            if (pluralData[n.id]) return LT_CASES[ci].plForm(n) || null;
+            const f = n.extra && xPlural(cleanRu(n.word));
+            if (!f) return null;
+            return [f[1], f[2], n.anim ? f[1] : f[0], f[3], f[4]][ci];
+        } catch (e) { return null; }
+    }
+    const ltHas = (n, pl) => !!ltNounNom(n, pl) && [0, 1, 2, 3, 4].every(ci => !!ltNounForm(n, pl, ci));
+    // угтвар үгийн хувилбар: о → об, в → во, с → со, к → ко
+    function ltPrep(p, next) {
+        const w = cleanRu(next).toLowerCase();
+        const C = '[^аеёиоуыэюя]';
+        if (p === 'о' && /^[аоуэи]/.test(w)) return 'об';
+        if (p === 'в' && (new RegExp('^[вф]' + C).test(w) || /^мн/.test(w))) return 'во';
+        if ((p === 'с' || p === 'рядом с') && (new RegExp('^[сзшж]' + C).test(w) || /^(мн|щ)/.test(w))) return p + 'о';
+        if (p === 'к' && /^(вс|вт|мн)/.test(w)) return 'ко';
+        return p;
+    }
+
+    // --- даалгаврын асуултуудыг бүрдүүлэх ---
+    const ltLearnedOf = email => {
+        const d = (typeof teacherCache !== 'undefined' && teacherCache[email]) || {};
+        return Object.keys(d.learned || {}).map(id => vocabAllById(id)).filter(Boolean);
+    };
+    function ltUses(email) {
+        const u = {};
+        Object.values(B.tasks).filter(t => t.to === email && t.kind === 'learned').forEach(t => (t.words || []).forEach(id => { u[id] = (u[id] || 0) + 1; }));
+        return u;
+    }
+    function ltPool(email) {
+        const learned = ltLearnedOf(email);
+        const nouns = learned.filter(v => v.pos === 'noun' && (ltHas(v, false) || ltHas(v, true)));
+        const adjs = learned.filter(v => v.pos === 'adj' && v.forms);
+        const skipped = learned.filter(v => (v.pos === 'noun' || v.pos === 'adj') && !nouns.includes(v) && !adjs.includes(v));
+        return { nouns, adjs, skipped, total: nouns.length + adjs.length };
+    }
+    const ltCount = total => total ? Math.max(1, Math.round(total * 0.5)) : 0;
+
+    function buildLearnedTask(email, cases) {
+        const P = ltPool(email);
+        const N = ltCount(P.total);
+        if (!N || !cases.length) return null;
+        // 1) өмнө цөөн орсон үгсийг түрүүлж, адилхан бол санамсаргүй дарааллаар 50%-ийг сонгоно
+        const uses = ltUses(email);
+        const picked = shuffle(P.nouns.concat(P.adjs)).map(v => ({ v, u: uses[v.id] || 0, r: Math.random() }))
+            .sort((a, b) => a.u - b.u || a.r - b.r).slice(0, N).map(x => x.v);
+        // тэмдэг нэрийг хослуулах нэр үгс (ганц, олон тооны хэлбэр бүрэн)
+        const pairNouns = pl => {
+            const own = P.nouns.filter(n => ltHas(n, pl) && n.gender !== 'мн.ч.' && !/\s/.test(n.word));
+            return own.length ? own : vocabularyData.filter(n => n.pos === 'noun' && !n.extra && ltHas(n, pl));
+        };
+        // 2) ганц / олон тоо: 50% / 50% (сондгой бол санамсаргүй)
+        const canPl = v => v.pos === 'adj' ? pairNouns(true).length > 0 : ltHas(v, true);
+        const canSg = v => v.pos === 'adj' ? pairNouns(false).length > 0 : ltHas(v, false);
+        let plTarget = Math.floor(N / 2) + (N % 2 && Math.random() < 0.5 ? 1 : 0);
+        const items = shuffle(picked).map(v => ({ v, pl: null }));
+        items.forEach(it => { if (!canSg(it.v)) { it.pl = true; plTarget--; } });          // зөвхөн олон тоотой үгс
+        items.forEach(it => { if (it.pl === null && !canPl(it.v)) it.pl = false; });       // олон тоогүй үгс
+        items.filter(it => it.pl === null).forEach(it => { it.pl = plTarget > 0; if (it.pl) plTarget--; });
+        // 3) падеж, угтвар үгийг ээлжлэн хуваарилна (дугуйлан бүрт дахин холино)
+        let caseSeq = [];
+        while (caseSeq.length < N) caseSeq = caseSeq.concat(shuffle(cases));
+        const prepQ = {};
+        const nextPrep = ci => {
+            if (!prepQ[ci] || !prepQ[ci].length) prepQ[ci] = shuffle(LT_PREPS[ci]);
+            return prepQ[ci].shift();
+        };
+        const qs = shuffle(items).map((it, i) => {
+            const ci = caseSeq[i], c = LT_CASES[ci], [p, sen] = nextPrep(ci);
+            let nom, ans;
+            if (it.v.pos === 'adj') {
+                const n = rnd(pairNouns(it.pl));
+                const key = it.pl ? 'pl' : caseKeyOf(n);
+                nom = (it.pl ? it.v.forms.pl : it.v.forms[key]) + ' ' + cleanRu(ltNounNom(n, it.pl));
+                ans = c.adj(it.v, key, n) + ' ' + ltNounForm(n, it.pl, ci);
+            } else {
+                nom = ltNounNom(it.v, it.pl);
+                ans = ltNounForm(it.v, it.pl, ci);
+            }
+            ans = cleanRu(ans);
+            const pp = ltPrep(p, ans);
+            const sentence = sen.replace(p + ' {}', pp + ' {}');
+            return {
+                t: 'x', k: 'ru', b: `${c.name} · ${it.pl ? 'олон тоо' : 'ганц тоо'}`,
+                p: sentence.replace('{}', '(' + cleanRu(nom) + ')'),
+                s: `Хаалтан доторх үгийг «${pp}» угтвар үгийн араас зөв хэлбэрээр бичнэ үү`,
+                a: Array.from(new Set([nz(ans), nz(pp + ' ' + ans)])),
+                show: sentence.replace('{}', ans), w: it.v.id, c5: ci, pl: it.pl ? 1 : 0, pr: pp
+            };
+        });
+        return { qs, words: picked.map(v => v.id), pool: P };
+    }
+
+    // --- багшийн маягт (сурагчийн дэлгэрэнгүй → «Цээжилсэн үгс» карт) ---
+    const LT = { email: null, cases: [0, 1, 2, 3, 4], note: '', due: '' };
+    function ltDefaultDue() {
+        const due = new Date(Date.now() + 3 * 864e5); due.setHours(20, 0, 0, 0);
+        return new Date(due.getTime() - due.getTimezoneOffset() * 6e4).toISOString().slice(0, 16);
+    }
+    function learnedTaskBoxHtml(email) {
+        if (!cloudOK()) return '<div class="text-xs text-slate-400 mt-4">Firebase холбогдоогүй тул дасгал илгээх боломжгүй.</div>';
+        const P = ltPool(email), N = ltCount(P.total);
+        const sent = Object.values(B.tasks).filter(t => t.to === email && t.kind === 'learned').sort((a, b) => b.created - a.created);
+        const sentHtml = sent.length ? `<div class="mt-4 space-y-2"><div class="text-xs font-bold text-slate-500 uppercase">Илгээсэн дасгалууд</div>${sent.map(t => `<div class="flex flex-wrap items-center justify-between gap-2 bg-slate-50 rounded-xl px-3 py-2 text-sm">
+            <div class="min-w-0"><b class="text-slate-800">${t.qs.length} асуулт</b> <span class="text-xs text-slate-500">· ${(t.cases || []).map(i => LT_CASE_SHORT[i]).join(', ')} · ${fmtDay(t.created)}${t.due ? ' → ' + fmtDay(t.due) : ''}</span></div>
+            <div class="flex items-center gap-3">${taskStatusHtml(t)}<button onclick="learnedTaskDelete('${t.id}')" class="text-xs font-bold text-rose-600">Устгах</button></div></div>`).join('')}</div>` : '';
+        if (!P.total) return `<div class="text-sm text-slate-400 mt-4">Цээжилсэн нэр үг, тэмдэг нэр байхгүй тул падежийн дасгал илгээх боломжгүй.</div>${sentHtml}`;
+        const btn = `<button onclick="learnedTaskToggle('${esc(email)}')" class="mt-4 w-full sm:w-auto bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold px-5 py-3 rounded-xl shadow text-sm">📝 Цээжилсэн үгээр падежийн дасгал илгээх</button>`;
+        if (LT.email !== email) return btn + sentHtml;
+        const cb = i => `<label class="flex items-center gap-2 text-sm font-semibold text-slate-700 bg-white border border-slate-200 rounded-xl px-3 py-2"><input type="checkbox" ${LT.cases.includes(i) ? 'checked' : ''} onchange="learnedTaskCase(${i}, this.checked)" style="width:1.1rem;height:1.1rem;accent-color:#059669"> ${LT_CASES[i].name}</label>`;
+        const plN = Math.floor(N / 2);
+        return `<div class="mt-4 rounded-2xl border-2 border-emerald-200 bg-emerald-50/50 p-4 space-y-3">
+            <div class="font-extrabold text-emerald-800">📝 ${esc(nameOf(email))}-д цээжилсэн үгээр дасгал илгээх</div>
+            <div class="text-sm text-slate-700">Цээжилсэн <b>${P.nouns.length}</b> нэр үг${P.adjs.length ? `, <b>${P.adjs.length}</b> тэмдэг нэр` : ''} (нийт ${P.total}) → тэдгээрийн 50% буюу <b>${N}</b> үгээр <b>${N} асуулт</b> бүрдэнэ.
+                Ойролцоогоор ${N - plN} нь ганц тоо, ${plN} нь олон тоо. Илгээх бүрт үгс санамсаргүй, өмнө цөөн орсон үгс түрүүлж сонгогдоно.</div>
+            ${P.skipped.length ? `<div class="text-xs text-amber-700">Хувилгах хэлбэр нь апп-д байхгүй тул орохгүй: ${P.skipped.map(v => esc(v.word)).join(', ')}</div>` : ''}
+            <div><div class="text-xs font-bold text-slate-500 mb-1">Падеж (угтвар үгс нь ээлжлэн тэнцвэртэй сонгогдоно)</div><div class="grid grid-cols-1 sm:grid-cols-3 gap-2">${[0, 1, 2, 3, 4].map(cb).join('')}</div></div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <label class="text-xs font-bold text-slate-500 sm:col-span-2">Сурагчид өгөх тайлбар (заавал биш)<input maxlength="200" value="${esc(LT.note)}" oninput="learnedTaskField('note', this.value)" placeholder="Жишээ: Олон тооны төгсгөлд анхаараарай" class="mt-1 w-full px-3 py-2.5 rounded-xl border-2 border-slate-200 font-semibold text-slate-800 outline-none focus:border-emerald-500"></label>
+                <label class="text-xs font-bold text-slate-500">Дуусгах хугацаа<input type="datetime-local" value="${esc(LT.due)}" oninput="learnedTaskField('due', this.value)" class="mt-1 w-full px-3 py-2 rounded-xl border-2 border-slate-200 font-semibold text-slate-800 outline-none focus:border-emerald-500"></label>
+            </div>
+            <div class="flex gap-3"><button onclick="learnedTaskSend('${esc(email)}')" class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold py-3 rounded-xl shadow">📨 Дасгал илгээх</button>
+                <button onclick="learnedTaskToggle('${esc(email)}')" class="px-5 bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold rounded-xl">Болих</button></div>
+        </div>${sentHtml}`;
+    }
+    const ltRefresh = () => { const box = document.getElementById('lt-box'); if (box) box.innerHTML = learnedTaskBoxHtml(box.dataset.email); };
+    function learnedTaskToggle(email) {
+        if (LT.email === email) LT.email = null;
+        else Object.assign(LT, { email, cases: [0, 1, 2, 3, 4], note: '', due: ltDefaultDue() });
+        ltRefresh();
+    }
+    function learnedTaskCase(i, on) { LT.cases = on ? Array.from(new Set(LT.cases.concat(i))).sort() : LT.cases.filter(x => x !== i); }
+    function learnedTaskField(k, v) { LT[k] = v; }
+    async function learnedTaskSend(email) {
+        if (!LT.cases.length) return alert('Дор хаяж нэг падеж сонгоно уу.');
+        const due = LT.due ? new Date(LT.due).getTime() : 0;
+        if (due && due <= Date.now()) return alert('Дуусгах хугацаа одоогоос хойно байх ёстой.');
+        const r = buildLearnedTask(email, LT.cases);
+        if (!r || !r.qs.length) return alert('Дасгал бүрдүүлэх цээжилсэн үг олдсонгүй.');
+        const pl = r.qs.filter(q => q.pl).length;
+        if (!confirm(`${nameOf(email)}-д дасгал илгээх үү?\n\n${r.qs.length} асуулт (ганц тоо ${r.qs.length - pl}, олон тоо ${pl})\nПадеж: ${LT.cases.map(i => LT_CASE_SHORT[i]).join(', ')}${due ? '\nХугацаа: ' + fmtDay(due) : ''}`)) return;
+        const id = 't' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+        const doc = { bType: 'task', kind: 'learned', id, to: email, toName: nameOf(email), mode: 'learned', topics: [], cases: LT.cases.slice(),
+            words: r.words, qs: r.qs, note: LT.note.trim(), due, created: Date.now(), ans: [], done: 0 };
+        try { await tdoc(id).set(doc); B.tasks[id] = doc; }
+        catch (e) { console.warn(e); return alert('Илгээж чадсангүй. Интернэт эсвэл Firebase-ийн эрхийг шалгана уу.'); }
+        LT.email = null;
+        ltRefresh();
+        alert(`Дасгал илгээгдлээ. ${nameOf(email)} нэвтэрмэгц мэдэгдэл очно.`);
+    }
+    async function learnedTaskDelete(id) {
+        if (!confirm('Энэ дасгалыг устгах уу?')) return;
+        try { await tdoc(id).delete(); delete B.tasks[id]; } catch (e) { return alert('Устгаж чадсангүй.'); }
+        ltRefresh();
+    }
+    window.learnedTaskBoxHtml = learnedTaskBoxHtml;
+    window.__lt = { buildLearnedTask, xPlural, ltPool };
+    Object.assign(window, { learnedTaskToggle, learnedTaskCase, learnedTaskField, learnedTaskSend, learnedTaskDelete });
+
     Object.assign(window, { taskFormToggle, taskSend, taskDelete, taskOpen, taskClose, taskSubmit, taskPick });
 
     // inline onclick-д хэрэгтэй функцүүдийг глобал болгох
