@@ -576,7 +576,7 @@
             <div class="flex flex-wrap justify-between items-start gap-3">
                 <div>
                     <h2 class="text-2xl sm:text-3xl font-extrabold text-slate-900 font-comfortaa">📝 Шалгалт зарлах</h2>
-                    <p class="text-xs sm:text-sm text-slate-500 mt-1">Сэдэв, агуулга, хугацаа сонгож шалгалт зарлан, үр дүнг сурагч болон анги нийтээр харна</p>
+                    <p class="text-xs sm:text-sm text-slate-500 mt-1">Сэдэв, агуулга, сурагч, хугацаа сонгож шалгалт зарлан, үр дүнг сурагч болон анги нийтээр харна</p>
                 </div>
                 <div class="flex gap-2">
                     <button onclick="examAdminRefresh()" class="bg-white border border-slate-200 text-slate-600 px-4 py-2 rounded-xl text-sm font-bold hover:bg-slate-50 transition">🔄 Шинэчлэх</button>
@@ -3436,7 +3436,8 @@
             },
             unpack(d) {
                 if (!d) return d;
-                const ua = a => (a || []).map(r => typeof r === 'string' ? r.split(',').map(Number) : r);
+                // угтвар үгийн асуултын id тоо биш (prep_Род_0) тул тэмдэгт мөрөөр нь үлдээнэ
+                const ua = a => (a || []).map(r => typeof r === 'string' ? r.split(',').map((x, i) => i === 0 && isNaN(x) ? x : Number(x)) : r);
                 (d.sessions || []).forEach(s => { s.a = ua(s.a); });
                 Object.keys(d.exams || {}).forEach(k => {
                     const r = d.exams[k];
@@ -4298,7 +4299,7 @@
             const weakWords = wordList.filter(o => o.x > o.c).sort((a, b) => (b.x - b.c) - (a.x - a.c)).slice(0, 12);
             const strongWords = wordList.filter(o => o.c >= 3 && o.x === 0).sort((a, b) => b.c - a.c).slice(0, 12);
             const slowWords = Object.keys(s.wordTime || {}).map(id => ({ w: wordById[id], avg: s.wordTime[id].sec / s.wordTime[id].n, n: s.wordTime[id].n }))
-                .filter(o => o.w && o.n >= 2).sort((a, b) => b.avg - a.avg).slice(0, 8);
+                .filter(o => o.w && !o.w.prep && o.n >= 2).sort((a, b) => b.avg - a.avg).slice(0, 8);
             const chip = (o, cls, extra) => `<span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-bold ${cls}">${o.w.accent}<span class="text-xs opacity-70">${extra}</span></span>`;
 
             // Сүүлийн сессүүд
@@ -4792,17 +4793,21 @@
 
         // Сэдвийн түлхүүр: нэр үг = H,R,K,F,C,L,B,T,O · тэмдэг нэр = ADJ · үйл үг = V1..V5
         function topicKeyOf(item) {
+            if (item.prep) return 'P_' + CASE_LEARN[item.task.ci].key;
             if (item.pos === 'verb') return 'V' + item.group;
             if (item.pos === 'adj') return 'ADJ';
             return (nounCats[item.id] || 'H')[0];
         }
+        const prepCaseOf = key => CASE_LEARN.find(c => 'P_' + c.key === key);
         function topicShort(key) {
             if (key === 'ADJ') return 'Тэмдэг нэр';
+            if (/^P_/.test(key)) { const c = prepCaseOf(key); return 'Угтвар үг · ' + (c ? c.short : key); }
             if (/^V\d$/.test(key)) return VERB_GROUP_MN[key[1]] || key;
             return NOUN_TOPICS[key] || key;
         }
         function topicLabel(key) {
             if (key === 'ADJ') return 'Тэмдэг нэр';
+            if (/^P_/.test(key)) return topicShort(key);
             if (/^V\d$/.test(key)) return 'Үйл үг · ' + topicShort(key);
             return 'Нэр үг · ' + topicShort(key);
         }
@@ -4811,6 +4816,21 @@
         const ALL_TOPIC_KEYS = [...NOUN_KEYS, 'ADJ', ...VERB_KEYS];
         const wordsByTopic = {};
         vocabularyData.forEach(v => { const k = topicKeyOf(v); (wordsByTopic[k] = wordsByTopic[k] || []).push(v); });
+        // Угтвар үг: падеж бүр шалгалтын нэг «сэдэв» (P_Род ...). Асуулт нь «Суръя»-гийн угтвар үгийн асуулт (166–168)
+        const PREP_KEYS = CASE_LEARN.map(c => 'P_' + c.key);
+        // wordsByTopic-ийг дахин бүрдүүлэх бүрт (нэмэлт үгс ачаалсны дараа) дуудна
+        function addPrepTopics() {
+            CASE_LEARN.forEach((c, ci) => {
+                wordsByTopic['P_' + c.key] = c.preps.map((p, pi) => {
+                    const it = { id: `prep_${c.key}_${pi}`, prep: true, _noStats: true, accent: p[0], mn: p[1], desc: c.name, task: { ci, pi } };
+                    wordById[it.id] = it;
+                    return it;
+                });
+            });
+        }
+        addPrepTopics();
+        const examTopicOrder = k => isPrepKey(k) ? 1000 + PREP_KEYS.indexOf(k) : ALL_TOPIC_KEYS.indexOf(k);
+        const isPrepKey = k => /^P_/.test(k);
         const EXAM_MODES = [1, 2, 3, 4, 6, 7, 8, 91, 92, 93, 94, 101, 102, 103, 104, 131, 132, 141, 142, 151, 152];
 
         function modeOK(item, m) {
@@ -4824,6 +4844,16 @@
         }
         const rnd = arr => arr[Math.floor(Math.random() * arr.length)];
         function buildExamQuestion(item, modes) {
+            if (item.prep) {
+                // угтвар үг: орчуулга → угтвар, нөхөх, (ганц падежтай бол) угтвар → падеж
+                const p = CASE_LEARN[item.task.ci].preps[item.task.pi];
+                const f = prepFillOf(p);
+                const ms = [167];
+                if (f) ms.push(168);
+                if (!prepMultiCase(item.task.ci, p)) ms.push(166);
+                const m = rnd(ms);
+                return Object.assign({}, item, { _mode: m, task: m === 168 ? Object.assign({}, item.task, f) : Object.assign({}, item.task) });
+            }
             const ok = modes.filter(m => modeOK(item, m));
             const m = ok.length ? rnd(ok) : 1;
             const q = Object.assign({}, item, { _mode: m });
@@ -4864,12 +4894,17 @@
         };
         const statusBadge = st => `<span class="px-2.5 py-1 rounded-full text-xs font-bold ${STATUS_UI[st][1]}">${STATUS_UI[st][0]}</span>`;
         const myRec = id => (userData && userData.exams && userData.exams[id]) || null;
+        // Шалгалт өгөх сурагчид: students талбаргүй (эсвэл хоосон) бол бүх сурагч
+        const examStudentList = () => ROSTER.filter(r => r.role === 'student');
+        const examAssigned = (e, email) => !e.students || !e.students.length || e.students.includes(email);
+        // сурагчид харагдах шалгалт (багшийн «сурагчийн харагдац»-д бүгд харагдана)
+        const examForMe = e => studentPreview || !currentUser || examAssigned(e, currentUser.email) || !!myRec(e.id);
 
         function updateExamBadge() {
             const b = document.getElementById('exam-badge');
             if (!b) return;
             const n = isStudentView()
-                ? examList.filter(e => examStatus(e) === 'open' && !(myRec(e.id) && myRec(e.id).main)).length : 0;
+                ? examList.filter(e => examForMe(e) && examStatus(e) === 'open' && !(myRec(e.id) && myRec(e.id).main)).length : 0;
             b.textContent = n;
             b.classList.toggle('hidden', n === 0);
         }
@@ -4932,6 +4967,7 @@
             const rec = myRec(id);
             let items;
             if (kind === 'main') {
+                if (!examForMe(exam)) { alert('Энэ шалгалт танд зарлагдаагүй байна.'); return; }
                 if (examStatus(exam) !== 'open') { alert('Шалгалт одоогоор нээлттэй биш байна.'); return; }
                 if (rec && rec.main) { alert('Та энэ шалгалтыг өгсөн байна.'); return; }
                 items = buildExamItems(exam);
@@ -5021,7 +5057,7 @@
         function renderHomeExamBanner() {
             const box = document.getElementById('home-exam-banner');
             if (!box) return;
-            const open = isStudentView() ? examList.filter(e => examStatus(e) === 'open' && !(myRec(e.id) && myRec(e.id).main)) : [];
+            const open = isStudentView() ? examList.filter(e => examForMe(e) && examStatus(e) === 'open' && !(myRec(e.id) && myRec(e.id).main)) : [];
             box.classList.toggle('hidden', !open.length);
             box.innerHTML = open.length ? `<div class="bg-rose-50 border border-rose-200 rounded-2xl p-5 space-y-3">
                 <div class="font-extrabold text-rose-800">📝 Таны өгөх шалгалт байна</div>
@@ -5038,7 +5074,7 @@
             examList = await Backend.getExams();
             updateExamBadge();
             if (examView) { root.innerHTML = examDetailHtml(examView); return; }
-            const list = examList.slice().sort((a, b) => b.opensAt - a.opensAt);
+            const list = examList.filter(examForMe).sort((a, b) => b.opensAt - a.opensAt);
             root.innerHTML = list.length
                 ? `<div class="grid grid-cols-1 md:grid-cols-2 gap-4">${list.map(examCardHtml).join('')}</div>`
                 : '<div class="bg-white rounded-2xl border border-slate-100 p-10 text-center text-slate-400 font-semibold">Багш одоогоор шалгалт зарлаагүй байна</div>';
@@ -5161,8 +5197,12 @@
             const v = {
                 title: e ? e.title : '', topics: e ? e.topics : [], modes: e ? e.modes : [1, 2],
                 count: e ? e.count : 20, dur: e ? e.durationMin : 15,
-                opens: toLocalInput(e ? e.opensAt : now), closes: toLocalInput(e ? e.closesAt : now + 7 * 864e5)
+                opens: toLocalInput(e ? e.opensAt : now), closes: toLocalInput(e ? e.closesAt : now + 7 * 864e5),
+                students: e && e.students && e.students.length ? e.students : examStudentList().map(r => r.email)
             };
+            const scb = r => `<label class="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 cursor-pointer text-sm font-semibold text-slate-700">
+                <input type="checkbox" name="ex-student" value="${escH(r.email)}" ${v.students.includes(r.email) ? 'checked' : ''} onchange="examFormUpdate()">
+                <span class="min-w-0 break-words">${escH(r.name)}</span></label>`;
             const tcb = (k, grp) => `<label class="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 cursor-pointer text-sm font-semibold text-slate-700">
                 <input type="checkbox" name="ex-topic" data-grp="${grp}" value="${k}" ${v.topics.includes(k) ? 'checked' : ''} onchange="examFormUpdate()">
                 <span class="min-w-0 break-words">${escH(topicShort(k))} <span class="text-xs text-slate-400">(${(wordsByTopic[k] || []).length})</span></span></label>`;
@@ -5175,7 +5215,12 @@
                 <div><div class="text-xs font-bold text-slate-500 uppercase">Сэдэв сонгох</div>
                     ${grpHead('Нэр үг', 'noun')}<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">${NOUN_KEYS.map(k => tcb(k, 'noun')).join('')}</div>
                     ${grpHead('Тэмдэг нэр', 'adj')}<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">${tcb('ADJ', 'adj')}</div>
-                    ${grpHead('Үйл үг', 'verb')}<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">${VERB_KEYS.map(k => tcb(k, 'verb')).join('')}</div></div>
+                    ${grpHead('Үйл үг', 'verb')}<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">${VERB_KEYS.map(k => tcb(k, 'verb')).join('')}</div>
+                    ${grpHead('Угтвар үг (падежаар)', 'prep')}<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">${PREP_KEYS.map(k => tcb(k, 'prep')).join('')}</div>
+                    <p class="text-xs text-slate-400 mt-2">Угтвар үгийн сэдвээс орчуулга → угтвар үг, өгүүлбэрт нөхөх, угтвар үг → падеж гэсэн сонгох асуулт гарна (доорх агуулга сонголтоос хамаарахгүй).</p></div>
+                <div><div class="flex items-center justify-between mb-2"><div class="text-xs font-bold text-slate-500 uppercase">Шалгалт өгөх сурагчид</div>
+                    <button type="button" onclick="examToggleStudents()" class="text-xs font-bold text-indigo-600">Бүгдийг сонгох / болих</button></div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">${examStudentList().map(scb).join('')}</div></div>
                 <div><div class="text-xs font-bold text-slate-500 uppercase mb-2">Агуулга (асуултын төрөл)</div>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">${EXAM_MODES.map(m => `<label class="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 cursor-pointer text-sm font-semibold text-slate-700">
                         <input type="checkbox" name="ex-mode" value="${m}" ${v.modes.includes(m) ? 'checked' : ''} onchange="examFormUpdate()"><span>${escH(MODE_NAMES[m])}</span></label>`).join('')}</div>
@@ -5198,19 +5243,28 @@
             boxes.forEach(b => { b.checked = !all; });
             examFormUpdate();
         }
+        function examToggleStudents() {
+            const boxes = [...document.querySelectorAll('input[name="ex-student"]')];
+            const all = boxes.every(b => b.checked);
+            boxes.forEach(b => { b.checked = !all; });
+            examFormUpdate();
+        }
         function examFormUpdate() {
             const el = document.getElementById('ex-summary');
             if (!el) return;
             const topics = checkedVals('ex-topic');
             const avail = topics.reduce((s, k) => s + (wordsByTopic[k] || []).length, 0);
             const count = parseInt(document.getElementById('ex-count').value, 10) || 0;
-            el.innerHTML = topics.length
+            const nSt = checkedVals('ex-student').length, allSt = examStudentList().length;
+            const stTxt = nSt ? ` Шалгалт өгөх: <b>${nSt === allSt ? 'бүх сурагч (' + nSt + ')' : nSt + ' сурагч'}</b>.` : ' <span class="text-amber-600">Шалгалт өгөх сурагчаа сонгоно уу.</span>';
+            el.innerHTML = (topics.length
                 ? `Сонгосон ${topics.length} сэдэвт нийт <b>${avail}</b> үг байна.` + (count > avail ? ` <span class="text-amber-600">Асуултын тоо үгсээс их тул ${avail} асуулт болно.</span>` : '')
-                : '<span class="text-amber-600">Хамгийн багадаа нэг сэдэв сонгоно уу.</span>';
+                : '<span class="text-amber-600">Хамгийн багадаа нэг сэдэв сонгоно уу.</span>') + stTxt;
         }
         async function examSave() {
             const title = document.getElementById('ex-title').value.trim();
-            const topics = checkedVals('ex-topic').sort((a, b) => ALL_TOPIC_KEYS.indexOf(a) - ALL_TOPIC_KEYS.indexOf(b));
+            const topics = checkedVals('ex-topic').sort((a, b) => examTopicOrder(a) - examTopicOrder(b));
+            const students = checkedVals('ex-student');
             const modes = checkedVals('ex-mode').map(Number);
             const count = parseInt(document.getElementById('ex-count').value, 10);
             const dur = parseInt(document.getElementById('ex-dur').value, 10);
@@ -5218,13 +5272,16 @@
             const closes = new Date(document.getElementById('ex-closes').value).getTime();
             if (!title) return alert('Шалгалтын нэрийг оруулна уу.');
             if (!topics.length) return alert('Хамгийн багадаа нэг сэдэв сонгоно уу.');
-            if (!modes.length) return alert('Хамгийн багадаа нэг агуулга (асуултын төрөл) сонгоно уу.');
+            if (!modes.length && topics.some(k => !isPrepKey(k))) return alert('Хамгийн багадаа нэг агуулга (асуултын төрөл) сонгоно уу.');
+            if (!students.length) return alert('Шалгалт өгөх хамгийн багадаа нэг сурагч сонгоно уу.');
             if (!(count >= 1) || !(dur >= 1)) return alert('Асуултын тоо болон хугацааг зөв оруулна уу.');
             if (isNaN(opens) || isNaN(closes)) return alert('Нээгдэх болон хаагдах хугацааг оруулна уу.');
             if (closes <= opens) return alert('Хаагдах хугацаа нээгдэх хугацаанаас хойно байх ёстой.');
             const list = examList.slice();
             const old = examEditing ? list.findIndex(x => x.id === examEditing) : -1;
             const exam = { id: old >= 0 ? list[old].id : 'e' + Date.now().toString(36), title, topics, modes, count: Math.min(count, 100), durationMin: dur, opensAt: opens, closesAt: closes, created: old >= 0 ? list[old].created : Date.now() };
+            // бүх сурагчийг сонгосон бол students талбар хадгалахгүй (= бүгд)
+            if (students.length < examStudentList().length) exam.students = students;
             if (old >= 0) list[old] = exam; else list.push(exam);
             const ok = await Backend.saveExams(list);
             if (!ok) alert('Анхааруулга: шалгалтыг Firebase дээр хадгалж чадсангүй. Зөвхөн энэ хөтөч дээр хадгалагдлаа.');
@@ -5249,13 +5306,17 @@
             alert('Болсон. Сурагч хуудсаа дахин ачаалж (гараад дахин нэвтэрч) шалгалтаа өгнө үү.');
         }
         function examRows(id) {
-            return ROSTER.filter(r => r.role === 'student').map(st => {
+            const e = examList.find(x => x.id === id) || {};
+            return examStudentList().map(st => {
                 const d = teacherCache[st.email];
                 const rec = d && d.exams && d.exams[id];
                 const main = rec && rec.main;
                 return { st, rec, main, an: analyzeAttempt(main), p: main ? pct(main.c, main.n) : null };
-            });
+            }).filter(r => examAssigned(e, r.st.email) || r.rec);
         }
+        const examWhoHtml = e => `<div class="text-xs text-slate-500 font-semibold">👥 ${e.students && e.students.length
+            ? escH(e.students.map(m => (ROSTER.find(r => r.email === m) || { name: m }).name).join(', '))
+            : 'Бүх сурагч'}</div>`;
         function examAdminListHtml() {
             if (!examList.length) return '<div class="bg-white rounded-2xl border border-slate-100 p-10 text-center text-slate-400 font-semibold">Шалгалт зарлаагүй байна. «＋ Шинэ шалгалт» товчийг дарна уу.</div>';
             return `<div class="grid grid-cols-1 lg:grid-cols-2 gap-4">${examList.slice().sort((a, b) => b.opensAt - a.opensAt).map(e => {
@@ -5265,6 +5326,7 @@
                     <div class="flex justify-between items-start gap-2"><h3 class="font-extrabold text-slate-800 text-lg break-words min-w-0">${escH(e.title)}</h3>${statusBadge(examStatus(e))}</div>
                     <div class="flex flex-wrap gap-1.5">${e.topics.map(k => `<span class="bg-indigo-50 text-indigo-700 text-xs font-bold px-2.5 py-1 rounded-full">${escH(topicShort(k))}</span>`).join('')}</div>
                     <div class="text-xs text-slate-500 font-semibold">${e.count} асуулт · ${e.durationMin} минут<br>${fmtDate(e.opensAt)} → ${fmtDate(e.closesAt)}</div>
+                    ${examWhoHtml(e)}
                     <div class="grid grid-cols-2 gap-2 text-center">
                         <div class="bg-slate-50 rounded-xl p-2"><div class="text-xs text-slate-400 font-bold">Өгсөн</div><div class="font-extrabold text-slate-800">${taken.length} / ${rows.length}</div></div>
                         <div class="bg-slate-50 rounded-xl p-2"><div class="text-xs text-slate-400 font-bold">Дундаж</div><div class="font-extrabold text-slate-800">${avg === null ? '—' : avg + '%'}</div></div>
@@ -6651,6 +6713,7 @@
 
     // --- сэдвийн түлхүүр, нэр ---
     topicKeyOf = function (item) {
+        if (item.prep) return 'P_' + CASE_LEARN[item.task.ci].key;
         if (item.pos === 'verb') return 'V' + item.group;
         if (item.pos === 'adj') return 'ADJ';
         if (item.extra) return item.topic;
@@ -6658,11 +6721,13 @@
     };
     topicShort = function (key) {
         if (key === 'ADJ') return 'Тэмдэг нэр';
+        if (isPrepKey(key)) { const c = prepCaseOf(key); return 'Угтвар үг · ' + (c ? c.short : key); }
         if (VK.test(key)) return VERB_GROUP_MN[key.slice(1)] || key;
         return nounTopicName(key);
     };
     topicLabel = function (key) {
         if (key === 'ADJ') return 'Тэмдэг нэр';
+        if (isPrepKey(key)) return topicShort(key);
         if (VK.test(key)) return 'Үйл үг · ' + topicShort(key);
         return 'Нэр үг · ' + topicShort(key);
     };
@@ -6672,6 +6737,8 @@
         return _topicOf(item);
     };
     openVocabTopic = function (key) {
+        // угтвар үгийн сэдэв: «Суръя» хэсгийн тухайн падежийг нээнэ
+        if (isPrepKey(key)) { caseLearnIdx = Math.max(0, PREP_KEYS.indexOf(key)); showScreen('case-learn'); return; }
         vocabState.q = '';
         const inp = document.getElementById('vocab-search'); if (inp) inp.value = '';
         if (key === 'ADJ') { vocabState.pos = 'adj'; vocabState.sub = 'all'; }
@@ -6686,6 +6753,7 @@
     ALL_TOPIC_KEYS.push(...NOUN_KEYS, 'ADJ', ...VERB_KEYS);
     Object.keys(wordsByTopic).forEach(k => delete wordsByTopic[k]);
     vocabularyData.forEach(v => { const k = topicKeyOf(v); (wordsByTopic[k] = wordsByTopic[k] || []).push(v); });
+    addPrepTopics();
     ensureStats();
 
     // --- шалгалтад асуултын төрөл тохирох эсэх ---
