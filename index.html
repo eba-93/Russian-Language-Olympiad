@@ -2743,46 +2743,38 @@
             }
             return shuffle(out);
         }
-        function setupPrepQuestion(q) {
-            const t = q.task, c = CASE_LEARN[t.ci], p = c.preps[t.pi];
-            const target = document.getElementById('question-target');
-            const sub = document.getElementById('question-subtext');
-            let answer, labels;
-            if (currentQuizMode === 166) {
-                document.getElementById('prompt-badge').textContent = "Предлог → падеж";
-                target.textContent = p[0];
-                sub.textContent = "С каким падежом употребляется этот предлог?";
-                answer = c.name;
-                labels = CASE_LEARN.map(x => x.name);
-            } else if (currentQuizMode === 167) {
-                document.getElementById('prompt-badge').textContent = `Предлог · ${c.short}`;
-                target.textContent = p[1];
-                sub.textContent = `Выберите предлог (${c.name}, ${c.ask})`;
-                answer = p[0];
+        // «Суръя» угтвар үгийн асуултыг { b, p, s, o, c } хэлбэрт бүрдүүлнэ (дасгал, тулаан аль алинд)
+        function prepChoiceQ(item) {
+            const t = item.task, c = CASE_LEARN[t.ci], p = c.preps[t.pi];
+            const m = item._mode;
+            if (m === 166) return { b: "Предлог → падеж", p: p[0], s: "С каким падежом употребляется этот предлог?", c: c.name, o: CASE_LEARN.map(x => x.name) };
+            if (m === 167) {
                 const mine = new Set(prepVariants(p[0]));
                 const d = [];
                 for (const x of shuffle(CASE_LEARN.flatMap(cc => cc.preps.map(pp => pp[0])))) {
-                    if (x === answer || d.includes(x) || prepVariants(x).some(w => mine.has(w))) continue;
+                    if (x === p[0] || d.includes(x) || prepVariants(x).some(w => mine.has(w))) continue;
                     d.push(x);
                     if (d.length === 3) break;
                 }
-                labels = shuffle([answer, ...d]);
-            } else {
-                document.getElementById('prompt-badge').textContent = "Вставьте предлог";
-                target.textContent = t.sentence;
-                sub.textContent = `Падеж: ${c.name} (${c.ask})`;
-                answer = t.answer;
-                // зөвхөн өөр падежийн угтвар үгс. Нэр үгийн хэлбэр давхцдаг падежуудыг хооронд нь хольдоггүй:
-                // Д.п ↔ П.п (маме, улице), Р.п ↔ В.п (дома, работы = олон тооны В.п)
-                const twin = { "Дат": "Пред", "Пред": "Дат", "Род": "Вин", "Вин": "Род" }[c.key];
-                const own = caseVariants(t.ci);
-                const d = [];
-                CASE_LEARN.forEach((cc, j) => { if (j !== t.ci && cc.key !== twin) cc.preps.forEach(pp => {
-                    const w = prepVariants(pp[0])[0];
-                    if (!prepVariants(pp[0]).some(v => own.has(v)) && !d.includes(w)) d.push(w);
-                }); });
-                labels = shuffle([answer, ...shuffle(d).slice(0, 3)]);
+                return { b: `Предлог · ${c.short}`, p: p[1], s: `Выберите предлог (${c.name}, ${c.ask})`, c: p[0], o: shuffle([p[0], ...d]) };
             }
+            // зөвхөн өөр падежийн угтвар үгс. Нэр үгийн хэлбэр давхцдаг падежуудыг хооронд нь хольдоггүй:
+            // Д.п ↔ П.п (маме, улице), Р.п ↔ В.п (дома, работы = олон тооны В.п)
+            const twin = { "Дат": "Пред", "Пред": "Дат", "Род": "Вин", "Вин": "Род" }[c.key];
+            const own = caseVariants(t.ci);
+            const d = [];
+            CASE_LEARN.forEach((cc, j) => { if (j !== t.ci && cc.key !== twin) cc.preps.forEach(pp => {
+                const w = prepVariants(pp[0])[0];
+                if (!prepVariants(pp[0]).some(v => own.has(v)) && !d.includes(w)) d.push(w);
+            }); });
+            return { b: "Вставьте предлог", p: t.sentence, s: `Падеж: ${c.name} (${c.ask})`, c: t.answer, o: shuffle([t.answer, ...shuffle(d).slice(0, 3)]) };
+        }
+        function setupPrepQuestion(q) {
+            const cq = prepChoiceQ(q);
+            document.getElementById('prompt-badge').textContent = cq.b;
+            document.getElementById('question-target').textContent = cq.p;
+            document.getElementById('question-subtext').textContent = cq.s;
+            const answer = cq.c, labels = cq.o;
             const box = document.getElementById('options-container');
             box.classList.remove('hidden');
             box.innerHTML = '';
@@ -3821,6 +3813,8 @@
             163: 'Угтвар үг: В.п',
             164: 'Угтвар үг: Т.п',
             165: 'Угтвар үг: П.п',
+            170: 'Угтвар үг + падеж: хувилгаж бичих',
+            171: 'Угтвар үг: падеж, орчуулга, нөхөх (сонгох)',
             err: 'Алдаан дээр ажиллах'
         };
         const NOUN_TOPICS = {
@@ -6858,7 +6852,8 @@
     // =====================================================================
     // 3) ХАЛЗ ТУЛААН (BATTLE)
     // =====================================================================
-    const BATTLE_IDS = [1, 2, 3, 4, 6, 7, 8, 101, 102, 103, 104, 131, 132, 141, 142, 151, 152, 91, 92, 93, 94];
+    const BATTLE_IDS = [1, 2, 3, 4, 6, 7, 8, 101, 102, 103, 104, 131, 132, 141, 142, 151, 152, 170, 171, 91, 92, 93, 94];
+    const BATTLE_NEW_V4 = [170, 171];   // v4-д нэмэгдсэн угтвар үгийн дасгалууд
     const BATTLE_MODES = {};
     BATTLE_IDS.forEach(m => { BATTLE_MODES[m] = MODE_NAMES[m]; });
     const BATTLE_COUNTS = [10, 20, 30, 40];
@@ -6944,6 +6939,8 @@
                 const c = d.data();
                 // v=2-оос өмнөх (3 дасгалтай) тохиргоог бүх дасгал болгож шинэчилнэ
                 B.cfg = Object.assign({}, DEF_CFG, c.v >= 2 ? { modes: c.modes || DEF_CFG.modes, counts: c.counts || DEF_CFG.counts } : {}, { open: c.open === true });
+                // v4-өөс өмнө хадгалсан тохиргоонд шинэ (угтвар үгийн) дасгалуудыг нэмнэ
+                if (c.v >= 2 && c.v < 4 && c.modes) B.cfg.modes = Array.from(new Set(c.modes.concat(BATTLE_NEW_V4)));
             }
             onBattleChange();
         }, () => {}));
@@ -7135,8 +7132,10 @@
         }
     }
     // --- сонгосон сэдвийн үгсээр асуулт (багшийн зарласан тулаан) ---
-    const NONVERB_MODES = [1, 2, 3, 4, 6, 7, 8, 101, 102, 103, 104, 131, 132, 141, 142, 151, 152];
+    const NONVERB_MODES = [1, 2, 3, 4, 6, 7, 8, 101, 102, 103, 104, 131, 132, 141, 142, 151, 152, 170];
     function questionFor(w, m) {
+        if (m === 171) return null;
+        if (m === 170) return w.pos === 'noun' ? (genPrepWrite(1, [w])[0] || null) : null;
         if (m >= 91 && m <= 94) {
             const v = verbs.find(x => x.id === w.id);
             return v ? (genVerbs(m, 1, [v])[0] || null) : null;
@@ -7168,8 +7167,31 @@
         }
         return shuffle(out);
     }
+    // --- угтвар үгийн тулаан ---
+    // 170: угтвар үгтэй өгүүлбэрт нэр үгийг хувилгаж бичих (ганц/олон тоо 50/50, падеж·угтвар ээлжлэн)
+    function genPrepWrite(n, words) {
+        // сэдэвгүй тулаанд тоолж болох (ганц, олон тоотой) нэр үгс л орно — «около погоды» шиг утгагүй өгүүлбэрээс сэргийлнэ
+        const pool = words
+            ? words.filter(v => v.pos === 'noun' && (ltHas(v, false) || ltHas(v, true)))
+            : vocabularyData.filter(v => v.pos === 'noun' && ltHas(v, false) && ltHas(v, true));
+        if (!pool.length) return [];
+        let picked = [];
+        while (picked.length < n) picked = picked.concat(shuffle(pool));
+        return ltMakeQs(picked.slice(0, n), [0, 1, 2, 3, 4], () => []);
+    }
+    // 171: «Суръя»-гийн угтвар үгийн асуултууд (сонгох)
+    function genPrepChoice(n) {
+        let items = [];
+        while (items.length < n) items = items.concat(buildPrepQuestions(160));
+        return shuffle(items).slice(0, n).map(it => {
+            const cq = prepChoiceQ(it), c = CASE_LEARN[it.task.ci], pp = c.preps[it.task.pi];
+            return { t: 'c', b: cq.b, p: cq.p, s: cq.s, o: cq.o, c: cq.c, show: `${cq.c} · ${pp[0]} — ${pp[1]} (${c.short})` };
+        });
+    }
     function makeBattleQuestions(mode, n) {
         if (mode >= 91 && mode <= 94) return genVerbs(mode, n);
+        if (mode === 170) return genPrepWrite(n);
+        if (mode === 171) return genPrepChoice(n);
         const out = [];
         let pool = nonVerb();
         if (mode === 6 || mode === 7 || mode === 8 || CASE_NAMES[mode]) pool = pool.filter(v => v.pos === 'noun');
@@ -7678,7 +7700,7 @@
     }
     async function battleSaveCfg() {
         const cfg = {
-            v: 3,
+            v: 4,
             open: !!B.cfg.open,
             counts: [...document.querySelectorAll('input[name="bc-count"]:checked')].map(i => Number(i.value)),
             modes: [...document.querySelectorAll('input[name="bc-mode"]:checked')].map(i => Number(i.value))
@@ -7687,7 +7709,7 @@
         try { await bcfgDoc().set(cfg); B.cfg = cfg; alert('Хадгаллаа.'); renderBattleAdmin(); } catch (e) { alert('Хадгалж чадсангүй.'); }
     }
     async function battleSetOpen(open) {
-        const cfg = { v: 3, open: !!open, modes: B.cfg.modes || DEF_CFG.modes, counts: B.cfg.counts || DEF_CFG.counts };
+        const cfg = { v: 4, open: !!open, modes: B.cfg.modes || DEF_CFG.modes, counts: B.cfg.counts || DEF_CFG.counts };
         try { await bcfgDoc().set(cfg); B.cfg = Object.assign({}, DEF_CFG, cfg); renderBattleAdmin(); }
         catch (e) { alert('Хадгалж чадсангүй. Интернэт эсвэл Firebase-ийн эрхийг шалгана уу.'); }
     }
@@ -8066,20 +8088,14 @@
     }
     const ltCount = total => total ? Math.max(1, Math.round(total * 0.5)) : 0;
 
-    function buildLearnedTask(email, cases) {
-        const P = ltPool(email);
-        const N = ltCount(P.total);
-        if (!N || !cases.length) return null;
-        // 1) өмнө цөөн орсон үгсийг түрүүлж, адилхан бол санамсаргүй дарааллаар 50%-ийг сонгоно
-        const uses = ltUses(email);
-        const picked = shuffle(P.nouns.concat(P.adjs)).map(v => ({ v, u: uses[v.id] || 0, r: Math.random() }))
-            .sort((a, b) => a.u - b.u || a.r - b.r).slice(0, N).map(x => x.v);
-        // тэмдэг нэрийг хослуулах нэр үгс (ганц, олон тооны хэлбэр бүрэн)
+    // picked: үгс (нэр үг / тэмдэг нэр) → асуултууд. ownNouns(pl): тэмдэг нэрийг хослуулах нэр үгс
+    function ltMakeQs(picked, cases, ownNouns) {
+        const N = picked.length;
         const pairNouns = pl => {
-            const own = P.nouns.filter(n => ltHas(n, pl) && n.gender !== 'мн.ч.' && !/\s/.test(n.word));
+            const own = ownNouns(pl);
             return own.length ? own : vocabularyData.filter(n => n.pos === 'noun' && !n.extra && ltHas(n, pl));
         };
-        // 2) ганц / олон тоо: 50% / 50% (сондгой бол санамсаргүй)
+        // ганц / олон тоо: 50% / 50% (сондгой бол санамсаргүй)
         const canPl = v => v.pos === 'adj' ? pairNouns(true).length > 0 : ltHas(v, true);
         const canSg = v => v.pos === 'adj' ? pairNouns(false).length > 0 : ltHas(v, false);
         let plTarget = Math.floor(N / 2) + (N % 2 && Math.random() < 0.5 ? 1 : 0);
@@ -8087,7 +8103,7 @@
         items.forEach(it => { if (!canSg(it.v)) { it.pl = true; plTarget--; } });          // зөвхөн олон тоотой үгс
         items.forEach(it => { if (it.pl === null && !canPl(it.v)) it.pl = false; });       // олон тоогүй үгс
         items.filter(it => it.pl === null).forEach(it => { it.pl = plTarget > 0; if (it.pl) plTarget--; });
-        // 3) падеж, угтвар үгийг ээлжлэн хуваарилна (дугуйлан бүрт дахин холино)
+        // падеж, угтвар үгийг ээлжлэн хуваарилна (дугуйлан бүрт дахин холино)
         let caseSeq = [];
         while (caseSeq.length < N) caseSeq = caseSeq.concat(shuffle(cases));
         const prepQ = {};
@@ -8095,7 +8111,7 @@
             if (!prepQ[ci] || !prepQ[ci].length) prepQ[ci] = shuffle(LT_PREPS[ci]);
             return prepQ[ci].shift();
         };
-        const qs = shuffle(items).map((it, i) => {
+        return shuffle(items).map((it, i) => {
             const ci = caseSeq[i], c = LT_CASES[ci], [p, sen] = nextPrep(ci);
             let nom, ans;
             if (it.v.pos === 'adj') {
@@ -8118,7 +8134,17 @@
                 show: sentence.replace('{}', ans), w: it.v.id, c5: ci, pl: it.pl ? 1 : 0, pr: pp
             };
         });
-        return { qs, words: picked.map(v => v.id), pool: P };
+    }
+    function buildLearnedTask(email, cases) {
+        const P = ltPool(email);
+        const N = ltCount(P.total);
+        if (!N || !cases.length) return null;
+        // өмнө цөөн орсон үгсийг түрүүлж, адилхан бол санамсаргүй дарааллаар 50%-ийг сонгоно
+        const uses = ltUses(email);
+        const picked = shuffle(P.nouns.concat(P.adjs)).map(v => ({ v, u: uses[v.id] || 0, r: Math.random() }))
+            .sort((a, b) => a.u - b.u || a.r - b.r).slice(0, N).map(x => x.v);
+        const own = pl => P.nouns.filter(n => ltHas(n, pl) && n.gender !== 'мн.ч.' && !/\s/.test(n.word));
+        return { qs: ltMakeQs(picked, cases, own), words: picked.map(v => v.id), pool: P };
     }
 
     // --- багшийн маягт (сурагчийн дэлгэрэнгүй → «Цээжилсэн үгс» карт) ---
@@ -8184,7 +8210,7 @@
         ltRefresh();
     }
     window.learnedTaskBoxHtml = learnedTaskBoxHtml;
-    window.__lt = { buildLearnedTask, xPlural, ltPool };
+    window.__lt = { buildLearnedTask, xPlural, ltPool, makeBattleQuestions, makeTopicQuestions };
     Object.assign(window, { learnedTaskToggle, learnedTaskCase, learnedTaskField, learnedTaskSend, learnedTaskDelete });
 
     Object.assign(window, { taskFormToggle, taskSend, taskDelete, taskOpen, taskClose, taskSubmit, taskPick });
