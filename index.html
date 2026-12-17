@@ -7177,7 +7177,8 @@
         if (!pool.length) return [];
         let picked = [];
         while (picked.length < n) picked = picked.concat(shuffle(pool));
-        return ltMakeQs(picked.slice(0, n), [0, 1, 2, 3, 4], () => []);
+        // тулаанд падежийн нэр, ганц/олон тоог сурагчид хэлэхгүй
+        return ltMakeQs(picked.slice(0, n), [0, 1, 2, 3, 4], () => []).map(q => Object.assign(q, { b: 'Угтвар үгтэй хувилгах' }));
     }
     // 171: «Суръя»-гийн угтвар үгийн асуултууд (сонгох)
     function genPrepChoice(n) {
@@ -7185,7 +7186,9 @@
         while (items.length < n) items = items.concat(buildPrepQuestions(160));
         return shuffle(items).slice(0, n).map(it => {
             const cq = prepChoiceQ(it), c = CASE_LEARN[it.task.ci], pp = c.preps[it.task.pi];
-            return { t: 'c', b: cq.b, p: cq.p, s: cq.s, o: cq.o, c: cq.c, show: `${cq.c} · ${pp[0]} — ${pp[1]} (${c.short})` };
+            // тулаанд падежийн нэрийг асуултад харуулахгүй (зөвхөн хариулсны дараа)
+            const hide = { 167: ['Предлог', 'Выберите предлог'], 168: ['Вставьте предлог', 'Выберите предлог'] }[it._mode];
+            return { t: 'c', b: hide ? hide[0] : cq.b, p: cq.p, s: hide ? hide[1] : cq.s, o: cq.o, c: cq.c, show: `${cq.c} · ${pp[0]} — ${pp[1]} (${c.short})` };
         });
     }
     function makeBattleQuestions(mode, n) {
