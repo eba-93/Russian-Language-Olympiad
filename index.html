@@ -2934,22 +2934,31 @@
             ['P', 1, 'pl', 'L', 'around', "Вчера дети весь день ... и играли в реке."]
         ];
         const motionForm = (pair, dir, key) => MOTION_FORMS[pair][dir].split(' ')[MOTION_KEYS.indexOf(key)];
-        // 5 хос × (2 нэг чиглэлт + 2 олон чиглэлт) = 20 асуулт
-        function buildMotionQuestions() {
-            const all = MOTION_BANK.map(([pair, dir, key, other, rule, sentence], i) => {
-                const answer = motionForm(pair, dir, key), inf = motionForm(pair, dir, 'inf');
-                return {
-                    id: `motion_${i}`, _noStats: true, _mode: MOTION_MODE, accent: inf, mn: MOTION_MN[pair], desc: MOTION_RULES[rule],
-                    task: {
-                        pair, dir, sentence, answer,
-                        full: sentence.replace('...', answer).replace(/ \.$/, '.').replace(' . ', '. '),
-                        options: [pair, other].flatMap(x => [motionForm(x, 0, key), motionForm(x, 1, key)])
-                    }
-                };
-            });
-            const out = Object.keys(MOTION_FORMS).flatMap(p => [0, 1].flatMap(d =>
-                shuffle(all.filter(q => q.task.pair === p && q.task.dir === d)).slice(0, 2)));
-            return shuffle(out);
+        const MOTION_ITEMS = MOTION_BANK.map(([pair, dir, key, other, rule, sentence], i) => {
+            const answer = motionForm(pair, dir, key), inf = motionForm(pair, dir, 'inf');
+            return {
+                id: `motion_${i}`, motion: true, _noStats: true, _mode: MOTION_MODE, accent: inf, mn: MOTION_MN[pair], desc: MOTION_RULES[rule],
+                task: {
+                    pair, dir, sentence, answer,
+                    full: sentence.replace('...', answer).replace(/ \.$/, '.').replace(' . ', '. '),
+                    options: [pair, other].flatMap(x => [motionForm(x, 0, key), motionForm(x, 1, key)])
+                }
+            };
+        });
+        const motionExplain = q => `${q.task.full} «${q.accent}» — ${q.mn}: ${q.desc}.`;
+        // Шалгалт, тулааны сэдэв: хос бүр нэг сэдэв (M_W ...)
+        const MOTION_TOPICS = Object.keys(MOTION_FORMS).map(p => 'M_' + p);
+        const isMotionKey = k => /^M_/.test(k);
+        const motionTopicName = k => 'Хөдөлгөөн · ' + motionForm(k.slice(2), 0, 'inf') + ' / ' + motionForm(k.slice(2), 1, 'inf');
+        // 5 хос × 2 чиглэл = 10 бүлгээс ээлжлэн авна: 20 асуултад бүлэг бүрээс 2
+        function buildMotionQuestions(n = 20, items = MOTION_ITEMS) {
+            const groups = {};
+            shuffle(items).forEach(q => { const k = q.task.pair + q.task.dir; (groups[k] = groups[k] || []).push(q); });
+            const lists = shuffle(Object.values(groups)), out = [];
+            for (let i = 0; out.length < n && lists.some(l => i < l.length); i++) {
+                lists.forEach(l => { if (i < l.length && out.length < n) out.push(l[i]); });
+            }
+            return shuffle(out).map(q => Object.assign({}, q));
         }
         function setupMotionQuestion(q) {
             document.getElementById('prompt-badge').textContent = "Глаголы движения";
@@ -2974,8 +2983,8 @@
             document.querySelectorAll('#options-container button').forEach(b => b.disabled = true);
             clickedBtn.classList.remove('bg-slate-50/50', 'border-slate-100');
             clickedBtn.classList.add(...(isCorrect ? ['bg-emerald-500', 'text-white', 'border-emerald-600'] : ['bg-rose-500', 'text-white', 'border-rose-600']));
-            showFeedback(isCorrect, q, `${q.task.full} «${q.accent}» — ${q.mn}: ${q.desc}.`);
-            if (!isCorrect) {
+            showFeedback(isCorrect, q, motionExplain(q));
+            if (!isCorrect && !(examCtx && examCtx.kind === 'main')) {
                 // Алдсан үед тайлбарыг уншиж амжихын тулд автоматаар шилжихгүй
                 clearTimeout(autoNextTimer);
                 document.getElementById('feedback-box').classList.remove('hidden');
@@ -4468,7 +4477,7 @@
             const weakWords = wordList.filter(o => o.x > o.c).sort((a, b) => (b.x - b.c) - (a.x - a.c)).slice(0, 12);
             const strongWords = wordList.filter(o => o.c >= 3 && o.x === 0).sort((a, b) => b.c - a.c).slice(0, 12);
             const slowWords = Object.keys(s.wordTime || {}).map(id => ({ w: wordById[id], avg: s.wordTime[id].sec / s.wordTime[id].n, n: s.wordTime[id].n }))
-                .filter(o => o.w && !o.w.prep && o.n >= 2).sort((a, b) => b.avg - a.avg).slice(0, 8);
+                .filter(o => o.w && !o.w.prep && !o.w.motion && o.n >= 2).sort((a, b) => b.avg - a.avg).slice(0, 8);
             const chip = (o, cls, extra) => `<span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-bold ${cls}">${o.w.accent}<span class="text-xs opacity-70">${extra}</span></span>`;
 
             // Сүүлийн сессүүд
@@ -4963,6 +4972,7 @@
         // Сэдвийн түлхүүр: нэр үг = H,R,K,F,C,L,B,T,O · тэмдэг нэр = ADJ · үйл үг = V1..V5
         function topicKeyOf(item) {
             if (item.prep) return 'P_' + CASE_LEARN[item.task.ci].key;
+            if (item.motion) return 'M_' + item.task.pair;
             if (item.pos === 'verb') return 'V' + item.group;
             if (item.pos === 'adj') return 'ADJ';
             return (nounCats[item.id] || 'H')[0];
@@ -4970,13 +4980,14 @@
         const prepCaseOf = key => CASE_LEARN.find(c => 'P_' + c.key === key);
         function topicShort(key) {
             if (key === 'ADJ') return 'Тэмдэг нэр';
+            if (isMotionKey(key)) return motionTopicName(key);
             if (/^P_/.test(key)) { const c = prepCaseOf(key); return 'Угтвар үг · ' + (c ? c.short : key); }
             if (/^V\d$/.test(key)) return VERB_GROUP_MN[key[1]] || key;
             return NOUN_TOPICS[key] || key;
         }
         function topicLabel(key) {
             if (key === 'ADJ') return 'Тэмдэг нэр';
-            if (/^P_/.test(key)) return topicShort(key);
+            if (/^P_/.test(key) || isMotionKey(key)) return topicShort(key);
             if (/^V\d$/.test(key)) return 'Үйл үг · ' + topicShort(key);
             return 'Нэр үг · ' + topicShort(key);
         }
@@ -4997,7 +5008,11 @@
                 });
             });
         }
+        function addMotionTopics() {
+            MOTION_ITEMS.forEach(it => { wordById[it.id] = it; const k = topicKeyOf(it); (wordsByTopic[k] = wordsByTopic[k] || []).push(it); });
+        }
         addPrepTopics();
+        addMotionTopics();
         const examTopicOrder = k => isPrepKey(k) ? 1000 + PREP_KEYS.indexOf(k) : ALL_TOPIC_KEYS.indexOf(k);
         const isPrepKey = k => /^P_/.test(k);
         const EXAM_MODES = [1, 2, 3, 4, 6, 7, 8, 91, 92, 93, 94, 101, 102, 103, 104, 131, 132, 141, 142, 151, 152];
@@ -5013,6 +5028,7 @@
         }
         const rnd = arr => arr[Math.floor(Math.random() * arr.length)];
         function buildExamQuestion(item, modes) {
+            if (item.motion) return Object.assign({}, item);
             if (item.prep) {
                 // угтвар үг: орчуулга → угтвар, нөхөх, (ганц падежтай бол) угтвар → падеж
                 const p = CASE_LEARN[item.task.ci].preps[item.task.pi];
@@ -5300,7 +5316,8 @@
                 <div class="col-span-9 sm:col-span-5">${bar(r.p, r.p >= 80 ? 'bg-emerald-500' : r.p >= 60 ? 'bg-amber-500' : 'bg-rose-500')}</div>
                 <div class="col-span-3 sm:col-span-2 text-right text-sm font-bold ${r.p >= 80 ? 'text-emerald-600' : r.p >= 60 ? 'text-amber-600' : 'text-rose-600'}">${r.p}%</div></div>`).join('');
             const weakHtml = keys.length ? keys.map(k => {
-                const ws = needIds.filter(i => topicKeyOf(wordById[i]) === k).map(i => wordById[i]);
+                const ws = needIds.filter(i => topicKeyOf(wordById[i]) === k).map(i => wordById[i])
+                    .filter((w, i, arr) => !w.motion || arr.findIndex(x => x.accent === w.accent) === i);   // нэг үйл үгийг нэг л удаа
                 return `<div class="bg-rose-50/60 border border-rose-100 rounded-2xl p-4 space-y-2">
                     <div class="flex flex-wrap items-center justify-between gap-2"><b class="text-rose-800">${escH(topicLabel(k))}</b>
                     <button onclick="openVocabTopic('${k}')" class="text-xs font-bold bg-white border border-rose-200 text-rose-700 px-3 py-1.5 rounded-lg hover:bg-rose-50">📖 Толь бичигт үзэх</button></div>
@@ -5385,8 +5402,9 @@
                     ${grpHead('Нэр үг', 'noun')}<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">${NOUN_KEYS.map(k => tcb(k, 'noun')).join('')}</div>
                     ${grpHead('Тэмдэг нэр', 'adj')}<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">${tcb('ADJ', 'adj')}</div>
                     ${grpHead('Үйл үг', 'verb')}<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">${VERB_KEYS.map(k => tcb(k, 'verb')).join('')}</div>
+                    ${grpHead('Глаголы движения (хөдөлгөөн заасан үйл үг)', 'motion')}<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">${MOTION_TOPICS.map(k => tcb(k, 'motion')).join('')}</div>
                     ${grpHead('Угтвар үг (падежаар)', 'prep')}<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">${PREP_KEYS.map(k => tcb(k, 'prep')).join('')}</div>
-                    <p class="text-xs text-slate-400 mt-2">Угтвар үгийн сэдвээс орчуулга → угтвар үг, өгүүлбэрт нөхөх, угтвар үг → падеж гэсэн сонгох асуулт гарна (доорх агуулга сонголтоос хамаарахгүй).</p></div>
+                    <p class="text-xs text-slate-400 mt-2">Угтвар үгийн сэдвээс орчуулга → угтвар үг, өгүүлбэрт нөхөх, угтвар үг → падеж гэсэн сонгох асуулт, «Глаголы движения» сэдвээс өгүүлбэрт тохирох үйл үгийг сонгох асуулт гарна (доорх агуулга сонголтоос хамаарахгүй).</p></div>
                 <div><div class="flex items-center justify-between mb-2"><div class="text-xs font-bold text-slate-500 uppercase">Шалгалт өгөх сурагчид</div>
                     <button type="button" onclick="examToggleStudents()" class="text-xs font-bold text-indigo-600">Бүгдийг сонгох / болих</button></div>
                     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">${examStudentList().map(scb).join('')}</div></div>
@@ -5441,7 +5459,7 @@
             const closes = new Date(document.getElementById('ex-closes').value).getTime();
             if (!title) return alert('Шалгалтын нэрийг оруулна уу.');
             if (!topics.length) return alert('Хамгийн багадаа нэг сэдэв сонгоно уу.');
-            if (!modes.length && topics.some(k => !isPrepKey(k))) return alert('Хамгийн багадаа нэг агуулга (асуултын төрөл) сонгоно уу.');
+            if (!modes.length && topics.some(k => !isPrepKey(k) && !isMotionKey(k))) return alert('Хамгийн багадаа нэг агуулга (асуултын төрөл) сонгоно уу.');
             if (!students.length) return alert('Шалгалт өгөх хамгийн багадаа нэг сурагч сонгоно уу.');
             if (!(count >= 1) || !(dur >= 1)) return alert('Асуултын тоо болон хугацааг зөв оруулна уу.');
             if (isNaN(opens) || isNaN(closes)) return alert('Нээгдэх болон хаагдах хугацааг оруулна уу.');
@@ -5601,7 +5619,7 @@
                 <div class="col-span-8 sm:col-span-5">${bar(t.p, t.p >= 80 ? 'bg-emerald-500' : t.p >= 60 ? 'bg-amber-500' : 'bg-rose-500')}</div>
                 <div class="col-span-4 sm:col-span-2 text-right text-sm font-bold ${t.p >= 80 ? 'text-emerald-600' : t.p >= 60 ? 'text-amber-600' : 'text-rose-600'}">${t.p}% <span class="text-xs text-slate-400 font-semibold">(${t.c}/${t.c + t.w})</span></div></div>`).join('');
             const weak = rows.filter(t => t.w > 0).map(t => topicShort(t.k));
-            const missedChips = [...new Set(r.an.missed)].filter(i => wordById[i]).map(i => `<span class="bg-rose-50 border border-rose-200 rounded-xl px-3 py-1.5 text-sm"><b class="text-indigo-700">${escH(wordById[i].accent)}</b> <span class="text-slate-500">— ${escH(wordById[i].mn)}</span></span>`).join('');
+            const missedChips = [...new Set(r.an.missed)].filter(i => wordById[i]).filter((i, n, arr) => !wordById[i].motion || arr.findIndex(x => wordById[x].accent === wordById[i].accent) === n).map(i => `<span class="bg-rose-50 border border-rose-200 rounded-xl px-3 py-1.5 text-sm"><b class="text-indigo-700">${escH(wordById[i].accent)}</b> <span class="text-slate-500">— ${escH(wordById[i].mn)}</span></span>`).join('');
             const left = outstandingTopics(r.rec).map(topicShort);
             const rts = (r.rec.retakes || []).slice().reverse().map(rt => {
                 const a = analyzeAttempt(rt), rp = pct(rt.c, rt.n);
@@ -6883,6 +6901,7 @@
     // --- сэдвийн түлхүүр, нэр ---
     topicKeyOf = function (item) {
         if (item.prep) return 'P_' + CASE_LEARN[item.task.ci].key;
+        if (item.motion) return 'M_' + item.task.pair;
         if (item.pos === 'verb') return 'V' + item.group;
         if (item.pos === 'adj') return 'ADJ';
         if (item.extra) return item.topic;
@@ -6890,13 +6909,14 @@
     };
     topicShort = function (key) {
         if (key === 'ADJ') return 'Тэмдэг нэр';
+        if (isMotionKey(key)) return motionTopicName(key);
         if (isPrepKey(key)) { const c = prepCaseOf(key); return 'Угтвар үг · ' + (c ? c.short : key); }
         if (VK.test(key)) return VERB_GROUP_MN[key.slice(1)] || key;
         return nounTopicName(key);
     };
     topicLabel = function (key) {
         if (key === 'ADJ') return 'Тэмдэг нэр';
-        if (isPrepKey(key)) return topicShort(key);
+        if (isPrepKey(key) || isMotionKey(key)) return topicShort(key);
         if (VK.test(key)) return 'Үйл үг · ' + topicShort(key);
         return 'Нэр үг · ' + topicShort(key);
     };
@@ -6906,6 +6926,7 @@
         return _topicOf(item);
     };
     openVocabTopic = function (key) {
+        if (isMotionKey(key)) { verbGroup = 1; showScreen('verbs'); return; }
         // угтвар үгийн сэдэв: «Суръя» хэсгийн тухайн падежийг нээнэ
         if (isPrepKey(key)) { caseLearnIdx = Math.max(0, PREP_KEYS.indexOf(key)); showScreen('case-learn'); return; }
         vocabState.q = '';
@@ -6919,10 +6940,11 @@
     Object.keys(EXTRA_TOPICS).forEach(k => { if (!NOUN_KEYS.includes(k)) NOUN_KEYS.push(k); });
     ['x1', 'x2', 'x3', 'x4'].forEach(g => { if (!VERB_KEYS.includes('V' + g)) VERB_KEYS.push('V' + g); });
     ALL_TOPIC_KEYS.length = 0;
-    ALL_TOPIC_KEYS.push(...NOUN_KEYS, 'ADJ', ...VERB_KEYS);
+    ALL_TOPIC_KEYS.push(...NOUN_KEYS, 'ADJ', ...VERB_KEYS, ...MOTION_TOPICS);
     Object.keys(wordsByTopic).forEach(k => delete wordsByTopic[k]);
     vocabularyData.forEach(v => { const k = topicKeyOf(v); (wordsByTopic[k] = wordsByTopic[k] || []).push(v); });
     addPrepTopics();
+    addMotionTopics();
     ensureStats();
 
     // --- шалгалтад асуултын төрөл тохирох эсэх ---
@@ -7102,8 +7124,9 @@
     // =====================================================================
     // 3) ХАЛЗ ТУЛААН (BATTLE)
     // =====================================================================
-    const BATTLE_IDS = [1, 2, 3, 4, 6, 7, 8, 101, 102, 103, 104, 131, 132, 141, 142, 151, 152, 170, 171, 91, 92, 93, 94];
+    const BATTLE_IDS = [1, 2, 3, 4, 6, 7, 8, 101, 102, 103, 104, 131, 132, 141, 142, 151, 152, 170, 171, 91, 92, 93, 94, MOTION_MODE];
     const BATTLE_NEW_V4 = [170, 171];   // v4-д нэмэгдсэн угтвар үгийн дасгалууд
+    const BATTLE_NEW_V5 = [MOTION_MODE];   // v5-д нэмэгдсэн «Глаголы движения»
     const BATTLE_MODES = {};
     BATTLE_IDS.forEach(m => { BATTLE_MODES[m] = MODE_NAMES[m]; });
     const BATTLE_COUNTS = [10, 20, 30, 40];
@@ -7191,6 +7214,7 @@
                 B.cfg = Object.assign({}, DEF_CFG, c.v >= 2 ? { modes: c.modes || DEF_CFG.modes, counts: c.counts || DEF_CFG.counts } : {}, { open: c.open === true });
                 // v4-өөс өмнө хадгалсан тохиргоонд шинэ (угтвар үгийн) дасгалуудыг нэмнэ
                 if (c.v >= 2 && c.v < 4 && c.modes) B.cfg.modes = Array.from(new Set(c.modes.concat(BATTLE_NEW_V4)));
+                if (c.v >= 2 && c.v < 5 && c.modes) B.cfg.modes = Array.from(new Set(B.cfg.modes.concat(BATTLE_NEW_V5)));
             }
             onBattleChange();
         }, () => {}));
@@ -7384,6 +7408,8 @@
     // --- сонгосон сэдвийн үгсээр асуулт (багшийн зарласан тулаан) ---
     const NONVERB_MODES = [1, 2, 3, 4, 6, 7, 8, 101, 102, 103, 104, 131, 132, 141, 142, 151, 152, 170];
     function questionFor(w, m) {
+        if (w.motion) return m === MOTION_MODE ? motionQ(w) : null;
+        if (m === MOTION_MODE) return null;
         if (m === 171) return null;
         if (m === 170) return w.pos === 'noun' ? (genPrepWrite(1, [w])[0] || null) : null;
         if (m >= 91 && m <= 94) {
@@ -7397,14 +7423,19 @@
         if (q) q.w = w.id;
         return q;
     }
+    const motionQ = it => ({ t: 'c', b: 'Глаголы движения', p: it.task.sentence, s: 'Выберите правильный глагол', o: shuffle(it.task.options), c: it.task.answer, show: motionExplain(it), w: it.id });
+    // «Глаголы движения» дасгал зөвхөн өөрийн сэдвүүдтэй: тэдгээрээс сонгоогүй бол бүх хосоор (хоосон жагсаалт)
+    const topicsForMode = (keys, mode) => mode === MOTION_MODE ? keys.filter(isMotionKey) : keys;
+    const topicsText = (keys, mode) => keys.length ? keys.map(k => topicShort(k)).join(', ') : modeName(mode);
     function makeTopicQuestions(keys, mode, n) {
+        if (mode === MOTION_MODE) return buildMotionQuestions(n, keys.length ? keys.flatMap(k => wordsByTopic[k] || []) : MOTION_ITEMS).map(motionQ);
         const words = keys.flatMap(k => wordsByTopic[k] || []);
         const out = [], used = new Set();
         // Сэдэвт үг цөөн бол нэг үгийг өөр дасгалын төрлөөр дахин асууна (ижил үг+дасгал давтагдахгүй)
         for (let pass = 0; pass < 6 && out.length < n; pass++) {
             const before = out.length;
             for (const w of shuffle(words)) {
-                const modes = mode === 'mix' ? shuffle(w.pos === 'verb' ? [91, 92, 93, 94, 1, 3] : NONVERB_MODES) : [mode];
+                const modes = mode === 'mix' ? w.motion ? [MOTION_MODE] : shuffle(w.pos === 'verb' ? [91, 92, 93, 94, 1, 3] : NONVERB_MODES) : [mode];
                 for (const m of modes) {
                     const key = w.id + ':' + m;
                     if (used.has(key) && !(m >= 91 && m <= 94)) continue;
@@ -7442,6 +7473,7 @@
         });
     }
     function makeBattleQuestions(mode, n) {
+        if (mode === MOTION_MODE) return buildMotionQuestions(n).map(motionQ);
         if (mode >= 91 && mode <= 94) return genVerbs(mode, n);
         if (mode === 170) return genPrepWrite(n);
         if (mode === 171) return genPrepChoice(n);
@@ -7671,7 +7703,7 @@
                     }
                     const nq = normQ(q);
                     const label = wd ? wd.accent : (nq.show || nq.c || nq.p || '');
-                    const key = wd ? 'w' + q.w : 's' + label;
+                    const key = wd && !wd.motion ? 'w' + q.w : 's' + label;
                     const wr = r.words[key] || (r.words[key] = { label, mn: wd ? wd.mn : '', c: 0, x: 0 });
                     if (ok) wr.c++; else wr.x++;
                 });
@@ -7867,7 +7899,7 @@
                 <label class="text-xs font-bold text-slate-500">Дасгал<select id="ba-mode" class="mt-1 w-full px-3 py-2.5 rounded-xl border-2 border-slate-200 font-semibold text-slate-800 outline-none focus:border-indigo-500">
                     <option value="mix">Холимог (сэдэвт тохирох бүх дасгал)</option>${BATTLE_IDS.map(m => `<option value="${m}">${esc(BATTLE_MODES[m])}</option>`).join('')}</select></label>
                 <label class="text-xs font-bold text-slate-500">Асуултын тоо<select id="ba-n" class="mt-1 w-full px-3 py-2.5 rounded-xl border-2 border-slate-200 font-semibold text-slate-800 outline-none focus:border-indigo-500">${BATTLE_COUNTS.map(n => `<option value="${n}">${n} асуулт</option>`).join('')}</select></label>
-                <div class="flex items-end"><button onclick="battleAnnounce()" ${rows.length ? '' : 'disabled'} class="w-full bg-indigo-600 hover:bg-indigo-700 disabled:opacity-40 text-white font-bold py-2.5 rounded-xl shadow">⚔️ Тулаан зарлах</button></div>
+                <div class="flex items-end"><button onclick="battleAnnounce()" class="w-full bg-indigo-600 hover:bg-indigo-700 disabled:opacity-40 text-white font-bold py-2.5 rounded-xl shadow">⚔️ Тулаан зарлах</button></div>
             </div>
             <div><div class="text-xs font-bold text-slate-500 mb-1">Оролцох сурагчид (санамсаргүй хосоор хуваана):</div>
                 <div class="flex flex-wrap gap-x-4 gap-y-1.5">${studs.map(st => `<label class="flex items-center gap-2 text-sm font-semibold text-slate-700"><input type="checkbox" name="ba-stud" value="${esc(st.email)}" checked style="width:1.1rem;height:1.1rem;accent-color:rgb(var(--c-indigo-600))"> ${esc(st.name)}</label>`).join('')}</div></div>
@@ -7888,12 +7920,13 @@
         box.querySelectorAll('select').forEach(el => { if (st['#' + el.id]) el.value = st['#' + el.id]; });
     }
     async function battleAnnounce() {
-        const keys = [...document.querySelectorAll('input[name="ba-topic"]:checked')].map(i => i.value);
+        const picked = [...document.querySelectorAll('input[name="ba-topic"]:checked')].map(i => i.value);
         const rawMode = document.getElementById('ba-mode').value;
         const mode = rawMode === 'mix' ? 'mix' : Number(rawMode);
+        const keys = topicsForMode(picked, mode);
         const n = Number(document.getElementById('ba-n').value);
         const people = shuffle([...document.querySelectorAll('input[name="ba-stud"]:checked')].map(i => i.value));
-        if (!keys.length) return alert('Дор хаяж нэг сэдэв сонгоно уу.');
+        if (!keys.length && mode !== MOTION_MODE) return alert('Дор хаяж нэг сэдэв сонгоно уу.');
         if (people.length < 2) return alert('Дор хаяж 2 сурагч сонгоно уу.');
         const test = makeTopicQuestions(keys, mode, n);
         if (test.length < 5) return alert('Сонгосон сэдэвт энэ дасгалаар хангалттай асуулт гарахгүй байна. «Холимог» эсвэл өөр дасгал сонгоно уу.');
@@ -7901,7 +7934,7 @@
         for (let i = 0; i + 1 < people.length; i += 2) pairs.push([people[i], people[i + 1]]);
         if (people.length % 2) pairs.push([people[people.length - 1], rnd(people.slice(0, -1))]);
         const names = pairs.map(([a, b]) => nameOf(a) + ' ⚔️ ' + nameOf(b)).join('\n');
-        const topicTxt = keys.map(k => topicShort(k)).join(', ');
+        const topicTxt = topicsText(keys, mode);
         if (!confirm(`Сэдэв: ${topicTxt}\nДасгал: ${modeName(mode)} · ${test.length} асуулт\n\nХосууд:\n${names}${people.length % 2 ? '\n\n(Сондгой тоотой тул сүүлийн сурагч санамсаргүй нэг сурагчтай нэмэлт тулаан хийнэ)' : ''}\n\nЗарлах уу?`)) return;
         let ok = 0;
         for (const [a, b] of pairs) {
@@ -7953,7 +7986,7 @@
     }
     async function battleSaveCfg() {
         const cfg = {
-            v: 4,
+            v: 5,
             open: !!B.cfg.open,
             counts: [...document.querySelectorAll('input[name="bc-count"]:checked')].map(i => Number(i.value)),
             modes: [...document.querySelectorAll('input[name="bc-mode"]:checked')].map(i => Number(i.value))
@@ -7962,7 +7995,7 @@
         try { await bcfgDoc().set(cfg); B.cfg = cfg; alert('Хадгаллаа.'); renderBattleAdmin(); } catch (e) { alert('Хадгалж чадсангүй.'); }
     }
     async function battleSetOpen(open) {
-        const cfg = { v: 4, open: !!open, modes: B.cfg.modes || DEF_CFG.modes, counts: B.cfg.counts || DEF_CFG.counts };
+        const cfg = { v: 5, open: !!open, modes: B.cfg.modes || DEF_CFG.modes, counts: B.cfg.counts || DEF_CFG.counts };
         try { await bcfgDoc().set(cfg); B.cfg = Object.assign({}, DEF_CFG, cfg); renderBattleAdmin(); }
         catch (e) { alert('Хадгалж чадсангүй. Интернэт эсвэл Firebase-ийн эрхийг шалгана уу.'); }
     }
@@ -8027,18 +8060,19 @@
         box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }
     async function taskSend(email) {
-        const keys = [...document.querySelectorAll('input[name="tk-topic"]:checked')].map(i => i.value);
+        const picked = [...document.querySelectorAll('input[name="tk-topic"]:checked')].map(i => i.value);
         const raw = document.getElementById('tk-mode').value;
         const mode = raw === 'mix' ? 'mix' : Number(raw);
+        const keys = topicsForMode(picked, mode);
         const n = Number(document.getElementById('tk-n').value);
         const note = document.getElementById('tk-note').value.trim();
         const dueV = document.getElementById('tk-due').value;
         const due = dueV ? new Date(dueV).getTime() : 0;
-        if (!keys.length) return alert('Дор хаяж нэг сэдэв сонгоно уу.');
+        if (!keys.length && mode !== MOTION_MODE) return alert('Дор хаяж нэг сэдэв сонгоно уу.');
         if (due && due <= Date.now()) return alert('Дуусгах хугацаа одоогоос хойно байх ёстой.');
         const qs = makeTopicQuestions(keys, mode, n);
         if (qs.length < 3) return alert('Сонгосон сэдэвт энэ дасгалаар хангалттай асуулт гарахгүй байна. «Холимог» эсвэл өөр сэдэв сонгоно уу.');
-        if (!confirm(`${nameOf(email)}-д даалгавар илгээх үү?\n\nДасгал: ${modeName(mode)} · ${qs.length} асуулт\nСэдэв: ${keys.map(k => topicShort(k)).join(', ')}${due ? '\nХугацаа: ' + fmtDay(due) : ''}`)) return;
+        if (!confirm(`${nameOf(email)}-д даалгавар илгээх үү?\n\nДасгал: ${modeName(mode)} · ${qs.length} асуулт\nСэдэв: ${topicsText(keys, mode)}${due ? '\nХугацаа: ' + fmtDay(due) : ''}`)) return;
         const id = 't' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
         const doc = { bType: 'task', id, to: email, toName: nameOf(email), mode, topics: keys, qs, note, due, created: Date.now(), ans: [], done: 0 };
         try { await tdoc(id).set(doc); B.tasks[id] = doc; }
