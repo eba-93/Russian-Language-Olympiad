@@ -711,6 +711,12 @@
                     <h3 class="font-bold text-slate-800 text-xl">Вставьте глагол</h3>
                     <p class="text-slate-500 text-sm mt-2">Напишите глагол в нужной форме</p>
                 </div>
+                <div onclick="startQuiz(180)" class="sm:col-span-2 bg-white p-6 rounded-2xl border border-slate-100 pixar-card cursor-pointer text-center">
+                    <div class="h-14 rounded-2xl bg-amber-100 text-amber-700 flex items-center justify-center font-bold text-xl mb-4">🚶 🚌 🏃 ✈️ 🏊</div>
+                    <h3 class="font-bold text-slate-800 text-xl">Глаголы движения</h3>
+                    <p class="text-slate-600 text-sm font-bold mt-1">Хөдөлгөөн заасан үйл үгс</p>
+                    <p class="text-slate-500 text-sm mt-2">идти / ходить · ехать / ездить · бежать / бегать · лететь / летать · плыть / плавать (20 тест)</p>
+                </div>
             </div>
 
             <div class="bg-white rounded-3xl border border-slate-100 shadow-md overflow-hidden">
@@ -2291,6 +2297,15 @@
                 return;
             }
 
+            // Хөдөлгөөн заасан үйл үгс
+            if (mode === MOTION_MODE) {
+                quizQuestions = buildMotionQuestions();
+                showScreen('quiz');
+                beginSession(mode);
+                loadQuestion();
+                return;
+            }
+
             // «Суръя»: угтвар үгийн дасгал
             if (PREP_QUIZ_MODES.includes(mode)) {
                 quizQuestions = buildPrepQuestions(mode);
@@ -2397,6 +2412,7 @@
                 92: "Глаголы: монгольский → русский",
                 93: "Управление глаголов",
                 94: "Вставьте глагол",
+                180: "Глаголы движения",
                 166: "Предлоги и падежи",
                 167: "Предлоги и падежи",
                 168: "Предлоги и падежи",
@@ -2431,7 +2447,7 @@
             document.getElementById('question-subtext').classList.remove('hidden');
             document.getElementById('user-text-input').placeholder = "Введите ответ здесь";
             // 9.4-д өгүүлбэр урт тул үсгийн хэмжээг бага зэрэг жижигсгэнэ
-            document.getElementById('question-target').className = (currentQuizMode === 94 || isPrepQ(currentQuizMode) || isPhraseMode(currentQuizMode))
+            document.getElementById('question-target').className = (currentQuizMode === 94 || currentQuizMode === MOTION_MODE || isPrepQ(currentQuizMode) || isPhraseMode(currentQuizMode))
                 ? "text-2xl sm:text-4xl leading-snug font-extrabold text-slate-900 mt-4 font-comfortaa"
                 : "text-4xl sm:text-5xl font-extrabold text-slate-900 mt-4 font-comfortaa";
 
@@ -2481,6 +2497,8 @@
                 setupVerbChoice(q);
             } else if (isPrepQ(currentQuizMode)) {
                 setupPrepQuestion(q);
+            } else if (currentQuizMode === MOTION_MODE) {
+                setupMotionQuestion(q);
             } else if (currentQuizMode === 94) {
                 document.getElementById('prompt-badge').textContent = "Вставьте глагол";
                 document.getElementById('question-target').textContent = q.task.sentence;
@@ -2813,6 +2831,156 @@
             });
             const detail = `${p[0]} — ${p[1]} · ${c.short} (${c.ask}) · ${stripB(p[2])}`;
             showFeedback(isCorrect, q, isCorrect ? detail : `Зөв хариулт: ${detail}`);
+        }
+
+        // ---------- Глаголы движения: хөдөлгөөн заасан үйл үгс ----------
+        const MOTION_MODE = 180;
+        // хэлбэрийн дараалал: я, ты, он/она, мы, вы, они, эр, эм, олон тоо (өнгөрсөн цаг), инфинитив
+        const MOTION_KEYS = ['1s', '2s', '3s', '1p', '2p', '3p', 'm', 'f', 'pl', 'inf'];
+        // хос бүр: [нэг чиглэлт, олон чиглэлт]
+        const MOTION_FORMS = {
+            W: ["иду идёшь идёт идём идёте идут шёл шла шли идти", "хожу ходишь ходит ходим ходите ходят ходил ходила ходили ходить"],
+            E: ["еду едешь едет едем едете едут ехал ехала ехали ехать", "езжу ездишь ездит ездим ездите ездят ездил ездила ездили ездить"],
+            B: ["бегу бежишь бежит бежим бежите бегут бежал бежала бежали бежать", "бегаю бегаешь бегает бегаем бегаете бегают бегал бегала бегали бегать"],
+            L: ["лечу летишь летит летим летите летят летел летела летели лететь", "летаю летаешь летает летаем летаете летают летал летала летали летать"],
+            P: ["плыву плывёшь плывёт плывём плывёте плывут плыл плыла плыли плыть", "плаваю плаваешь плавает плаваем плаваете плавают плавал плавала плавали плавать"]
+        };
+        const MOTION_MN = { W: "явган явах", E: "унаагаар явах", B: "гүйх", L: "нисэх", P: "сэлэх, усан замаар явах" };
+        const MOTION_RULES = {
+            now: "яг одоо, нэг чиглэлд явагдаж буй хөдөлгөөн",
+            way: "өнгөрсөнд нэг чиглэлд, замдаа явж байсан үе",
+            plan: "ойрын төлөвлөсөн, нэг чиглэлийн хөдөлгөөн",
+            habit: "тогтмол давтагддаг хөдөлгөөн",
+            round: "очоод буцаж ирсэн хөдөлгөөн",
+            skill: "чадвар, ерөнхий шинж",
+            around: "тодорхой нэг чиглэлгүй, нааш цааш хөдөлгөөн"
+        };
+        // [хос, 0 = нэг чиглэлт / 1 = олон чиглэлт, хэлбэр, буруу сонголтын хос, дүрэм, өгүүлбэр]
+        // Буруу сонголтын хос нь тухайн өгүүлбэрт утгаараа огт тохирохгүй байх ёстой (зөв хариулт ганц байна)
+        const MOTION_BANK = [
+            ['W', 0, '3s', 'E', 'now', "Смотри! Анна ... в школу пешком."],
+            ['W', 0, '2s', 'E', 'now', "— Привет! Куда ты ...? — Я иду в магазин."],
+            ['W', 0, '1p', 'E', 'now', "Сейчас мы ... в библиотеку пешком."],
+            ['W', 0, 'm', 'E', 'way', "Вчера я ... домой пешком и по дороге встретил друга."],
+            ['W', 0, 'f', 'E', 'way', "Когда мама ... из магазина пешком, начался дождь."],
+            ['W', 0, '3p', 'E', 'now', "Посмотри в окно! Дети ... в школу пешком."],
+            ['W', 0, '1s', 'P', 'plan', "Сегодня вечером я ... в театр."],
+            ['W', 1, '1s', 'P', 'habit', "Каждый день я ... в магазин."],
+            ['W', 1, '3s', 'P', 'habit', "Мой брат часто ... в кино."],
+            ['W', 1, '1p', 'P', 'habit', "По субботам мы ... в театр."],
+            ['W', 1, 'm', 'P', 'round', "Вчера я ... в музей. Там было очень интересно."],
+            ['W', 1, '3s', 'L', 'skill', "Ребёнку один год. Он уже хорошо ... ."],
+            ['W', 1, '3s', 'E', 'around', "Папа думает и ... по комнате туда и обратно."],
+            ['W', 1, '3p', 'E', 'habit', "Студенты каждое утро ... в университет пешком."],
+
+            ['E', 0, '1p', 'W', 'now', "Сейчас мы ... в центр на автобусе."],
+            ['E', 0, '3s', 'W', 'now', "Смотри! Наш учитель ... в школу на велосипеде."],
+            ['E', 0, '1s', 'W', 'now', "— Алло, где ты? — Я в такси, ... домой."],
+            ['E', 0, 'pl', 'W', 'way', "Вчера вечером, когда мы ... домой на машине, пошёл снег."],
+            ['E', 0, '1s', 'W', 'plan', "Завтра утром я ... в Москву на поезде."],
+            ['E', 0, '2p', 'W', 'now', "Вы сейчас ... в аэропорт на такси?"],
+            ['E', 0, '3p', 'W', 'now', "Посмотрите! Туристы ... к озеру на лошадях."],
+            ['E', 1, '1p', 'W', 'habit', "Каждое лето мы ... в деревню на машине."],
+            ['E', 1, '3s', 'W', 'habit', "Мой папа каждый день ... на работу на автобусе."],
+            ['E', 1, '1s', 'W', 'habit', "Я часто ... к бабушке на поезде."],
+            ['E', 1, 'pl', 'W', 'round', "Прошлым летом они ... в Россию на поезде и вернулись в августе."],
+            ['E', 1, '3s', 'W', 'skill', "Моя сестра хорошо ... на велосипеде."],
+            ['E', 1, 'f', 'W', 'round', "В прошлом году Анна ... в Петербург на поезде. Ей там очень понравилось."],
+            ['E', 1, '2s', 'W', 'habit', "Ты всегда ... в школу на велосипеде?"],
+
+            ['B', 0, '3s', 'P', 'now', "Смотри! Собака быстро ... по дороге к дому."],
+            ['B', 0, '1s', 'P', 'now', "Я опаздываю на урок, поэтому сейчас ... в школу."],
+            ['B', 0, '2s', 'P', 'now', "Куда ты так быстро ...? Урок ещё не начался!"],
+            ['B', 0, '3p', 'P', 'now', "Начался дождь. Смотри, дети ... домой!"],
+            ['B', 0, 'm', 'P', 'way', "Когда мальчик ... вниз по лестнице, он упал."],
+            ['B', 0, '1p', 'P', 'now', "Мы опаздываем на автобус и сейчас ... к остановке."],
+            ['B', 0, '3s', 'P', 'now', "Смотрите! Спортсменка ... по стадиону к финишу!"],
+            ['B', 1, '1s', 'P', 'habit', "Каждое утро я ... в парке."],
+            ['B', 1, 'inf', 'P', 'around', "Дети любят ... во дворе."],
+            ['B', 1, '3s', 'P', 'habit', "Мой друг каждый вечер ... на стадионе."],
+            ['B', 1, '3s', 'P', 'around', "Кошка весь день ... по дому туда и обратно."],
+            ['B', 1, 'f', 'P', 'habit', "В детстве мама каждое утро ... в парке."],
+            ['B', 1, '1p', 'P', 'habit', "По воскресеньям мы ... на стадионе."],
+            ['B', 1, 'inf', 'L', 'skill', "Заяц умеет очень быстро ... ."],
+
+            ['L', 0, '3s', 'P', 'now', "Смотри! Самолёт ... в Москву."],
+            ['L', 0, '1p', 'P', 'now', "Сейчас мы в самолёте. Мы ... в Улан-Батор."],
+            ['L', 0, '1s', 'P', 'plan', "Завтра я ... в Москву на самолёте."],
+            ['L', 0, '3p', 'E', 'now', "Осень. Смотри, птицы ... на юг!"],
+            ['L', 0, 'pl', 'P', 'way', "Когда мы ... в Москву на самолёте, я всю дорогу спал."],
+            ['L', 0, '2s', 'P', 'now', "Ты уже в самолёте? Куда ты сейчас ...?"],
+            ['L', 0, '3s', 'P', 'now', "Посмотри на небо! Вертолёт ... к горе."],
+            ['L', 1, '3s', 'P', 'habit', "Мой папа — лётчик. Он часто ... в Китай."],
+            ['L', 1, '1p', 'P', 'habit', "Каждый год мы ... в Москву на самолёте."],
+            ['L', 1, 'inf', 'P', 'skill', "Рыбы не умеют ..., потому что у них нет крыльев."],
+            ['L', 1, '3p', 'P', 'around', "Летом бабочки весь день ... над цветами."],
+            ['L', 1, 'm', 'P', 'round', "В прошлом месяце директор ... в Китай на самолёте и уже вернулся."],
+            ['L', 1, '1s', 'P', 'habit', "Я часто ... на самолёте."],
+            ['L', 1, 'f', 'P', 'round', "Прошлой зимой Анна ... в Москву на самолёте и через неделю вернулась."],
+
+            ['P', 0, '3s', 'E', 'now', "Смотри! Рыба в реке ... к нам."],
+            ['P', 0, '3s', 'L', 'now', "Вот корабль. Сейчас он ... к берегу."],
+            ['P', 0, '1p', 'L', 'now', "Сейчас мы на корабле. Мы ... в Японию."],
+            ['P', 0, '3p', 'E', 'now', "Смотри! Утки ... по озеру к берегу."],
+            ['P', 0, 'm', 'E', 'way', "Когда мальчик ... через реку к другому берегу, он устал."],
+            ['P', 0, '1s', 'L', 'now', "Я сейчас в лодке, ... к острову."],
+            ['P', 0, '3p', 'L', 'plan', "Завтра туристы ... на остров на корабле."],
+            ['P', 1, '1p', 'L', 'habit', "Каждое лето мы ... в озере."],
+            ['P', 1, '3s', 'L', 'skill', "Мой брат хорошо ... . Он каждый день занимается в бассейне."],
+            ['P', 1, '3p', 'L', 'skill', "Рыбы живут и ... в воде."],
+            ['P', 1, 'inf', 'L', 'skill', "Я ещё не умею ... и поэтому боюсь воды."],
+            ['P', 1, '1s', 'L', 'habit', "Два раза в неделю я ... в бассейне."],
+            ['P', 1, 'f', 'L', 'habit', "Раньше Анна часто ... в море."],
+            ['P', 1, 'pl', 'L', 'around', "Вчера дети весь день ... и играли в реке."]
+        ];
+        const motionForm = (pair, dir, key) => MOTION_FORMS[pair][dir].split(' ')[MOTION_KEYS.indexOf(key)];
+        // 5 хос × (2 нэг чиглэлт + 2 олон чиглэлт) = 20 асуулт
+        function buildMotionQuestions() {
+            const all = MOTION_BANK.map(([pair, dir, key, other, rule, sentence], i) => {
+                const answer = motionForm(pair, dir, key), inf = motionForm(pair, dir, 'inf');
+                return {
+                    id: `motion_${i}`, _noStats: true, _mode: MOTION_MODE, accent: inf, mn: MOTION_MN[pair], desc: MOTION_RULES[rule],
+                    task: {
+                        pair, dir, sentence, answer,
+                        full: sentence.replace('...', answer).replace(/ \.$/, '.').replace(' . ', '. '),
+                        options: [pair, other].flatMap(x => [motionForm(x, 0, key), motionForm(x, 1, key)])
+                    }
+                };
+            });
+            const out = Object.keys(MOTION_FORMS).flatMap(p => [0, 1].flatMap(d =>
+                shuffle(all.filter(q => q.task.pair === p && q.task.dir === d)).slice(0, 2)));
+            return shuffle(out);
+        }
+        function setupMotionQuestion(q) {
+            document.getElementById('prompt-badge').textContent = "Глаголы движения";
+            document.getElementById('question-target').textContent = q.task.sentence;
+            document.getElementById('question-subtext').textContent = "Выберите правильный глагол";
+            const box = document.getElementById('options-container');
+            box.classList.remove('hidden');
+            box.innerHTML = '';
+            shuffle(q.task.options).forEach(label => {
+                const btn = document.createElement('button');
+                btn.className = "p-5 rounded-2xl border-2 border-slate-100 bg-slate-50/50 hover:bg-indigo-50/50 hover:border-indigo-300 font-bold text-slate-700 transition text-lg btn-bounce shadow-sm text-center";
+                btn.textContent = label;
+                if (label === q.task.answer) btn.dataset.ok = '1';
+                btn.onclick = () => checkMotionChoice(q, label, btn);
+                box.appendChild(btn);
+            });
+        }
+        function checkMotionChoice(q, label, clickedBtn) {
+            if (answered) return;
+            answered = true;
+            const isCorrect = label === q.task.answer;
+            document.querySelectorAll('#options-container button').forEach(b => b.disabled = true);
+            clickedBtn.classList.remove('bg-slate-50/50', 'border-slate-100');
+            clickedBtn.classList.add(...(isCorrect ? ['bg-emerald-500', 'text-white', 'border-emerald-600'] : ['bg-rose-500', 'text-white', 'border-rose-600']));
+            showFeedback(isCorrect, q, `${q.task.full} «${q.accent}» — ${q.mn}: ${q.desc}.`);
+            if (!isCorrect) {
+                // Алдсан үед тайлбарыг уншиж амжихын тулд автоматаар шилжихгүй
+                clearTimeout(autoNextTimer);
+                document.getElementById('feedback-box').classList.remove('hidden');
+                document.getElementById('btn-next-question').classList.remove('hidden');
+            }
         }
 
         function setVerbGroup(g) {
@@ -3801,6 +3969,7 @@
             4: 'Орос руу орчуулах (бичих)', 5: 'Зурагтай ажил', 6: 'Нэр үгийн род',
             7: 'Прилагательные (сонгох)', 8: 'Прилагательные (бичих)', 91: 'Глаголы: орос → монгол',
             92: 'Глаголы: монгол → орос', 93: 'Глаголы: управление', 94: 'Глаголы: нөхөх',
+            180: 'Глаголы движения',
             101: 'Родительный падеж (бичих)',
             102: 'Р.п: тэмдэг нэр + нэр үг (бичих)',
             103: 'Дательный падеж (бичих)',
@@ -6801,6 +6970,10 @@
 
         if (mode >= 91 && mode <= 94) {
             quizQuestions = buildVerbQuestions(mode);
+            showScreen('quiz'); beginSession(mode); loadQuestion(); return;
+        }
+        if (mode === MOTION_MODE) {
+            quizQuestions = buildMotionQuestions();
             showScreen('quiz'); beginSession(mode); loadQuestion(); return;
         }
         if (CASE_SETS[mode]) {
