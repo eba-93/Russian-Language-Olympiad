@@ -711,11 +711,17 @@
                     <h3 class="font-bold text-slate-800 text-xl">Вставьте глагол</h3>
                     <p class="text-slate-500 text-sm mt-2">Напишите глагол в нужной форме</p>
                 </div>
-                <div onclick="startQuiz(180)" class="sm:col-span-2 bg-white p-6 rounded-2xl border border-slate-100 pixar-card cursor-pointer text-center">
+                <div onclick="startQuiz(180)" class="bg-white p-6 rounded-2xl border border-slate-100 pixar-card cursor-pointer text-center">
                     <div class="h-14 rounded-2xl bg-amber-100 text-amber-700 flex items-center justify-center font-bold text-xl mb-4">🚶 🚌 🏃 ✈️ 🏊</div>
                     <h3 class="font-bold text-slate-800 text-xl">Глаголы движения</h3>
                     <p class="text-slate-600 text-sm font-bold mt-1">Хөдөлгөөн заасан үйл үгс</p>
                     <p class="text-slate-500 text-sm mt-2">идти / ходить · ехать / ездить · бежать / бегать · лететь / летать · плыть / плавать (20 тест)</p>
+                </div>
+                <div onclick="showScreen('motion-learn')" class="bg-amber-50 p-6 rounded-2xl border border-amber-200 pixar-card cursor-pointer text-center">
+                    <div class="h-14 rounded-2xl bg-amber-100 text-amber-700 flex items-center justify-center font-bold text-xl mb-4">📖 сейчас · каждый день</div>
+                    <h3 class="font-bold text-amber-900 text-xl">Глаголы движения: Суръя</h3>
+                    <p class="text-amber-700 text-sm font-bold mt-1">Сигнальные слова</p>
+                    <p class="text-amber-700 text-sm mt-2">Идти уу, ходить уу? Дохио үгс, орчуулга, жишээ өгүүлбэр</p>
                 </div>
             </div>
 
@@ -737,6 +743,19 @@
                     </table>
                 </div>
             </div>
+        </div>
+
+        <!-- ГЛАГОЛЫ ДВИЖЕНИЯ: СУРЪЯ -->
+        <div id="screen-motion-learn" class="hidden space-y-6">
+            <div class="flex justify-between items-center gap-3">
+                <div class="min-w-0">
+                    <h2 class="text-3xl font-extrabold text-slate-900 font-comfortaa">Глаголы движения</h2>
+                    <p class="text-sm text-slate-500 mt-1">Хөдөлгөөн заасан үйл үгс · сигнальные слова</p>
+                </div>
+                <button onclick="showScreen('verbs')" class="shrink-0 bg-white border border-slate-200 text-slate-600 px-5 py-2.5 rounded-xl text-sm font-bold hover:bg-slate-50 transition">&larr; Буцах</button>
+            </div>
+            <div id="motion-learn-body" class="grid grid-cols-1 xl:grid-cols-2 gap-6 items-start"></div>
+            <button onclick="startQuiz(180)" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-4 rounded-2xl shadow text-lg">Дасгал хийх (20 тест) &rarr;</button>
         </div>
 
         <!-- ПАДЕЖИ -->
@@ -2265,6 +2284,7 @@
             else if (screenId === 'error-menu') renderErrorMenuScreen();
             else if (screenId === 'verbs') renderVerbsScreen();
             else if (screenId === 'case-learn') renderCaseLearn();
+            else if (screenId === 'motion-learn') renderMotionLearn();
             else if (screenId === 'vocab') renderVocab();
             else if (screenId === 'exams') renderExamsScreen();
             else if (screenId === 'exam-admin') renderExamAdmin();
@@ -2990,6 +3010,61 @@
                 document.getElementById('feedback-box').classList.remove('hidden');
                 document.getElementById('btn-next-question').classList.remove('hidden');
             }
+        }
+
+        // «Суръя»: сигнальные слова. rows: [дүрс, утга, [[орос, монгол], ...], жишээ (<b> = үйл үг), жишээний орчуулга]
+        const MOTION_LEARN = [
+            {
+                title: 'Нэг чиглэлт', verbs: 'идти, ехать, бежать, лететь, плыть', head: 'bg-blue-700', word: 'text-blue-700',
+                rows: [
+                    ['🕐', 'Яг одоо', [['сейчас', 'одоо'], ['в данный момент', 'яг одоо'], ['в эту минуту', 'энэ мөчид']],
+                        'Сейчас я <b>иду</b> в школу.', 'Одоо би сургууль руу явж байна.'],
+                    ['❗', 'Анхаарал хандуулах', [['смотри(те)!', 'хар!'], ['посмотри(те)!', 'хараач!'], ['вот, вон', 'энэ байна, тэр байна']],
+                        'Смотри! Самолёт <b>летит</b>!', 'Хар! Онгоц нисэж байна!'],
+                    ['📅', 'Ойрын төлөвлөгөө', [['сегодня вечером', 'өнөө орой'], ['завтра', 'маргааш'], ['послезавтра', 'нөгөөдөр'], ['через час', 'нэг цагийн дараа'], ['в эту субботу', 'энэ бямба гарагт']],
+                        'Завтра я <b>еду</b> в Москву.', 'Маргааш би Москва руу явна.'],
+                    ['🛣️', 'Замдаа явж байх үе', [['когда…', '…-х үед, …-хад'], ['по дороге', 'замдаа'], ['по пути', 'явах замдаа'], ['всю дорогу', 'замын турш'], ['навстречу', 'өөдөөс, угтан']],
+                        'Когда я <b>шёл</b> домой, начался дождь.', 'Намайг гэр рүүгээ явж байхад бороо орж эхэлсэн.'],
+                    ['❓', 'Асуулт', [['куда ты (сейчас)…?', 'чи (одоо) хаашаа…?'], ['откуда ты (сейчас)…?', 'чи (одоо) хаанаас…?']],
+                        'Куда ты <b>идёшь</b>?', 'Чи хаашаа явж байна?']
+                ]
+            },
+            {
+                title: 'Олон чиглэлт', verbs: 'ходить, ездить, бегать, летать, плавать', head: 'bg-emerald-700', word: 'text-emerald-700',
+                rows: [
+                    ['📅', 'Өдөр, жил бүр', [['каждый день', 'өдөр бүр'], ['каждое утро', 'өглөө бүр'], ['каждую неделю', 'долоо хоног бүр'], ['каждый год', 'жил бүр']],
+                        'Каждый день я <b>хожу</b> в магазин.', 'Би өдөр бүр дэлгүүр явдаг.'],
+                    ['📊', 'Давтамж', [['всегда', 'үргэлж, байнга'], ['обычно', 'ихэвчлэн'], ['часто', 'олонтоо, ойр ойрхон'], ['иногда', 'заримдаа'], ['редко', 'ховор'], ['никогда не', 'хэзээ ч …-гүй'], ['регулярно', 'тогтмол']],
+                        'Он часто <b>ездит</b> в Китай.', 'Тэр Хятад руу ойр ойрхон явдаг.'],
+                    ['🔢', 'Тоо, удаа', [['раз в неделю', 'долоо хоногт нэг удаа'], ['два раза в месяц', 'сард хоёр удаа'], ['несколько раз', 'хэд хэдэн удаа']],
+                        'Я <b>плаваю</b> два раза в неделю.', 'Би долоо хоногт хоёр удаа сэлдэг.'],
+                    ['☀️', 'Гараг, цаг', [['по субботам', 'бямба гараг бүр'], ['по выходным', 'амралтын өдөр бүр'], ['по утрам', 'өглөө бүр'], ['по вечерам', 'орой бүр']],
+                        'По утрам она <b>бегает</b>.', 'Өглөө бүр тэр гүйдэг.'],
+                    ['⭐', 'Чадвар', [['уметь', 'чадах'], ['учиться', 'сурах'], ['хорошо', 'сайн'], ['плохо', 'муу'], ['уже', 'аль хэдийн'], ['ещё не', 'хараахан …-гүй']],
+                        'Он хорошо <b>плавает</b>.', 'Тэр сайн сэлдэг.'],
+                    ['❤️', 'Дуртай зүйл', [['любить', 'дуртай байх'], ['нравиться', 'таалагдах']],
+                        'Дети любят <b>бегать</b>.', 'Хүүхдүүд гүйх дуртай.'],
+                    ['↔️', 'Нааш цааш', [['туда и обратно', 'нааш цааш'], ['взад и вперёд', 'урагш хойш'], ['по комнате', 'өрөөгөөр'], ['по парку', 'цэцэрлэгээр'], ['по городу', 'хотоор']],
+                        'Он <b>ходит</b> по комнате.', 'Тэр өрөөгөөр нааш цааш явж байна.'],
+                    ['🔄', 'Очоод буцсан (өнгөрсөн цаг)', [['вчера', 'өчигдөр'], ['на прошлой неделе', 'өнгөрсөн долоо хоногт'], ['прошлым летом', 'өнгөрсөн зун'], ['в прошлом году', 'өнгөрсөн жил']],
+                        'Вчера я <b>ходил</b> в музей.', 'Өчигдөр би музейд очсон.']
+                ]
+            }
+        ];
+        function renderMotionLearn() {
+            document.getElementById('motion-learn-body').innerHTML = MOTION_LEARN.map((t, i) => `
+                <div class="bg-white rounded-3xl border border-slate-100 shadow-md overflow-hidden">
+                    <div class="${t.head} text-white p-5 text-center">
+                        <h3 class="font-extrabold text-xl">${i + 1}. ${t.title}</h3>
+                        <p class="font-bold mt-1">${t.verbs}</p>
+                    </div>
+                    <div class="divide-y divide-slate-200">${t.rows.map(([icon, name, words, ex, exMn]) => `
+                        <div class="p-4 grid grid-cols-1 sm:grid-cols-12 gap-3">
+                            <div class="sm:col-span-3 flex sm:block items-center gap-2"><span class="text-2xl">${icon}</span><div class="font-extrabold text-slate-800">${name}</div></div>
+                            <div class="sm:col-span-5 space-y-1">${words.map(w => `<div><b class="${t.word}">${w[0]}</b> <span class="text-slate-600">– ${w[1]}</span></div>`).join('')}</div>
+                            <div class="sm:col-span-4 bg-slate-50 rounded-xl p-3"><div class="font-semibold text-slate-800">${ex.replace('<b>', `<b class="${t.word} underline">`)}</div><div class="text-sm text-slate-500 mt-1">${exMn}</div></div>
+                        </div>`).join('')}</div>
+                </div>`).join('');
         }
 
         function setVerbGroup(g) {
@@ -6926,7 +7001,7 @@
         return _topicOf(item);
     };
     openVocabTopic = function (key) {
-        if (isMotionKey(key)) { verbGroup = 1; showScreen('verbs'); return; }
+        if (isMotionKey(key)) { showScreen('motion-learn'); return; }
         // угтвар үгийн сэдэв: «Суръя» хэсгийн тухайн падежийг нээнэ
         if (isPrepKey(key)) { caseLearnIdx = Math.max(0, PREP_KEYS.indexOf(key)); showScreen('case-learn'); return; }
         vocabState.q = '';
