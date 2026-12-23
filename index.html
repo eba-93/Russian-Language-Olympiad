@@ -1010,7 +1010,7 @@
             <!-- Бүх үг / Цээжилсэн үгс -->
             <div id="vocab-tabs" class="grid grid-cols-2 gap-2"></div>
             <!-- Нэр үг, тэмдэг нэр, үйл үгийн тоо -->
-            <div id="vocab-counts" class="grid grid-cols-3 gap-2 sm:gap-3"></div>
+            <div id="vocab-counts" class="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3"></div>
 
             <!-- Шүүлтүүр: утсанд хүрэх тохиромжтой, гүйлгэж болдог -->
             <div class="bg-white rounded-2xl border border-slate-100 shadow-sm p-3 space-y-3">
@@ -4088,6 +4088,7 @@
         function topicOf(item) {
             if (item.pos === 'verb') return 'Үйл үг · ' + (VERB_GROUP_MN[item.group] || item.group);
             if (item.pos === 'adj') return 'Тэмдэг нэр';
+            if (item.pos === 'adv') return 'Дайвар үг';
             return 'Нэр үг · ' + NOUN_TOPICS[(nounCats[item.id] || 'H')[0]];
         }
 
@@ -4426,7 +4427,7 @@
                     <td class="p-4 text-center">${s.answers}</td>
                     <td class="p-4 text-center font-extrabold ${pct(s.correct, s.answers) >= 70 ? 'text-emerald-600' : 'text-amber-600'}">${s.answers ? pct(s.correct, s.answers) + '%' : '—'}</td>
                     <td class="p-4 text-center text-emerald-600 font-bold">${s.mastered}</td>
-                    <td class="p-4 text-center"><b class="text-emerald-700">${s.learned.all}</b><div class="text-xs text-slate-400 font-semibold">${s.learned.noun} · ${s.learned.adj} · ${s.learned.verb}</div></td>
+                    <td class="p-4 text-center"><b class="text-emerald-700">${s.learned.all}</b><div class="text-xs text-slate-400 font-semibold">${s.learned.noun} · ${s.learned.adj} · ${s.learned.verb} · ${s.learned.adv}</div></td>
                     <td class="p-4 text-center text-amber-600 font-bold">${s.errors}</td>
                 </tr>`; }).join('');
 
@@ -4484,7 +4485,7 @@
         function renderLearnedDetail(s, email) {
             const total = countByPos(vocabAll());
             const L = s.learned;
-            const cards = ['noun', 'adj', 'verb'].map(k => {
+            const cards = ['noun', 'adj', 'verb', 'adv'].map(k => {
                 const p = pct(L[k], total[k]);
                 return `<div class="bg-slate-50 rounded-2xl p-4"><div class="text-xs font-bold text-slate-500 uppercase">${VOCAB_POS_NAMES[k]}</div>
                     <div class="text-2xl font-extrabold text-slate-800 mt-0.5">${L[k]} <span class="text-sm text-slate-400">/ ${total[k]}</span></div>
@@ -4492,10 +4493,10 @@
             }).join('');
             const words = s.learnedList.length
                 ? `<div class="flex flex-wrap gap-1.5 mt-4">${s.learnedList.map(x => {
-                    const c = { noun: 'bg-blue-50 text-blue-800 border-blue-200', adj: 'bg-violet-50 text-violet-800 border-violet-200', verb: 'bg-lime-50 text-lime-800 border-lime-200' }[x.w.pos] || 'bg-slate-50 border-slate-200';
+                    const c = { noun: 'bg-blue-50 text-blue-800 border-blue-200', adj: 'bg-violet-50 text-violet-800 border-violet-200', verb: 'bg-lime-50 text-lime-800 border-lime-200', adv: 'bg-cyan-50 text-cyan-800 border-cyan-200' }[x.w.pos] || 'bg-slate-50 border-slate-200';
                     return `<span title="${escH(x.w.mn)} · ${fmtDate(x.t)}" class="px-2.5 py-1 rounded-lg border text-sm font-bold ${c}">${escH(x.w.accent || x.w.word)}</span>`;
                 }).join('')}</div>
-                <div class="text-xs text-slate-400 mt-2">Сүүлд тэмдэглэсэн үг эхэндээ · үг дээр хулганаа барьвал утга, огноо харагдана. Цэнхэр — нэр үг, ягаан — тэмдэг нэр, ногоон — үйл үг.</div>`
+                <div class="text-xs text-slate-400 mt-2">Сүүлд тэмдэглэсэн үг эхэндээ · үг дээр хулганаа барьвал утга, огноо харагдана. Цэнхэр — нэр үг, ягаан — тэмдэг нэр, ногоон — үйл үг, оюу — дайвар үг.</div>`
                 : '<div class="text-sm text-slate-400 mt-4">Цээжилсэн гэж тэмдэглэсэн үг алга байна.</div>';
             return `<div class="bg-white rounded-3xl border border-slate-100 shadow-md overflow-hidden">
                 <div class="p-5 bg-slate-50/60 border-b border-slate-100 flex flex-wrap justify-between items-center gap-2">
@@ -4643,7 +4644,7 @@
         // СЛОВАРЬ: бүх үгсийн сан (сурагч, багш хоёулаа үзнэ)
         // =====================================================================
         const vocabState = { pos: 'all', sub: 'all', q: '', learned: false };
-        const VOCAB_POS_NAMES = { noun: 'Нэр үг', adj: 'Тэмдэг нэр', verb: 'Үйл үг' };
+        const VOCAB_POS_NAMES = { noun: 'Нэр үг', adj: 'Тэмдэг нэр', verb: 'Үйл үг', adv: 'Дайвар үг' };
 
         // ---- Цээжилсэн үгс: userData.learned = { үгийн id: тэмдэглэсэн цаг } ----
         // Багш "сурагч шиг харах" горимд байхад userData = null тул түр санах ойд л хадгална.
@@ -4661,9 +4662,9 @@
             if (userData) persistSoon();
             renderVocab();
         }
-        // pos бүрээр тоолно: { noun, adj, verb, all }
+        // pos бүрээр тоолно: { noun, adj, verb, adv, all }
         function countByPos(list) {
-            const c = { noun: 0, adj: 0, verb: 0, all: list.length };
+            const c = { noun: 0, adj: 0, verb: 0, adv: 0, all: list.length };
             list.forEach(v => { if (c[v.pos] != null) c[v.pos]++; });
             return c;
         }
@@ -4691,7 +4692,7 @@
         }
         function setVocabLearned(on) { vocabState.learned = on; vocabState.pos = 'all'; vocabState.sub = 'all'; renderVocab(); }
         const VOCAB_POS = [
-            ['all', 'Бүгд'], ['noun', 'Нэр үг'], ['adj', 'Тэмдэг нэр'], ['verb', 'Үйл үг']
+            ['all', 'Бүгд'], ['noun', 'Нэр үг'], ['adj', 'Тэмдэг нэр'], ['verb', 'Үйл үг'], ['adv', 'Дайвар үг']
         ];
         const GENDER_SUB = [['м.р.', 'Мужской род'], ['ж.р.', 'Женский род'], ['ср.р.', 'Средний род']];
 
@@ -4816,7 +4817,7 @@
             'встретить', 'позвонить', 'поспорить', 'пошутить', 'прыгнуть', 'упасть', 'сесть', 'остановиться', 'поспешить', 'опоздать', 'подготовить', 'исправить',
             'получить', 'потерять', 'почувствовать', 'понадеяться', 'побояться', 'обрадоваться', 'загрустить', 'взволноваться', 'поверить',
             'лечь', 'повесить', 'положить', 'принести', 'унести', 'привезти', 'отвезти', 'вернуть', 'поднять', 'опустить', 'принять', 'поздравить', 'извиниться',
-            'пообещать', 'возненавидеть', 'засмеяться', 'заплакать', 'удивиться', 'испугаться']);
+            'пообещать', 'возненавидеть', 'засмеяться', 'заплакать', 'удивиться', 'испугаться', 'извинить', 'случиться']);
         // Төгс бус хэлбэрийн (НСВ) боловч дүрмээр СВ гэж андуурагдах үйл үгс (вы- угтвартай гэх мэт)
         const NSV_VERBS = new Set(['выходить', 'выбирать', 'выделять', 'выполнять', 'выписывать', 'выступать', 'выглядеть']);
         const PRON = ['я', 'ты', 'он / она', 'мы', 'вы', 'они'];
@@ -4961,6 +4962,8 @@
                     <div class="bg-slate-50 rounded-lg px-2.5 py-1.5"><span class="text-xs text-slate-400 font-bold">ср.р.</span> <b>${esc(f.n)}</b></div>
                     <div class="bg-slate-50 rounded-lg px-2.5 py-1.5"><span class="text-xs text-slate-400 font-bold">мн.ч.</span> <b>${esc(f.pl)}</b></div>
                 </div>`;
+            } else if (v.pos === 'adv') {
+                badge = `<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-cyan-100 text-cyan-700">Дайвар үг</span>`;
             } else {
                 badge = `<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-lime-100 text-lime-700">${esc(verbGroups[v.group] || 'Үйл үг')}</span>`;
                 const asp = [];
@@ -4998,8 +5001,8 @@
                 <button onclick="setVocabLearned(false)" class="px-3 py-3 rounded-2xl border-2 font-extrabold text-sm sm:text-base transition ${tabCls(!vocabState.learned)}">📖 Бүх үг <span class="opacity-80">(${totalC.all})</span></button>
                 <button onclick="setVocabLearned(true)" class="px-3 py-3 rounded-2xl border-2 font-extrabold text-sm sm:text-base transition ${vocabState.learned ? 'bg-emerald-500 text-white border-emerald-500 shadow-md' : 'bg-white text-emerald-700 border-emerald-200 hover:bg-emerald-50'}">✅ Цээжилсэн үгс <span class="opacity-80">(${learnedC.all})</span></button>`;
             const baseC = vocabState.learned ? learnedC : totalC;
-            const posStyle = { noun: ['🏠', 'text-blue-700', 'bg-blue-500'], adj: ['🎨', 'text-violet-700', 'bg-violet-500'], verb: ['🏃', 'text-lime-700', 'bg-lime-500'] };
-            document.getElementById('vocab-counts').innerHTML = ['noun', 'adj', 'verb'].map(k => {
+            const posStyle = { noun: ['🏠', 'text-blue-700', 'bg-blue-500'], adj: ['🎨', 'text-violet-700', 'bg-violet-500'], verb: ['🏃', 'text-lime-700', 'bg-lime-500'], adv: ['🧭', 'text-cyan-700', 'bg-cyan-500'] };
+            document.getElementById('vocab-counts').innerHTML = ['noun', 'adj', 'verb', 'adv'].map(k => {
                 const [ic, tc, bc] = posStyle[k];
                 const active = vocabState.pos === k;
                 const main = vocabState.learned ? `${learnedC[k]}<span class="text-sm text-slate-400 font-bold"> / ${totalC[k]}</span>` : totalC[k];
@@ -5476,6 +5479,7 @@
                 <div><div class="text-xs font-bold text-slate-500 uppercase">Сэдэв сонгох</div>
                     ${grpHead('Нэр үг', 'noun')}<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">${NOUN_KEYS.map(k => tcb(k, 'noun')).join('')}</div>
                     ${grpHead('Тэмдэг нэр', 'adj')}<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">${tcb('ADJ', 'adj')}</div>
+                    ${grpHead('Дайвар үг', 'adv')}<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">${tcb('ADV', 'adv')}</div>
                     ${grpHead('Үйл үг', 'verb')}<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">${VERB_KEYS.map(k => tcb(k, 'verb')).join('')}</div>
                     ${grpHead('Глаголы движения (хөдөлгөөн заасан үйл үг)', 'motion')}<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">${MOTION_TOPICS.map(k => tcb(k, 'motion')).join('')}</div>
                     ${grpHead('Угтвар үг (падежаар)', 'prep')}<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">${PREP_KEYS.map(k => tcb(k, 'prep')).join('')}</div>
@@ -6177,7 +6181,23 @@
         ["билет", "биле́т", "м.р.", "тасалбар", "A"],
         ["экскурсия", "экску́рсия", "ж.р.", "аялал, үзвэр", "A"],
         ["спортзал", "спортза́л", "м.р.", "спорт заал", "A"],
-        ["мяч", "мяч", "м.р.", "бөмбөг", "A"]
+        ["мяч", "мяч", "м.р.", "бөмбөг", "A"],
+        // --- 5-р багц ---
+        ["война", "война́", "ж.р.", "дайн", "S"],
+        ["животное", "живо́тное", "ср.р.", "амьтан", "N"],
+        ["милиционер", "милиционе́р", "м.р.", "цагдаа", "P"],
+        ["памятник", "па́мятник", "м.р.", "хөшөө", "A"],
+        ["перевод", "перево́д", "м.р.", "орчуулга", "G"],
+        ["переводчица", "перево́дчица", "ж.р.", "орчуулагч эмэгтэй", "P"],
+        ["водительские права", "води́тельские права́", "мн.ч.", "жолооны үнэмлэх", "Q"],
+        ["радость", "ра́дость", "ж.р.", "баяр баясгалан", "P"],
+        ["сказка", "ска́зка", "ж.р.", "үлгэр", "A"],
+        ["собор", "собо́р", "м.р.", "том сүм", "A"],
+        ["сожаление", "сожале́ние", "ср.р.", "харамсал", "P"],
+        ["тело", "те́ло", "ср.р.", "бие", "Z"],
+        ["успех", "успе́х", "м.р.", "амжилт", "P"],
+        ["футболист", "футболи́ст", "м.р.", "хөлбөмбөгчин", "A"],
+        ["шахматы", "ша́хматы", "мн.ч.", "шатар", "A"]
     ];
 
     const extraNouns = RAW.map((r, i) => ({
@@ -6359,7 +6379,15 @@
         ["вредный", "вре́дный", "хортой"],
         ["основной", "основно́й", "үндсэн"],
         ["одинаковый", "одина́ковый", "ижил"],
-        ["разный", "ра́зный", "өөр өөр, ялгаатай"]
+        ["разный", "ра́зный", "өөр өөр, ялгаатай"],
+        // --- 5-р багц ---
+        ["второй", "второ́й", "хоёр дахь"],
+        ["приятный", "прия́тный", "таатай"],
+        ["телефонный", "телефо́нный", "утасны"],
+        ["тяжёлый", "тяжёлый", "хүнд"],
+        ["удивительный", "удиви́тельный", "гайхамшигтай"],
+        ["целый", "це́лый", "бүтэн"],
+        ["яркий", "я́ркий", "тод"]
     ];
     function adjFormsOf(w) {
         const end = w.slice(-2);
@@ -6654,7 +6682,14 @@
         ["удивляться", "удивля́ться", "гайхах", "x4"],
         ["удивиться", "удиви́ться", "гайхах", "x4"],
         ["пугаться", "пуга́ться", "айх, цочих", "x4"],
-        ["испугаться", "испуга́ться", "айх, цочих", "x4"]
+        ["испугаться", "испуга́ться", "айх, цочих", "x4"],
+        // --- 5-р багц ---
+        ["бывать", "быва́ть", "байдаг, болдог", "x4"],
+        ["водить машину", "води́ть маши́ну", "машин жолоодох", "x4"],
+        ["заказывать", "зака́зывать", "захиалах", "x4"],
+        ["звать", "звать", "дуудах, нэрлэх", "x4"],
+        ["извинить", "извини́ть", "уучлах", "x4"],
+        ["случиться", "случи́ться", "болох, тохиолдох", "x4"]
     ];
     const extraVerbs = VERB_X_RAW.map((r, i) => ({
         id: 3001 + i,
@@ -6662,8 +6697,20 @@
         mn: r[2], altMn: [r[2]], desc: '', imgName: r[0],
         nsv: null, sv: null, pats: [], ex: []
     }));
-    // Зөвхөн Словарьт харагдана (дасгал, шалгалт, статистикт орохгүй)
-    const vocabDisplayData = vocabularyData.concat(extraNouns, extraAdj, extraVerbs);
+    // ===== Дайвар үг (наречие): [орос үг, өргөлттэй, монгол орчуулга] =====
+    const ADV_RAW = [
+        ["грязно", "гря́зно", "бохир"],
+        ["прямо", "пря́мо", "чигээрээ"],
+        ["раньше", "ра́ньше", "өмнө нь, урьд"],
+        ["точно", "то́чно", "яг, яг л"]
+    ];
+    const extraAdv = ADV_RAW.map((r, i) => ({
+        id: 4001 + i,
+        word: r[0], accent: r[1], gender: 'нареч.', pos: 'adv', extra: true,
+        mn: r[2], altMn: [r[2]], desc: '', imgName: r[0]
+    }));
+    // Словарьт харагдах бүх үг
+    const vocabDisplayData = vocabularyData.concat(extraNouns, extraAdj, extraVerbs, extraAdv);
 
     // ---- Шүүлтүүр: шинэ сэдвүүд + олон тооны хүйс ----
     const origSubFilters = vocabSubFilters;
@@ -6717,7 +6764,7 @@
                 </div>
             </div>`;
         }
-        if (!v.extra || v.pos === 'adj') return origCard(v);
+        if (!v.extra || v.pos === 'adj' || v.pos === 'adv') return origCard(v);
         const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
         const gCls = { 'м.р.': 'bg-blue-100 text-blue-700', 'ж.р.': 'bg-rose-100 text-rose-700', 'ср.р.': 'bg-emerald-100 text-emerald-700', 'мн.ч.': 'bg-amber-100 text-amber-700' }[v.gender] || 'bg-slate-100 text-slate-600';
         const gName = genderLabels[v.gender] || (v.gender === 'мн.ч.' ? 'Множественное число' : v.gender);
@@ -6743,7 +6790,7 @@
         if (l) l.textContent = `Нийт үг: ${vocabDisplayData.length}`;
     };
     updateErrorBadge();
-    window.__extraVocab = { extraNouns, extraAdj, extraVerbs };
+    window.__extraVocab = { extraNouns, extraAdj, extraVerbs, extraAdv };
 })();
     </script>
     <script>
@@ -6779,7 +6826,8 @@
         'эколог', 'глава государства', 'люди',
         'мужчина', 'женщина', 'ребёнок', 'мальчик', 'девочка', 'мать', 'мама', 'отец', 'папа', 'брат', 'сестра', 'друг',
         'муж', 'жена', 'сын', 'дочь', 'бабушка', 'дедушка', 'внук', 'внучка', 'родственник', 'сосед', 'знакомый',
-        'ученик', 'ученица', 'студент', 'студентка', 'учитель', 'преподаватель', 'врач', 'инженер', 'водитель', 'продавец', 'программист', 'директор', 'начальник', 'коллега']);
+        'ученик', 'ученица', 'студент', 'студентка', 'учитель', 'преподаватель', 'врач', 'инженер', 'водитель', 'продавец', 'программист', 'директор', 'начальник', 'коллега',
+        'животное', 'милиционер', 'переводчица', 'футболист']);
     const NOUN_SPECIAL = {
         'время': ['времени', 'времени', 'время', 'временем', 'времени'],
         'орёл': ['орла', 'орлу', 'орла', 'орлом', 'орле'],
@@ -6816,6 +6864,7 @@
         'мороженое': ['мороженого', 'мороженому', 'мороженое', 'мороженым', 'мороженом'],
         'нож': ['ножа', 'ножу', 'нож', 'ножом', 'ноже'],
         'статья': ['статьи', 'статье', 'статью', 'статьёй', 'статье'],
+        'животное': ['животного', 'животному', 'животное', 'животным', 'животном'],
         'мяч': ['мяча', 'мячу', 'мяч', 'мячом', 'мяче'],
     };
     // Зөвхөн олон тоотой үгс: [Р.п, Д.п, В.п, Т.п, П.п]
@@ -6835,6 +6884,8 @@
         'туфли': ['туфель', 'туфлям', 'туфли', 'туфлями', 'туфлях'],
         'кроссовки': ['кроссовок', 'кроссовкам', 'кроссовки', 'кроссовками', 'кроссовках'],
         'очки': ['очков', 'очкам', 'очки', 'очками', 'очках'],
+        'шахматы': ['шахмат', 'шахматам', 'шахматы', 'шахматами', 'шахматах'],
+        'водительские права': ['водительских прав', 'водительским правам', 'водительские права', 'водительскими правами', 'водительских правах'],
         'щи': ['щей', 'щам', 'щи', 'щами', 'щах'],
         'лекарственные растения': ['лекарственных растений', 'лекарственным растениям', 'лекарственные растения', 'лекарственными растениями', 'лекарственных растениях'],
         'глаголы движения': ['глаголов движения', 'глаголам движения', 'глаголы движения', 'глаголами движения', 'глаголах движения'],
@@ -6962,7 +7013,7 @@
     const ADJ_FALLBACK = ['большой', 'маленький', 'новый', 'старый', 'хороший', 'плохой', 'красивый', 'прекрасный'];
 
     if (X) {
-        const eligible = [].concat(X.extraNouns, X.extraAdj, X.extraVerbs).filter(plainOK);
+        const eligible = [].concat(X.extraNouns, X.extraAdj, X.extraVerbs, X.extraAdv).filter(plainOK);
         eligible.forEach(v => {
             // Монгол орчуулгыг таслалаар / ташуугаар салгаж, бичих дасгалд аль нэгийг нь зөвшөөрнө
             const parts = v.mn.split(/[,\/]/).map(s => s.trim().toLowerCase()).filter(Boolean);
@@ -6979,11 +7030,13 @@
         if (item.motion) return 'M_' + item.task.pair;
         if (item.pos === 'verb') return 'V' + item.group;
         if (item.pos === 'adj') return 'ADJ';
+        if (item.pos === 'adv') return 'ADV';
         if (item.extra) return item.topic;
         return (nounCats[item.id] || 'H')[0];
     };
     topicShort = function (key) {
         if (key === 'ADJ') return 'Тэмдэг нэр';
+        if (key === 'ADV') return 'Дайвар үг';
         if (isMotionKey(key)) return motionTopicName(key);
         if (isPrepKey(key)) { const c = prepCaseOf(key); return 'Угтвар үг · ' + (c ? c.short : key); }
         if (VK.test(key)) return VERB_GROUP_MN[key.slice(1)] || key;
@@ -6991,6 +7044,7 @@
     };
     topicLabel = function (key) {
         if (key === 'ADJ') return 'Тэмдэг нэр';
+        if (key === 'ADV') return 'Дайвар үг';
         if (isPrepKey(key) || isMotionKey(key)) return topicShort(key);
         if (VK.test(key)) return 'Үйл үг · ' + topicShort(key);
         return 'Нэр үг · ' + topicShort(key);
@@ -7007,6 +7061,7 @@
         vocabState.q = '';
         const inp = document.getElementById('vocab-search'); if (inp) inp.value = '';
         if (key === 'ADJ') { vocabState.pos = 'adj'; vocabState.sub = 'all'; }
+        else if (key === 'ADV') { vocabState.pos = 'adv'; vocabState.sub = 'all'; }
         else if (VK.test(key)) { vocabState.pos = 'verb'; vocabState.sub = 'v:' + key.slice(1); }
         else { vocabState.pos = 'noun'; vocabState.sub = 't:' + key; }
         showScreen('vocab');
@@ -7015,7 +7070,7 @@
     Object.keys(EXTRA_TOPICS).forEach(k => { if (!NOUN_KEYS.includes(k)) NOUN_KEYS.push(k); });
     ['x1', 'x2', 'x3', 'x4'].forEach(g => { if (!VERB_KEYS.includes('V' + g)) VERB_KEYS.push('V' + g); });
     ALL_TOPIC_KEYS.length = 0;
-    ALL_TOPIC_KEYS.push(...NOUN_KEYS, 'ADJ', ...VERB_KEYS, ...MOTION_TOPICS);
+    ALL_TOPIC_KEYS.push(...NOUN_KEYS, 'ADJ', 'ADV', ...VERB_KEYS, ...MOTION_TOPICS);
     Object.keys(wordsByTopic).forEach(k => delete wordsByTopic[k]);
     vocabularyData.forEach(v => { const k = topicKeyOf(v); (wordsByTopic[k] = wordsByTopic[k] || []).push(v); });
     addPrepTopics();
@@ -8356,7 +8411,8 @@
         'продавец': ['продавцы', 'продавцов', 'продавцам', 'продавцами', 'продавцах'], 'отец': ['отцы', 'отцов', 'отцам', 'отцами', 'отцах'],
         'цветок': ['цветы', 'цветов', 'цветам', 'цветами', 'цветах'], 'ветер': ['ветры', 'ветров', 'ветрам', 'ветрами', 'ветрах'],
         'орёл': ['орлы', 'орлов', 'орлам', 'орлами', 'орлах'], 'месяц': ['месяцы', 'месяцев', 'месяцам', 'месяцами', 'месяцах'],
-        'фото': ['фото', 'фото', 'фото', 'фото', 'фото'], 'место': ['места', 'мест', 'местам', 'местами', 'местах']
+        'фото': ['фото', 'фото', 'фото', 'фото', 'фото'], 'место': ['места', 'мест', 'местам', 'местами', 'местах'],
+        'животное': ['животные', 'животных', 'животным', 'животными', 'животных']
     };
     XPL_FULL['песня'][3] = 'песнями';
     // эм/эр -а, -я үгийн Р.п олон тоо (тэг төгсгөл, жийрэг эгшигтэй)
@@ -8364,14 +8420,14 @@
         'ромашка': 'ромашек', 'сосна': 'сосен', 'девочка': 'девочек', 'остановка': 'остановок', 'рубашка': 'рубашек', 'ручка': 'ручек',
         'полка': 'полок', 'сумка': 'сумок', 'кошка': 'кошек', 'чашка': 'чашек', 'тарелка': 'тарелок', 'вилка': 'вилок',
         'сковородка': 'сковородок', 'куртка': 'курток', 'юбка': 'юбок', 'шкатулка': 'шкатулок', 'студентка': 'студенток',
-        'бабушка': 'бабушек', 'дедушка': 'дедушек', 'внучка': 'внучек'
+        'бабушка': 'бабушек', 'дедушка': 'дедушек', 'внучка': 'внучек', 'сказка': 'сказок'
     };
     const XPL_NONE = new Set(('баранина бахрома благополучие богатство борщ борьба воздух время выносливость говядина детство единство ' +
         'загрязнение здоровье земляника информация качество кефир конина красота кумыс малина мастерство мебель население независимость ' +
         'отвага патриотизм пение плавание посуда почва свобода сметана смородина солнце счастье творог тепло точность фантастика черника ' +
         'электричество пища еда молоко мясо сахар чай кофе погода картофель вино пиво сок снег небо обувь полдень полночь рассвет детство ' +
         'жизнь власть память ум мир свет утро лето зима весна осень начало конец мороженое пальто путь мечта трава самооценка среда ' +
-        'почта земля солянка партер свитер лист час дело лекарство общество государство время лицо выбор').split(/\s+/));
+        'радость сожаление почта земля солянка партер свитер лист час дело лекарство общество государство время лицо выбор').split(/\s+/));
     // Энгийн дүрмээр олон тоо үүсгэнэ; итгэлгүй бол null
     function xPlural(w) {
         if (XPL_FULL[w]) return XPL_FULL[w];
