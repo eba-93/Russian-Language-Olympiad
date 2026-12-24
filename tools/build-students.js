@@ -27,6 +27,7 @@ const ITER = 300000, enc = new TextEncoder();
         return [bits.subarray(0, 12).toString('base64'), Buffer.from(await subtle.encrypt({ name: 'AES-GCM', iv: new Uint8Array(12) }, key, text)).toString('base64')];
     }));
     list.sort((a, b) => a[0] < b[0] ? -1 : 1);
-    fs.writeFileSync(process.argv[3], JSON.stringify({ salt, iter: ITER, list: Object.fromEntries(list) }));
+    // h: Firestore-ийн дүрэм сурагчийг шалгах хэш (зөвхөн багш уншина)
+    fs.writeFileSync(process.argv[3], JSON.stringify({ salt, iter: ITER, list: Object.fromEntries(list), h: rows.map(r => crypto.createHash('sha256').update(r.email).digest('hex')).sort() }));
     console.log(rows.length + ' сурагч бичигдлээ');
 })().catch(e => { console.error(e.message); process.exit(1); });

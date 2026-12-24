@@ -3772,6 +3772,7 @@
             mode: 'local',
             db: null,
             auth: null,
+            locked: false,   // Firestore-ийн дүрэм идэвхжсэн: зөвхөн Google-ээр нэвтэрнэ (нууц код ажиллахгүй)
             async init() {
                 if (!FIREBASE_CONFIG) return;
                 try {
@@ -3801,7 +3802,7 @@
             async getAccess() {
                 if (this.mode !== 'cloud') return null;
                 try { const d = await this.db.collection('students').doc('config-access').get(); return d.exists ? d.data() : {}; }
-                catch (e) { console.warn(e); return null; }
+                catch (e) { console.warn(e); if (e && e.code === 'permission-denied' && !(this.auth && this.auth.currentUser)) this.locked = true; return null; }
             },
             async editAccess(fn) {
                 if (this.mode !== 'cloud') return false;
@@ -3809,7 +3810,9 @@
                 try {
                     await this.db.runTransaction(async tx => {
                         const d = await tx.get(ref), c = Object.assign({ olympiad: [], elective: [], no: [] }, d.exists ? d.data() : {});
-                        fn(c); tx.set(ref, c);
+                        fn(c);
+                        c.oly = olyMails(c);   // дүрэм энэ жагсаалтаар шалгана
+                        tx.set(ref, c);
                     });
                     return true;
                 } catch (e) { console.warn(e); return false; }
@@ -3820,9 +3823,18 @@
                 const d = await this.db.collection('students').doc('config-students').get();
                 return d.exists ? JSON.parse(d.data().json) : null;
             },
+            async hasAllow() {
+                const d = await this.db.collection('students').doc('config-allow').get();
+                return d.exists;
+            },
             async saveStudentDir(D) {
                 if (this.mode !== 'cloud') return false;
-                try { await this.db.collection('students').doc('config-students').set({ json: JSON.stringify(D), n: Object.keys(D.list).length, t: Date.now() }); return true; }
+                const col = this.db.collection('students');
+                try {
+                    await col.doc('config-allow').set({ h: D.h });
+                    await col.doc('config-students').set({ json: JSON.stringify({ salt: D.salt, iter: D.iter, list: D.list }), n: Object.keys(D.list).length, t: Date.now() });
+                    return true;
+                }
                 catch (e) { console.warn(e); return false; }
             },
             async getRequest(email) {
@@ -3985,6 +3997,8 @@
             elective: { title: 'Факультативный курс', screen: 'elective' }
         };
         let ACCESS = { olympiad: [], elective: [], no: [] };
+        const olyMails = c => Array.from(new Set(ROSTER.filter(r => r.role === 'student' && !r.added).map(r => r.email).concat((c.olympiad || []).map(x => x.email))));
+        let accessOly = null;       // Firestore-ийн дүрэмд хэрэглэгдэх хадгалсан жагсаалт
         let accessOk = false;       // эрхийн жагсаалтыг сервэрээс уншиж чадсан эсэх
         let loginFor = null;        // нэвтэрсний дараа очих хэсэг
         let accessFor = 'olympiad'; // хүсэлт илгээж буй хэсэг
@@ -4014,6 +4028,7 @@
             const c = await Backend.getAccess();
             accessOk = !!c;
             if (!c) return false;
+            accessOly = c.oly || [];
             ACCESS = { olympiad: c.olympiad || [], elective: c.elective || [], no: c.no || [] };
             for (let i = ROSTER.length - 1; i >= 0; i--) if (ROSTER[i].added) ROSTER.splice(i, 1);
             ACCESS.olympiad.forEach(x => { if (!ROSTER.some(r => r.email === x.email)) ROSTER.push({ email: x.email, name: x.name, role: 'student', added: true }); });
@@ -4022,7 +4037,11 @@
         // Сурагчдын жагсаалт (Firebase, багш файлаар оруулна): бичлэг бүр зөвхөн өөрийн мэйлээр тайлагдана. Жагсаалтад байхгүй бол null
         let studentDir = null;
         async function findStudent(email) {
-            const D = studentDir || (studentDir = await Backend.getStudentDir());
+            let D = studentDir;
+            if (!D) {
+                try { D = studentDir = await Backend.getStudentDir(); }
+                catch (e) { if (e && e.code === 'permission-denied') return null; throw e; }   // дүрэм: жагсаалтад байхгүй хаяг
+            }
             if (!D) throw { code: 'no-list' };
             const enc = new TextEncoder();
             const base = await crypto.subtle.importKey('raw', enc.encode(email), 'PBKDF2', false, ['deriveBits']);
@@ -4039,18 +4058,21 @@
             const email = g.email.toLowerCase();
             const u = { email, name: g.displayName || email, role: 'student', google: true };
             if (ROSTER.some(x => x.email === email && x.role === 'teacher')) return u;
-            const d = await findStudent(email);
+            const reg = ROSTER.some(x => x.email === email && x.h);   // олимпиадын үндсэн сурагч жагсаалтгүй үед ч орно
+            let d = null;
+            try { d = await findStudent(email); } catch (e) { if (!reg) throw e; }
+            if (!d && reg) return u;
             if (!d) { try { await Backend.auth.signOut(); } catch (e) {} throw { code: 'not-listed', email }; }
             return Object.assign(u, d, { name: d.full });
         }
 
         function renderLogin() {
             showLoginError('');
-            const only = loginFor === 'lesson';
+            const only = loginFor === 'lesson' || Backend.locked;
             document.getElementById('login-part').textContent = loginFor ? SECTIONS[loginFor].title : '';
-            document.getElementById('login-hint').textContent = only ? 'Сургуулиас өгсөн @moes.edu.mn Google хаягаараа нэвтэрнэ үү.'
+            document.getElementById('login-hint').textContent = loginFor === 'lesson' ? 'Сургуулиас өгсөн @moes.edu.mn Google хаягаараа нэвтэрнэ үү.'
                 : loginFor ? 'Зөвхөн бүртгүүлсэн сурагч орно. Бүртгүүлээгүй бол @moes.edu.mn Google хаягаараа нэвтэрч хүсэлт илгээнэ үү.'
-                : 'Google хаяг эсвэл нууц кодоороо нэвтэрнэ үү.';
+                : only ? '@moes.edu.mn Google хаягаараа нэвтэрнэ үү.' : 'Google хаяг эсвэл нууц кодоороо нэвтэрнэ үү.';
             document.getElementById('login-or').classList.toggle('hidden', only);
             document.getElementById('login-form').classList.toggle('hidden', only);
         }
@@ -4095,7 +4117,7 @@
             if (ok && hasAccess(sec)) {
                 const reg = ROSTER.find(r => r.email === me.email);
                 if (reg && userData) { me.name = userData.name = reg.name; document.getElementById('user-chip-name').textContent = reg.name; }
-                if (sec === 'olympiad' && window.onOlympiadGranted) onOlympiadGranted();
+                if (sec === 'olympiad') { examList = await Backend.getExams(); updateExamBadge(); if (window.onOlympiadGranted) onOlympiadGranted(); }
                 showScreen(SECTIONS[sec].screen);
                 return;
             }
@@ -4129,8 +4151,8 @@
         async function renderAccessAdmin() {
             const root = document.getElementById('access-admin');
             const got = await Backend.getRequests();
-            let dirErr = false;
-            try { studentDir = studentDir || await Backend.getStudentDir(); } catch (e) { dirErr = true; }
+            let dirErr = false, allow = true;
+            try { studentDir = studentDir || await Backend.getStudentDir(); allow = await Backend.hasAllow(); } catch (e) { dirErr = true; }
             if (!currentUser || currentUser.role !== 'teacher') return;
             if (got) accessReqs = got;
             const secs = ['olympiad', 'elective'], e = escH;
@@ -4141,9 +4163,10 @@
             const btn = (act, label, email, sec, c) => `<button data-act="${act}" data-email="${e(email)}" data-sec="${sec}" class="px-4 py-2 rounded-xl text-sm font-bold ${c}">${label}</button>`;
             const wasOpen = !!root.querySelector('details[open]');
             const total = ACCESS.olympiad.length + ACCESS.elective.length;
-            const nDir = studentDir ? Object.keys(studentDir.list).length : 0;
+            if (accessOk && olyMails(ACCESS).some(m => !accessOly.includes(m)) && await Backend.editAccess(() => {})) accessOly = olyMails(ACCESS);
+            const nDir = studentDir && allow ? Object.keys(studentDir.list).length : 0;
             const dirBox = dirErr ? '' : `<div class="${nDir ? 'bg-white border-slate-200' : 'bg-rose-50 border-rose-200'} border rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
-                <div class="min-w-0"><b class="text-slate-800">👥 Сурагчдын жагсаалт: ${nDir ? nDir + ' сурагч' : 'ороогүй'}</b><div class="text-xs text-slate-500">${nDir ? 'Зөвхөн эдгээр сурагч Google хаягаараа нэвтэрнэ.' : 'Жагсаалтын файлаа оруултал сурагчид Google-ээр нэвтэрч чадахгүй.'}</div></div>
+                <div class="min-w-0"><b class="text-slate-800">👥 Сурагчдын жагсаалт: ${nDir ? nDir + ' сурагч' : studentDir ? 'шинэ файл хэрэгтэй' : 'ороогүй'}</b><div class="text-xs text-slate-500">${nDir ? 'Зөвхөн эдгээр сурагч Google хаягаараа нэвтэрнэ.' : 'Жагсаалтын файлаа оруултал сурагчид Google-ээр нэвтэрч чадахгүй.'}</div></div>
                 <label class="cursor-pointer px-4 py-2 rounded-xl text-sm font-bold ${nDir ? 'bg-white border border-slate-200 text-slate-600' : 'bg-indigo-600 text-white'}">${nDir ? 'Файл солих' : 'Файл оруулах'}<input id="dir-file" type="file" accept=".json,application/json" class="sr-only"></label></div>`;
             root.innerHTML = dirBox + (accessOk && got ? '' : '<div class="bg-amber-50 border border-amber-200 text-amber-800 rounded-2xl p-4 text-sm font-bold">Бүртгэлийн хүсэлтийг уншиж чадсангүй. «Шинэчлэх» товчийг дарна уу.</div>') +
                 (pend.length ? `<div class="bg-amber-50 border border-amber-200 rounded-2xl p-5 space-y-3"><h3 class="font-extrabold text-amber-900">📨 Бүртгүүлэх хүсэлт (${pend.length})</h3>
@@ -4159,6 +4182,7 @@
             let D = null;
             try { D = JSON.parse(await f.text()); } catch (e) {}
             const n = D && D.salt && D.iter && D.list ? Object.keys(D.list).length : 0;
+            if (n && !Array.isArray(D.h)) { alert('Энэ хуучин файл байна. Хамгийн сүүлд авсан файлаа оруулна уу.'); ev.target.value = ''; return; }
             if (!n) { alert('Энэ файл сурагчдын жагсаалт биш байна.'); ev.target.value = ''; return; }
             if (studentDir && !confirm('Одоогийн жагсаалтыг ' + n + ' сурагчтай шинэ жагсаалтаар солих уу?')) { ev.target.value = ''; return; }
             if (!await Backend.saveStudentDir(D)) { alert('Хадгалж чадсангүй. Дахин оролдоно уу.'); ev.target.value = ''; return; }
@@ -4235,7 +4259,7 @@
             studentPreview = false;
             applyRoleUI();
             updateErrorBadge();
-            examList = await Backend.getExams();
+            examList = hasAccess('olympiad') ? await Backend.getExams() : [];
             updateExamBadge();
             showScreen(isStudent ? target || 'sections' : 'teacher');
         }
@@ -4243,14 +4267,15 @@
         function doLogout(switching) {
             endSession(false);
             if (userData) { tickUsage(); userData.now = null; userData.ping = 0; }
-            persistNow();
+            const saved = persistNow();
             try { localStorage.removeItem('ru_session_email'); } catch (e) {}
             currentUser = null; userData = null; userStats = {}; ensureStats();
             studentPreview = false;
             document.getElementById('preview-strip').classList.add('hidden');
             document.getElementById('app-header').classList.add('hidden');
             if (switching === true) return;
-            if (Backend.auth) Backend.auth.signOut().catch(() => {});
+            // Сүүлийн бичилт хадгалагдсаны дараа гарна (эс бөгөөс дүрэм татгалзана)
+            if (Backend.auth) Promise.race([saved, new Promise(res => setTimeout(res, 3000))]).then(() => { if (!currentUser) return Backend.auth.signOut(); }).catch(() => {});
             showScreen('sections');
         }
 
@@ -6219,7 +6244,7 @@
             if (g && g.email) { try { gu = await googleSession(g); } catch (e) { console.warn(e); gErr = e; } }
             if (gu) await beginUserSession(gu);
             else if (gErr) { showScreen('login'); showLoginError(gErr.code === 'not-listed' ? notListedMsg(gErr.email) : gErr.code === 'no-list' ? NO_LIST : 'Сурагчдын жагсаалтыг уншиж чадсангүй. Интернэтээ шалгаад хуудсаа дахин ачаална уу.'); }
-            else if (u) await beginUserSession(u);
+            else if (u && !Backend.locked) await beginUserSession(u);
             else showScreen('sections');
         })();
 

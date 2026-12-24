@@ -1,0 +1,68 @@
+rules_version = '2';
+// ЭБА БАГШТАЙ ОРОС ХЭЛ: Firebase Console → Firestore → Rules хэсэгт бүтнээр нь тавина.
+// Өмнө нь: багш Google-ээр нэвтэрч, «Сурагчдын жагсаалт» файлаа оруулсан байх ёстой.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /students/{id} {
+      function signed() {
+        return request.auth != null && request.auth.token.email_verified == true
+          && request.auth.token.firebase.sign_in_provider == 'google.com';
+      }
+      function mail() { return request.auth.token.email.lower(); }
+      function conf(name) { return /databases/$(database)/documents/students/$(name); }
+      function teacher() { return signed() && mail() == 'erdenebat9ewsv@moes.edu.mn'; }
+      // Багшийн оруулсан жагсаалтад байгаа сурагч
+      function listed() {
+        return signed() && exists(conf('config-allow'))
+          && hashing.sha256(mail()).toHexString().lower() in get(conf('config-allow')).data.h;
+      }
+      // Олимпиадад бүртгэлтэй сурагчид
+      function oly() { return get(conf('config-access')).data.oly; }
+      function olympiad() { return signed() && exists(conf('config-access')) && mail() in oly(); }
+      function ownHist() {
+        let p = 'hist-' + mail() + '-';
+        return id.size() > p.size() && id[0:p.size()] == p;
+      }
+      function same(keys) { return !request.resource.data.diff(resource.data).affectedKeys().hasAny(keys); }
+
+      allow read, write: if teacher();
+
+      allow get: if signed() && (id == mail() || id == 'access-' + mail() || ownHist());
+      allow get: if id in ['config-access', 'config-students'] && (listed() || olympiad());
+      allow get: if id in ['config-exams', 'config-battle'] && olympiad();
+      // Олимпиадын сурагчид бие биеийн байр, одыг харна
+      allow get: if olympiad() && id in oly();
+
+      allow list: if resource.data.bType == 'battle' && olympiad();
+      allow list: if signed() && resource.data.to == mail();
+
+      // Өөрийн дүн, явц
+      allow create: if signed() && id == mail() && !('bType' in request.resource.data) && !('to' in request.resource.data)
+        && (listed() || olympiad());
+      allow update: if signed() && id == mail() && !('bType' in request.resource.data) && !('to' in request.resource.data);
+      allow create, update: if signed() && ownHist() && request.resource.data.bType == 'hist'
+        && request.resource.data.email == mail() && !('to' in request.resource.data) && (listed() || olympiad());
+
+      // Бүртгүүлэх хүсэлт
+      allow create, update: if signed() && id == 'access-' + mail()
+        && request.resource.data.keys().hasOnly(['bType', 'email', 'name', 'cls', 'req'])
+        && request.resource.data.bType == 'access' && request.resource.data.email == mail()
+        && request.resource.data.name is string && request.resource.data.name.size() <= 80
+        && request.resource.data.cls is string && request.resource.data.cls.size() <= 20
+        && request.resource.data.req.keys().hasOnly(['olympiad', 'elective']) && (listed() || olympiad());
+
+      // Тулаан
+      allow create: if olympiad() && id == 'battle-' + request.resource.data.id && request.resource.data.bType == 'battle'
+        && request.resource.data.bFrom == mail() && request.resource.data.bTo in oly()
+        && request.resource.data.status == 'invited' && !('byTeacher' in request.resource.data) && !('to' in request.resource.data);
+      allow update: if signed() && resource.data.bType == 'battle' && !('to' in request.resource.data)
+        && same(['bType', 'id', 'bFrom', 'bTo', 'fromName', 'toName', 'mode', 'qs', 'created', 'byTeacher'])
+        && ((mail() == resource.data.bFrom && same(['ansB', 'doneB', 'warnB', 'lostB']))
+          || (mail() == resource.data.bTo && same(['ansA', 'doneA', 'warnA', 'lostA'])));
+
+      // Багшийн даалгаврын хариулт
+      allow update: if signed() && resource.data.bType == 'task' && resource.data.to == mail()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ans', 'done', 'doneAt']);
+    }
+  }
+}
