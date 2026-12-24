@@ -111,6 +111,7 @@
             transition: background-color 0.15s, color 0.15s;
         }
         .nav-item.hidden { display: none; }
+        #app-header.part-root #nav-menu > .nav-item:not(.nav-exit):not(#nav-teacher), #app-header.part-root #nav-toggle-dot { display: none; }
         .nav-item:hover { background: #f1f5f9; color: #0f172a; }
         .nav-item[aria-current=page] { background: rgb(var(--c-indigo-100)); color: rgb(var(--c-indigo-800)); }
         .nav-item.nav-exit:hover { background: #fff1f2; color: #be123c; }
@@ -195,7 +196,7 @@
     <!-- Header Navigation -->
     <header id="app-header" class="hidden bg-white/80 backdrop-blur-md sticky top-0 z-50 border-b border-indigo-100 shadow-sm">
         <div class="max-w-7xl mx-auto px-4 py-2.5 flex flex-wrap items-center gap-x-3 gap-y-2">
-            <div class="flex items-center gap-2.5 cursor-pointer flex-1 min-w-0" onclick="showScreen('home')">
+            <div class="flex items-center gap-2.5 cursor-pointer flex-1 min-w-0" onclick="showScreen('sections')">
                 <div class="bg-gradient-to-tr from-indigo-600 to-violet-500 text-white p-2 rounded-xl shadow-sm shrink-0">
                     <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"></path>
@@ -288,8 +289,80 @@
     </script>
 
     <main class="max-w-6xl mx-auto px-4 mt-6 flex-grow w-full">
-        <!-- HOME SCREEN -->
+        <!-- ҮНДСЭН ХЭСЭГ: апп гурван хэсгээс бүрдэнэ -->
+        <div id="screen-sections" class="hidden space-y-6">
+            <div class="text-center py-2">
+                <img src="images/logo-sb1.png" alt="Сэлэнгэ аймаг, Сүхбаатар сум, Ерөнхий боловсролын 1-р сургууль" width="480" height="480" class="w-28 h-28 sm:w-36 sm:h-36 mx-auto rounded-full bg-white p-1 shadow-lg">
+                <h2 class="mt-4 text-2xl sm:text-4xl font-extrabold text-slate-900 font-comfortaa" style="text-wrap:balance">ЭБА БАГШТАЙ ОРОС ХЭЛ</h2>
+                <p class="mt-1 text-slate-600 font-semibold">Хэсгээ сонгоно уу</p>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-5">
+                <div onclick="showScreen('lesson')" role="button" tabindex="0" class="bg-white p-5 sm:p-7 rounded-3xl border border-slate-200 pixar-card cursor-pointer flex sm:flex-col items-center gap-4 sm:gap-5 sm:text-center">
+                    <div class="w-16 h-16 sm:w-24 sm:h-24 shrink-0 rounded-2xl sm:rounded-3xl bg-sky-100 flex items-center justify-center text-3xl sm:text-5xl">📘</div>
+                    <div class="min-w-0 flex-1">
+                        <h3 class="font-extrabold text-slate-800 text-lg sm:text-xl leading-snug">Урок русского языка</h3>
+                        <p class="text-slate-500 text-sm mt-1">Орос хэлний хичээл</p>
+                    </div>
+                    <span class="shrink-0 text-indigo-600 font-bold text-sm"><span class="hidden sm:inline">Нээх </span>&rarr;</span>
+                </div>
+                <div onclick="showScreen('home')" role="button" tabindex="0" class="bg-white p-5 sm:p-7 rounded-3xl border border-slate-200 pixar-card cursor-pointer flex sm:flex-col items-center gap-4 sm:gap-5 sm:text-center">
+                    <div class="w-16 h-16 sm:w-24 sm:h-24 shrink-0 rounded-2xl sm:rounded-3xl bg-amber-100 flex items-center justify-center text-3xl sm:text-5xl">🏆</div>
+                    <div class="min-w-0 flex-1">
+                        <h3 class="font-extrabold text-slate-800 text-lg sm:text-xl leading-snug">Олимпиада по русскому языку</h3>
+                        <p class="text-slate-500 text-sm mt-1">Дасгал, шалгалт, үгсийн сан</p>
+                        <p id="section-olympiad-alert" class="hidden mt-2 inline-block bg-rose-50 text-rose-700 border border-rose-200 rounded-full px-3 py-1 text-xs font-extrabold">🔔 Хийх зүйл байна</p>
+                    </div>
+                    <span class="shrink-0 text-indigo-600 font-bold text-sm"><span class="hidden sm:inline">Нээх </span>&rarr;</span>
+                </div>
+                <div onclick="showScreen('elective')" role="button" tabindex="0" class="bg-white p-5 sm:p-7 rounded-3xl border border-slate-200 pixar-card cursor-pointer flex sm:flex-col items-center gap-4 sm:gap-5 sm:text-center">
+                    <div class="w-16 h-16 sm:w-24 sm:h-24 shrink-0 rounded-2xl sm:rounded-3xl bg-emerald-100 flex items-center justify-center text-3xl sm:text-5xl">🎓</div>
+                    <div class="min-w-0 flex-1">
+                        <h3 class="font-extrabold text-slate-800 text-lg sm:text-xl leading-snug">Факультативный курс</h3>
+                        <p class="text-slate-500 text-sm mt-1">Сонгон судлах хичээл</p>
+                    </div>
+                    <span class="shrink-0 text-indigo-600 font-bold text-sm"><span class="hidden sm:inline">Нээх </span>&rarr;</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- УРОК РУССКОГО ЯЗЫКА, ФАКУЛЬТАТИВНЫЙ КУРС: агуулга хараахан ороогүй -->
+        <div id="screen-lesson" class="hidden space-y-6">
+            <div class="flex justify-between items-center gap-3">
+                <div class="min-w-0">
+                    <h2 class="text-2xl sm:text-3xl font-extrabold text-slate-900 font-comfortaa">Урок русского языка</h2>
+                    <p class="text-sm text-slate-500 mt-1">Орос хэлний хичээл</p>
+                </div>
+                <button onclick="showScreen('sections')" class="shrink-0 whitespace-nowrap bg-white border border-slate-200 text-slate-600 px-4 py-2 rounded-xl text-sm font-bold hover:bg-slate-50 transition">&larr; Үндсэн хэсэг</button>
+            </div>
+            <div class="bg-white rounded-3xl border border-slate-200 p-10 text-center">
+                <div class="text-5xl">📘</div>
+                <p class="mt-4 font-bold text-slate-700">Энэ хэсэгт хичээл хараахан ороогүй байна</p>
+            </div>
+        </div>
+
+        <div id="screen-elective" class="hidden space-y-6">
+            <div class="flex justify-between items-center gap-3">
+                <div class="min-w-0">
+                    <h2 class="text-2xl sm:text-3xl font-extrabold text-slate-900 font-comfortaa">Факультативный курс</h2>
+                    <p class="text-sm text-slate-500 mt-1">Сонгон судлах хичээл</p>
+                </div>
+                <button onclick="showScreen('sections')" class="shrink-0 whitespace-nowrap bg-white border border-slate-200 text-slate-600 px-4 py-2 rounded-xl text-sm font-bold hover:bg-slate-50 transition">&larr; Үндсэн хэсэг</button>
+            </div>
+            <div class="bg-white rounded-3xl border border-slate-200 p-10 text-center">
+                <div class="text-5xl">🎓</div>
+                <p class="mt-4 font-bold text-slate-700">Энэ хэсэгт хичээл хараахан ороогүй байна</p>
+            </div>
+        </div>
+
+        <!-- ОЛИМПИАДА ПО РУССКОМУ ЯЗЫКУ: бүх дасгал, даалгавар -->
         <div id="screen-home" class="hidden space-y-6">
+            <div class="flex justify-between items-center gap-3">
+                <div class="min-w-0">
+                    <h2 class="text-2xl sm:text-3xl font-extrabold text-slate-900 font-comfortaa">Олимпиада по русскому языку</h2>
+                    <p class="text-sm text-slate-500 mt-1">Дасгал, шалгалт, үгсийн сан</p>
+                </div>
+                <button onclick="showScreen('sections')" class="shrink-0 whitespace-nowrap bg-white border border-slate-200 text-slate-600 px-4 py-2 rounded-xl text-sm font-bold hover:bg-slate-50 transition">&larr; Үндсэн хэсэг</button>
+            </div>
             <div class="bg-gradient-to-r from-indigo-600 via-indigo-700 to-purple-700 rounded-3xl px-5 py-7 sm:p-8 text-white shadow-lg relative overflow-hidden">
                 <div class="relative z-10 max-w-3xl mx-auto text-center">
                     <img src="images/logo-sb1.png" alt="Сэлэнгэ аймаг, Сүхбаатар сум, Ерөнхий боловсролын 1-р сургууль" width="480" height="480" class="w-24 h-24 sm:w-32 sm:h-32 mx-auto mb-4 rounded-full bg-white p-1 shadow-lg">
@@ -615,7 +688,7 @@
                 </div>
 
                 <div class="flex flex-col sm:flex-row gap-4 pt-2">
-                    <button onclick="showScreen('home')" class="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-3.5 rounded-xl transition text-base">Нүүр хуудас</button>
+                    <button onclick="showScreen('home')" class="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-3.5 rounded-xl transition text-base">Олимпиадын нүүр</button>
                     <button onclick="retryCurrentQuiz()" class="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3.5 rounded-xl transition shadow-md shadow-indigo-200 text-base">Дахин давах 🔄</button>
                 </div>
             </div>
@@ -2268,13 +2341,16 @@
         function enterStudentPreview() {
             if (!currentUser || currentUser.role !== 'teacher') return;
             setStudentPreview(true);
-            showScreen('home');
+            showScreen('sections');
         }
 
         // Дээд цэсэнд нээлттэй байгаа хэсгийг тодруулна
         const NAV_OF_SCREEN = { teacher: 'nav-teacher', exams: 'nav-exam', 'exam-admin': 'nav-exam', vocab: 'nav-vocab', padezhi: 'nav-padezhi', 'case-learn': 'nav-padezhi',
             stats: 'nav-stats', 'error-menu': 'nav-error', battle: 'nav-battle', 'battle-play': 'nav-battle', 'battle-admin': 'nav-battle-admin' };
+        // Олимпиадын цэс зөвхөн олимпиадын хэсэгт харагдана
+        const PART_ROOTS = ['sections', 'lesson', 'elective'];
         function markNav(screenId) {
+            document.getElementById('app-header').classList.toggle('part-root', PART_ROOTS.includes(screenId));
             document.querySelectorAll('#nav-menu > button').forEach(b => {
                 if (b.id && b.id === NAV_OF_SCREEN[screenId]) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
             });
@@ -2284,7 +2360,7 @@
             if (studentPreview && ['teacher', 'exam-admin'].includes(screenId)) setStudentPreview(false);
             if (!currentUser) screenId = 'login';
             else if (currentUser.role === 'teacher' && !studentPreview) screenId = ['vocab', 'exam-admin'].includes(screenId) ? screenId : 'teacher';
-            else if (['login', 'teacher', 'exam-admin'].includes(screenId)) screenId = 'home';
+            else if (['login', 'teacher', 'exam-admin'].includes(screenId)) screenId = 'sections';
             if (screenId !== 'quiz') { endSession(false); stopExamUI(); }
             document.querySelectorAll('main > div').forEach(div => div.classList.add('hidden'));
             const target = document.getElementById(`screen-${screenId}`);
@@ -2302,6 +2378,7 @@
             else if (screenId === 'exams') renderExamsScreen();
             else if (screenId === 'exam-admin') renderExamAdmin();
             else if (screenId === 'home') { renderHomeExamBanner(); renderHomeRank(); }
+            else if (screenId === 'sections') renderHomeExamBanner();
             window.scrollTo({ top: 0, behavior: 'smooth' });
         }
 
@@ -3872,7 +3949,7 @@
             updateErrorBadge();
             examList = await Backend.getExams();
             updateExamBadge();
-            showScreen(isStudent ? 'home' : 'teacher');
+            showScreen(isStudent ? 'sections' : 'teacher');
         }
 
         function doLogout() {
@@ -3998,7 +4075,7 @@
         // appSec: апп нээлттэй, сурагч сүүлийн 3 минутад идэвхтэй байсан хугацаа (сек)
         // now: яг одоо хийж буй дасгал { k, label, i, n, t } · ping: сүүлийн дохио · hid: өөр цонх руу шилжсэн
         const IDLE_MS = 3 * 60000, PING_MS = 20000, ONLINE_MS = 75000;
-        const SCREEN_MN = { home: 'Нүүр хуудас', stats: 'Миний статистик', verbs: 'Үйл үгийн цэс', padezhi: 'Падежийн цэс', 'case-learn': 'Падеж: Суръя', vocab: 'Учим слова үзэж байна',
+        const SCREEN_MN = { sections: 'Үндсэн хэсэг', lesson: 'Урок русского языка', elective: 'Факультативный курс', home: 'Олимпиадын нүүр', stats: 'Миний статистик', verbs: 'Үйл үгийн цэс', padezhi: 'Падежийн цэс', 'case-learn': 'Падеж: Суръя', vocab: 'Учим слова үзэж байна',
             exams: 'Шалгалтын цэс', 'error-menu': 'Алдааны цэс', result: 'Дасгалын үр дүн харж байна', quiz: 'Дасгал', battle: 'Тулааны цэс', 'battle-play': 'Тулаан' };
         var curScreen = 'home', lastInput = Date.now(), lastTick = Date.now();   // var: showScreen эрт дуудагдахад алдаа гаргахгүй
         ['pointerdown', 'keydown', 'touchstart', 'scroll', 'mousemove'].forEach(ev => document.addEventListener(ev, () => { lastInput = Date.now(); }, { passive: true }));
@@ -7297,6 +7374,10 @@
         <span id="home-battle-label" class="font-bold">Тулаанд орох &rarr;</span></div>`);
     const homeBanner = document.getElementById('home-exam-banner');
     if (homeBanner) homeBanner.insertAdjacentHTML('afterend', '<div id="home-battle-banner" class="hidden"></div>');
+    // Шалгалт, тулаан, даалгавар хүлээж байвал үндсэн хэсгийн «Олимпиада» картад мэдэгдэнэ
+    const partBanners = ['home-exam-banner', 'home-battle-banner'].map(id => document.getElementById(id)).filter(Boolean);
+    const updatePartAlert = () => document.getElementById('section-olympiad-alert').classList.toggle('hidden', !partBanners.some(b => !b.classList.contains('hidden')));
+    partBanners.forEach(b => new MutationObserver(updatePartAlert).observe(b, { attributes: true, attributeFilter: ['class'] }));
 
     const _apply = applyRoleUI;
     applyRoleUI = function () {
@@ -7328,7 +7409,7 @@
         _show(id);
         if (id === 'battle' && isStudentView()) renderBattle();
         if (id === 'battle-play') renderPlay();
-        if (id === 'home') renderBattleBanner();
+        if (id === 'home' || id === 'sections') renderBattleBanner();
     };
 
     // --- кууч (listener) ---
@@ -7438,7 +7519,7 @@
         if (vis('battle') && !B.play) renderBattle();
         else if (vis('battle-admin')) renderBattleAdmin();
         else if (vis('battle-play')) renderPlay(true);
-        else if (vis('home')) renderBattleBanner();
+        else if (vis('home') || vis('sections')) renderBattleBanner();
     }
     // Сурагч хоорондын урилга зөвхөн тулаан нээлттэй үед харагдана (багшийн зарласан тулаан үргэлж)
     const pendingFor = () => B.cfg.open ? Object.values(B.docs).filter(d => d.bTo === myMail() && d.status === 'invited') : [];
@@ -8365,7 +8446,7 @@
         ltRefresh();
         const vis = id => { const el = document.getElementById('screen-' + id); return el && !el.classList.contains('hidden'); };
         if (vis('battle-admin')) renderBattleAdmin();
-        else if (vis('home')) renderBattleBanner();
+        else if (vis('home') || vis('sections')) renderBattleBanner();
         const prof = document.getElementById('battle-profile');
         const tl = document.getElementById('tk-list');
         if (prof && prof.style.display !== 'none' && tl) tl.innerHTML = taskListForHtml(tl.dataset.email);
