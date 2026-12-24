@@ -289,6 +289,9 @@
     </script>
 
     <main class="max-w-6xl mx-auto px-4 mt-6 flex-grow w-full">
+        <!-- Нэвтэрсэн сурагчийн овог, нэр, анги -->
+        <p id="user-strip" class="hidden mb-4 w-fit max-w-full mx-auto bg-white border border-slate-200 rounded-full px-5 py-2 text-center text-sm sm:text-base shadow-sm"></p>
+
         <!-- ҮНДСЭН ХЭСЭГ: апп гурван хэсгээс бүрдэнэ -->
         <div id="screen-sections" class="hidden space-y-6">
             <div class="text-center py-2">
@@ -2359,6 +2362,10 @@
         }
         function markNav(screenId) {
             const part = document.getElementById('app-header-part'), title = partTitle(screenId);
+            const strip = document.getElementById('user-strip'), me = currentUser;
+            const showMe = !!me && !studentPreview && me.role === 'student' && (screenId === 'home' || PART_ROOTS.includes(screenId));
+            strip.classList.toggle('hidden', !showMe);
+            if (showMe) strip.innerHTML = `<span class="font-extrabold text-slate-800">${escH(me.full || me.name)}</span>${me.cls ? ` <span class="font-bold text-indigo-700 whitespace-nowrap">· ${escH(me.cls)} анги</span>` : ''}`;
             part.textContent = title;
             part.classList.toggle('hidden', !title);
             document.getElementById('app-header').classList.toggle('part-root', PART_ROOTS.includes(screenId));
@@ -3807,6 +3814,17 @@
                     return true;
                 } catch (e) { console.warn(e); return false; }
             },
+            // students/config-students { json, n, t } — шифрлэсэн жагсаалт. Байхгүй бол null, уншиж чадаагүй бол алдаа өгнө
+            async getStudentDir() {
+                if (this.mode !== 'cloud') throw new Error('offline');
+                const d = await this.db.collection('students').doc('config-students').get();
+                return d.exists ? JSON.parse(d.data().json) : null;
+            },
+            async saveStudentDir(D) {
+                if (this.mode !== 'cloud') return false;
+                try { await this.db.collection('students').doc('config-students').set({ json: JSON.stringify(D), n: Object.keys(D.list).length, t: Date.now() }); return true; }
+                catch (e) { console.warn(e); return false; }
+            },
             async getRequest(email) {
                 if (this.mode !== 'cloud') return null;
                 try { const d = await this.db.collection('students').doc('access-' + email).get(); return d.exists ? d.data() : {}; }
@@ -4001,18 +4019,43 @@
             ACCESS.olympiad.forEach(x => { if (!ROSTER.some(r => r.email === x.email)) ROSTER.push({ email: x.email, name: x.name, role: 'student', added: true }); });
             return true;
         }
-        const googleSession = g => ({ email: g.email.toLowerCase(), name: g.displayName || g.email, role: 'student', google: true });
+        // Сурагчдын жагсаалт (Firebase, багш файлаар оруулна): бичлэг бүр зөвхөн өөрийн мэйлээр тайлагдана. Жагсаалтад байхгүй бол null
+        let studentDir = null;
+        async function findStudent(email) {
+            const D = studentDir || (studentDir = await Backend.getStudentDir());
+            if (!D) throw { code: 'no-list' };
+            const enc = new TextEncoder();
+            const base = await crypto.subtle.importKey('raw', enc.encode(email), 'PBKDF2', false, ['deriveBits']);
+            const bits = new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: enc.encode(D.salt), iterations: D.iter }, base, 512));
+            const rec = D.list[btoa(String.fromCharCode(...bits.subarray(0, 12)))];
+            if (!rec) return null;
+            const key = await crypto.subtle.importKey('raw', bits.subarray(32), 'AES-GCM', false, ['decrypt']);
+            const txt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: new Uint8Array(12) }, key, Uint8Array.from(atob(rec), c => c.charCodeAt(0)));
+            const [last, first, cls] = new TextDecoder().decode(txt).trim().split('|');
+            return { full: last + ' ' + first, cls };
+        }
+        // Google-ээр нэвтэрсэн хаяг: багш эсвэл жагсаалтад байгаа сурагч л орно
+        async function googleSession(g) {
+            const email = g.email.toLowerCase();
+            const u = { email, name: g.displayName || email, role: 'student', google: true };
+            if (ROSTER.some(x => x.email === email && x.role === 'teacher')) return u;
+            const d = await findStudent(email);
+            if (!d) { try { await Backend.auth.signOut(); } catch (e) {} throw { code: 'not-listed', email }; }
+            return Object.assign(u, d, { name: d.full });
+        }
 
         function renderLogin() {
             showLoginError('');
             const only = loginFor === 'lesson';
             document.getElementById('login-part').textContent = loginFor ? SECTIONS[loginFor].title : '';
-            document.getElementById('login-hint').textContent = only ? 'Энэ хэсэгт Google хаягаараа нэвтэрнэ.'
-                : loginFor ? 'Зөвхөн бүртгүүлсэн сурагч орно. Бүртгүүлээгүй бол Google хаягаараа нэвтэрч хүсэлт илгээнэ үү.'
+            document.getElementById('login-hint').textContent = only ? 'Сургуулиас өгсөн @moes.edu.mn Google хаягаараа нэвтэрнэ үү.'
+                : loginFor ? 'Зөвхөн бүртгүүлсэн сурагч орно. Бүртгүүлээгүй бол @moes.edu.mn Google хаягаараа нэвтэрч хүсэлт илгээнэ үү.'
                 : 'Google хаяг эсвэл нууц кодоороо нэвтэрнэ үү.';
             document.getElementById('login-or').classList.toggle('hidden', only);
             document.getElementById('login-form').classList.toggle('hidden', only);
         }
+        const NO_LIST = 'Сурагчдын жагсаалт хараахан ороогүй байна. Багшдаа хэлнэ үү.';
+        const notListedMsg = email => email + ' хаяг сурагчдын жагсаалтад алга. Сургуулиас өгсөн @moes.edu.mn хаягаараа нэвтэрнэ үү.';
         async function doGoogleLogin() {
             showLoginError('');
             if (!Backend.auth) { showLoginError('Google нэвтрэлт ачаалсангүй. Интернэтээ шалгаад хуудсаа дахин ачаална уу.'); return; }
@@ -4020,17 +4063,18 @@
             btn.disabled = true;
             try {
                 const p = new firebase.auth.GoogleAuthProvider();
-                p.setCustomParameters({ prompt: 'select_account' });
+                p.setCustomParameters({ prompt: 'select_account', hd: 'moes.edu.mn' });
                 const g = (await Backend.auth.signInWithPopup(p)).user;
                 if (!g || !g.email) throw { code: 'no-email' };
+                const u = await googleSession(g);
                 if (currentUser) doLogout(true);
                 try { localStorage.removeItem('ru_session_email'); } catch (e) {}
-                await beginUserSession(googleSession(g), target);
+                await beginUserSession(u, target);
             } catch (e) {
                 console.warn(e);
                 const c = String(e && e.code);
                 if (/popup-closed|cancelled-popup/.test(c)) return;
-                showLoginError(/configuration-not-found|operation-not-allowed/.test(c) ? 'Google нэвтрэлт хараахан идэвхжээгүй байна. Багшдаа хэлнэ үү.'
+                showLoginError(c === 'not-listed' ? notListedMsg(e.email) : c === 'no-list' ? NO_LIST : /configuration-not-found|operation-not-allowed/.test(c) ? 'Google нэвтрэлт хараахан идэвхжээгүй байна. Багшдаа хэлнэ үү.'
                     : /unauthorized-domain/.test(c) ? 'Энэ хаягаас Google-ээр нэвтрэх зөвшөөрөл тохируулаагүй байна. Багшдаа хэлнэ үү.'
                     : /popup-blocked|not-supported/.test(c) ? 'Google-ийн цонх нээгдсэнгүй. Хуудсыг Chrome эсвэл Safari хөтчөөр нээгээд дахин оролдоно уу.'
                     : 'Google-ээр нэвтэрч чадсангүй. Дахин оролдоно уу.');
@@ -4064,15 +4108,16 @@
             const inp = 'w-full px-5 py-3.5 rounded-2xl border-2 border-slate-200 focus:border-indigo-600 font-semibold outline-none';
             root.innerHTML = frame('🔒', `<p class="text-slate-600">${no ? 'Таны хүсэлтийг багш зөвшөөрөөгүй байна. Шаардлагатай бол дахин илгээж болно.' : 'Энэ хэсэгт зөвхөн бүртгүүлсэн сурагч орно. Багшид бүртгүүлэх хүсэлт илгээнэ үү.'}</p>
                 <form onsubmit="event.preventDefault(); sendAccess()" class="space-y-4 text-left">
-                    <div><label for="access-name" class="block text-xs font-bold text-slate-500 mb-1.5">Овог, нэр</label><input id="access-name" required maxlength="60" value="${escH(req.name || me.name)}" class="${inp}"></div>
-                    <div><label for="access-cls" class="block text-xs font-bold text-slate-500 mb-1.5">Анги, бүлэг</label><input id="access-cls" required maxlength="20" placeholder="9а" value="${escH(req.cls || '')}" class="${inp}"></div>
+                    ${me.cls ? `<div class="bg-slate-50 rounded-2xl p-4 text-center"><div class="font-extrabold text-slate-800">${escH(me.full)}</div><div class="font-bold text-indigo-700">${escH(me.cls)} анги</div></div>` : `<div><label for="access-name" class="block text-xs font-bold text-slate-500 mb-1.5">Овог, нэр</label><input id="access-name" required maxlength="60" value="${escH(req.name || me.name)}" class="${inp}"></div>
+                    <div><label for="access-cls" class="block text-xs font-bold text-slate-500 mb-1.5">Анги, бүлэг</label><input id="access-cls" required maxlength="20" placeholder="9а" value="${escH(req.cls || '')}" class="${inp}"></div>`}
                     <p class="text-xs text-slate-500 break-words">Хаяг: ${escH(me.email)}</p>
                     ${note ? `<div class="text-sm font-bold text-rose-700 bg-rose-50 border border-rose-200 rounded-xl p-3">${escH(note)}</div>` : ''}
                     <button id="access-send" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3.5 rounded-2xl">Хүсэлт илгээх</button>
                 </form>`);
         }
         async function sendAccess() {
-            const name = document.getElementById('access-name').value.trim(), cls = document.getElementById('access-cls').value.trim();
+            const me = currentUser;
+            const name = me.cls ? me.full : document.getElementById('access-name').value.trim(), cls = me.cls || document.getElementById('access-cls').value.trim();
             if (!name || !cls) return;
             document.getElementById('access-send').disabled = true;
             const ok = await Backend.sendRequest(currentUser.email, name, cls, accessFor);
@@ -4084,6 +4129,8 @@
         async function renderAccessAdmin() {
             const root = document.getElementById('access-admin');
             const got = await Backend.getRequests();
+            let dirErr = false;
+            try { studentDir = studentDir || await Backend.getStudentDir(); } catch (e) { dirErr = true; }
             if (!currentUser || currentUser.role !== 'teacher') return;
             if (got) accessReqs = got;
             const secs = ['olympiad', 'elective'], e = escH;
@@ -4094,7 +4141,11 @@
             const btn = (act, label, email, sec, c) => `<button data-act="${act}" data-email="${e(email)}" data-sec="${sec}" class="px-4 py-2 rounded-xl text-sm font-bold ${c}">${label}</button>`;
             const wasOpen = !!root.querySelector('details[open]');
             const total = ACCESS.olympiad.length + ACCESS.elective.length;
-            root.innerHTML = (accessOk && got ? '' : '<div class="bg-amber-50 border border-amber-200 text-amber-800 rounded-2xl p-4 text-sm font-bold">Бүртгэлийн хүсэлтийг уншиж чадсангүй. «Шинэчлэх» товчийг дарна уу.</div>') +
+            const nDir = studentDir ? Object.keys(studentDir.list).length : 0;
+            const dirBox = dirErr ? '' : `<div class="${nDir ? 'bg-white border-slate-200' : 'bg-rose-50 border-rose-200'} border rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+                <div class="min-w-0"><b class="text-slate-800">👥 Сурагчдын жагсаалт: ${nDir ? nDir + ' сурагч' : 'ороогүй'}</b><div class="text-xs text-slate-500">${nDir ? 'Зөвхөн эдгээр сурагч Google хаягаараа нэвтэрнэ.' : 'Жагсаалтын файлаа оруултал сурагчид Google-ээр нэвтэрч чадахгүй.'}</div></div>
+                <label class="cursor-pointer px-4 py-2 rounded-xl text-sm font-bold ${nDir ? 'bg-white border border-slate-200 text-slate-600' : 'bg-indigo-600 text-white'}">${nDir ? 'Файл солих' : 'Файл оруулах'}<input id="dir-file" type="file" accept=".json,application/json" class="sr-only"></label></div>`;
+            root.innerHTML = dirBox + (accessOk && got ? '' : '<div class="bg-amber-50 border border-amber-200 text-amber-800 rounded-2xl p-4 text-sm font-bold">Бүртгэлийн хүсэлтийг уншиж чадсангүй. «Шинэчлэх» товчийг дарна уу.</div>') +
                 (pend.length ? `<div class="bg-amber-50 border border-amber-200 rounded-2xl p-5 space-y-3"><h3 class="font-extrabold text-amber-900">📨 Бүртгүүлэх хүсэлт (${pend.length})</h3>
                 ${pend.map(x => `<div class="flex flex-wrap items-center justify-between gap-3 bg-white rounded-xl p-3 border border-amber-100"><div class="min-w-0 break-words"><div class="font-bold text-slate-800">${e(x.q.name)} <span class="text-slate-500">${e(x.q.cls)}</span></div>
                     <div class="text-xs text-slate-500">${e(x.q.email)} · ${fmtDate(x.t)}</div><div class="text-sm font-bold text-indigo-700">${SECTIONS[x.sec].title}</div></div>
@@ -4102,6 +4153,18 @@
                 (total ? `<details ${wasOpen ? 'open' : ''} class="bg-white border border-slate-200 rounded-2xl p-5"><summary class="font-extrabold text-slate-800 cursor-pointer">Хүсэлтээр бүртгэгдсэн сурагчид (${total})</summary>
                 ${secs.map(sec => ACCESS[sec].length ? `<h4 class="mt-4 mb-2 font-bold text-indigo-700">${SECTIONS[sec].title}</h4>${ACCESS[sec].map(x => `<div class="flex flex-wrap items-center justify-between gap-3 py-2 border-b border-slate-100"><div class="min-w-0 break-words"><b class="text-slate-800">${e(x.name)}</b> <span class="text-slate-500">${e(x.cls)}</span><div class="text-xs text-slate-500">${e(x.email)}</div></div>${btn('off', 'Хасах', x.email, sec, 'bg-white border border-rose-200 text-rose-700')}</div>`).join('')}` : '').join('')}</details>` : '');
         }
+        document.getElementById('access-admin').addEventListener('change', async ev => {
+            const f = ev.target.id === 'dir-file' && ev.target.files[0];
+            if (!f) return;
+            let D = null;
+            try { D = JSON.parse(await f.text()); } catch (e) {}
+            const n = D && D.salt && D.iter && D.list ? Object.keys(D.list).length : 0;
+            if (!n) { alert('Энэ файл сурагчдын жагсаалт биш байна.'); ev.target.value = ''; return; }
+            if (studentDir && !confirm('Одоогийн жагсаалтыг ' + n + ' сурагчтай шинэ жагсаалтаар солих уу?')) { ev.target.value = ''; return; }
+            if (!await Backend.saveStudentDir(D)) { alert('Хадгалж чадсангүй. Дахин оролдоно уу.'); ev.target.value = ''; return; }
+            studentDir = D;
+            renderAccessAdmin();
+        });
         document.getElementById('access-admin').addEventListener('click', async ev => {
             const b = ev.target.closest('[data-act]');
             if (!b) return;
@@ -4144,7 +4207,8 @@
         async function beginUserSession(user, target) {
             await refreshAccess();
             const reg = ROSTER.find(r => r.email === user.email);
-            if (reg) user = Object.assign({}, reg, { google: !!user.google });
+            if (reg) user = Object.assign({}, reg, { google: !!user.google, full: user.full, cls: user.cls });
+            if (user.role === 'student' && !user.full) { try { Object.assign(user, await findStudent(user.email)); } catch (e) { console.warn('Жагсаалт уншсангүй', e); } }
             currentUser = user;
             if (user.role === 'student') {
                 const saved = await Backend.get(user.email);
@@ -6151,7 +6215,10 @@
             const g = await Backend.googleUser();
             await refreshAccess();
             const u = email && ROSTER.find(r => r.email === email && r.h);
-            if (g && g.email) await beginUserSession(googleSession(g));
+            let gu = null, gErr = null;
+            if (g && g.email) { try { gu = await googleSession(g); } catch (e) { console.warn(e); gErr = e; } }
+            if (gu) await beginUserSession(gu);
+            else if (gErr) { showScreen('login'); showLoginError(gErr.code === 'not-listed' ? notListedMsg(gErr.email) : gErr.code === 'no-list' ? NO_LIST : 'Сурагчдын жагсаалтыг уншиж чадсангүй. Интернэтээ шалгаад хуудсаа дахин ачаална уу.'); }
             else if (u) await beginUserSession(u);
             else showScreen('sections');
         })();
