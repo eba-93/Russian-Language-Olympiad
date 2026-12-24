@@ -3942,7 +3942,16 @@
                 }
                 try { return JSON.parse(localStorage.getItem('ru_' + id)) || { sessions: [], logins: [] }; } catch (e) { return { sessions: [], logins: [] }; }
             },
+            allCache: null,
             async getAll() {
+                if (!currentUser || currentUser.role !== 'student') return this.fetchAll();
+                // Сурагчийн самбар: бусдын дүнг 5 минутад нэг удаа татна, өөрийнх нь үргэлж шинэ
+                if (!this.allCache || this.allCache.me !== currentUser.email || Date.now() - this.allCache.t > 5 * 60000) this.allCache = { me: currentUser.email, t: Date.now(), p: this.fetchAll() };
+                const out = Object.assign({}, await this.allCache.p);
+                if (userData && ROSTER.some(r => r.email === userData.email)) out[userData.email] = userData;
+                return out;
+            },
+            async fetchAll() {
                 const out = {};
                 if (this.mode === 'cloud') {
                     // Зөвхөн сурагчдын баримтыг татна (тулаан, даалгавар, түүхийн архивыг биш)
@@ -3981,7 +3990,7 @@
         function persistSoon() {
             if (!userData) return;
             clearTimeout(persistTimer);
-            persistTimer = setTimeout(persistNow, 400);
+            persistTimer = setTimeout(persistNow, 2500);
         }
         function persistNow() {
             clearTimeout(persistTimer);
@@ -4147,12 +4156,12 @@
         }
 
         // --- Багш: хүсэлт зөвшөөрөх, бүртгэлээс хасах ---
-        let accessReqs = [];
+        let accessReqs = [], accessCheckedAt = 0, allowOk = false;
         async function renderAccessAdmin() {
             const root = document.getElementById('access-admin');
             const got = await Backend.getRequests();
             let dirErr = false, allow = true;
-            try { studentDir = studentDir || await Backend.getStudentDir(); allow = await Backend.hasAllow(); } catch (e) { dirErr = true; }
+            try { studentDir = studentDir || await Backend.getStudentDir(); allow = allowOk = allowOk || await Backend.hasAllow(); } catch (e) { dirErr = true; }
             if (!currentUser || currentUser.role !== 'teacher') return;
             if (got) accessReqs = got;
             const secs = ['olympiad', 'elective'], e = escH;
@@ -4186,7 +4195,7 @@
             if (!n) { alert('Энэ файл сурагчдын жагсаалт биш байна.'); ev.target.value = ''; return; }
             if (studentDir && !confirm('Одоогийн жагсаалтыг ' + n + ' сурагчтай шинэ жагсаалтаар солих уу?')) { ev.target.value = ''; return; }
             if (!await Backend.saveStudentDir(D)) { alert('Хадгалж чадсангүй. Дахин оролдоно уу.'); ev.target.value = ''; return; }
-            studentDir = D;
+            studentDir = D; allowOk = true;
             renderAccessAdmin();
         });
         document.getElementById('access-admin').addEventListener('click', async ev => {
@@ -4389,7 +4398,7 @@
         // ---------- Апп-д зарцуулсан хугацаа + одоогийн төлөв ----------
         // appSec: апп нээлттэй, сурагч сүүлийн 3 минутад идэвхтэй байсан хугацаа (сек)
         // now: яг одоо хийж буй дасгал { k, label, i, n, t } · ping: сүүлийн дохио · hid: өөр цонх руу шилжсэн
-        const IDLE_MS = 3 * 60000, PING_MS = 20000, ONLINE_MS = 75000;
+        const IDLE_MS = 3 * 60000, PING_MS = 60000, ONLINE_MS = 150000;   // Firebase-ийн өдрийн үнэгүй хязгаарт (20 мянган бичилт) багтаана
         const SCREEN_MN = { access: 'Бүртгэлийн хүсэлт', sections: 'Үндсэн хэсэг', lesson: 'Уроки русского языка', elective: 'Факультативный курс', home: 'Олимпиадын нүүр', stats: 'Миний статистик', verbs: 'Үйл үгийн цэс', padezhi: 'Падежийн цэс', 'case-learn': 'Падеж: Суръя', vocab: 'Учим слова үзэж байна',
             exams: 'Шалгалтын цэс', 'error-menu': 'Алдааны цэс', result: 'Дасгалын үр дүн харж байна', quiz: 'Дасгал', battle: 'Тулааны цэс', 'battle-play': 'Тулаан' };
         var curScreen = 'home', lastInput = Date.now(), lastTick = Date.now();   // var: showScreen эрт дуудагдахад алдаа гаргахгүй
@@ -4408,9 +4417,16 @@
             const keys = Object.keys(days).sort();
             if (keys.length > 60) keys.slice(0, keys.length - 60).forEach(x => delete days[x]);
         }
-        function pushPresence() {
+        // Төлөв илгээх: дэлгэц солих бүрд биш, 15 секундэд нэгээс олонгүй (now = шууд илгээнэ)
+        // Зөвхөн олимпиадын сурагчдынх багшид харагддаг тул бусдынх хугацаа нь persistNow-оор л хадгалагдана
+        let presTimer = null, presLast = 0;
+        function pushPresence(now) {
             if (!trackingOn()) return;
             tickUsage();
+            if (!hasAccess('olympiad')) return;
+            const wait = 15000 - (Date.now() - presLast);
+            if (now !== true && wait > 0) { if (!presTimer) presTimer = setTimeout(() => pushPresence(true), wait); return; }
+            clearTimeout(presTimer); presTimer = null; presLast = Date.now();
             if (!document.hidden) userData.ping = Date.now();
             Backend.patch(userData.email, {
                 appSec: userData.appSec || 0, appDays: userData.appDays || {}, now: userData.now || null,
@@ -4420,9 +4436,9 @@
         function setNow(info) {
             if (!trackingOn()) return;
             userData.now = info ? Object.assign({ t: Date.now() }, info) : null;
-            pushPresence();
+            pushPresence(true);
         }
-        setInterval(() => { if (trackingOn() && !document.hidden) pushPresence(); }, PING_MS);
+        setInterval(() => { if (trackingOn() && !document.hidden && Date.now() - lastInput < 10 * 60000) pushPresence(); }, PING_MS);
         // Хамгийн анх нэвтэрсэн огноо (хуучин өгөгдөлд firstLogin дутуу байж болох тул бүх бичлэгээс хамгийн эртийг авна)
         function firstSeen(d) {
             if (!d) return 0;
@@ -4568,19 +4584,19 @@
         let teacherCache = {};
         let teacherTimer = null;
 
-        async function renderTeacher() {
+        async function renderTeacher(auto) {
             const root = document.getElementById('teacher-root');
             if (!root) return;
             if (!root.innerHTML) root.innerHTML = '<div class="text-slate-400 text-sm">Ачаалж байна…</div>';
-            await refreshAccess();
-            renderAccessAdmin();
+            // Автомат шинэчлэлтэд бүртгэлийн хүсэлтийг 5 минутад нэг удаа л шалгана
+            if (auto !== true || Date.now() - accessCheckedAt > 5 * 60000) { accessCheckedAt = Date.now(); await refreshAccess(); renderAccessAdmin(); }
             teacherCache = await Backend.getAll();
             drawTeacher();
             clearInterval(teacherTimer);
             teacherTimer = setInterval(() => {
-                if (currentUser && currentUser.role === 'teacher' && !document.hidden) renderTeacher();
+                if (currentUser && currentUser.role === 'teacher' && !document.hidden) renderTeacher(true);
                 else clearInterval(teacherTimer);
-            }, 20000);
+            }, 45000);
         }
 
         function selectStudent(email) {
@@ -4765,7 +4781,7 @@
             root.innerHTML = `
                 <div class="flex flex-wrap justify-between items-center gap-3">
                     <div><h2 class="text-2xl sm:text-3xl font-extrabold text-slate-900 font-comfortaa">📅 ${isToday ? 'Өнөөдрийн явц' : 'Өдрийн явц'}</h2>
-                        <p class="text-sm text-slate-500 mt-1">${dateTxt}${isToday ? ' · 20 секунд тутам шинэчлэгдэнэ' : ''}</p></div>
+                        <p class="text-sm text-slate-500 mt-1">${dateTxt}${isToday ? ' · 45 секунд тутам шинэчлэгдэнэ' : ''}</p></div>
                     <div class="flex flex-wrap gap-2 items-center">
                         <div class="flex items-center gap-1 bg-white border border-slate-200 rounded-xl p-1">
                             <button onclick="shiftViewDay(-1)" title="Өмнөх өдөр" class="px-2.5 py-1.5 rounded-lg font-bold text-slate-600 hover:bg-slate-100">‹</button>
