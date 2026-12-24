@@ -329,7 +329,7 @@
                     <span class="shrink-0 text-indigo-600 font-bold text-sm"><span class="hidden sm:inline">Нээх </span>&rarr;</span>
                 </div>
             </div>
-            <div id="sections-login" class="hidden text-center"><button onclick="showScreen('login')" class="bg-white border border-slate-200 text-slate-600 px-5 py-2.5 rounded-xl text-sm font-bold hover:bg-slate-50 transition">Багш, бүртгэлтэй сурагч нэвтрэх</button></div>
+            <div id="sections-login" class="hidden text-center"><button onclick="showScreen('login')" class="bg-white border border-slate-200 text-slate-600 px-5 py-2.5 rounded-xl text-sm font-bold hover:bg-slate-50 transition">Нэвтрэх</button></div>
         </div>
 
         <!-- Бүртгэлийн хүсэлт илгээх дэлгэц (renderAccess зурна) -->
@@ -545,20 +545,6 @@
                     Google хаягаар нэвтрэх
                 </button>
                 <div id="login-error" class="hidden text-sm font-bold text-rose-700 bg-rose-50 border border-rose-200 rounded-xl p-3"></div>
-                <div id="login-or" class="flex items-center gap-3 text-xs font-bold text-slate-400"><span class="flex-1 h-px bg-slate-200"></span>эсвэл нууц кодоор<span class="flex-1 h-px bg-slate-200"></span></div>
-                <form id="login-form" class="space-y-4" onsubmit="event.preventDefault(); doLogin();">
-                    <div>
-                        <label class="block text-xs font-bold text-slate-400 uppercase mb-1.5" for="login-email">Нэвтрэх нэр (мэйл хаяг)</label>
-                        <input id="login-email" type="email" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="name@moes.edu.mn"
-                               class="w-full px-5 py-3.5 rounded-2xl border-2 border-slate-200 focus:border-indigo-600 focus:ring-4 focus:ring-indigo-100 font-semibold outline-none transition">
-                    </div>
-                    <div>
-                        <label class="block text-xs font-bold text-slate-400 uppercase mb-1.5" for="login-pass">Нууц код</label>
-                        <input id="login-pass" type="password" autocomplete="current-password" placeholder="••••••••••"
-                               class="w-full px-5 py-3.5 rounded-2xl border-2 border-slate-200 focus:border-indigo-600 focus:ring-4 focus:ring-indigo-100 font-semibold outline-none transition">
-                    </div>
-                    <button type="submit" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3.5 rounded-2xl shadow-lg shadow-indigo-200 btn-bounce transition">Нэвтрэх 🚀</button>
-                </form>
                 <button type="button" onclick="showScreen('sections')" class="w-full text-sm font-bold text-slate-500 hover:text-slate-800">&larr; Үндсэн хэсэг</button>
             </div>
         </div>
@@ -3733,32 +3719,15 @@
         // Жишээ:
         // const FIREBASE_CONFIG = { apiKey: "...", authDomain: "...", projectId: "...", appId: "..." };
 
-        const HASH_SALT = 'ru-demo-v1';
+        // Олимпиадын сурагчид кодод байхгүй: refreshAccess() Firebase-ээс (config-access) нэмнэ
         const ROSTER = [
-            { email: 'myadagmaa95ga@moes.edu.mn',     name: 'Т.Мядагмаа',     role: 'student', h: '4490f478784a1445df09e557891584c9bb4a06402caed3ea7d289d6b21150cb5' },
-            { email: 'bat-amgalan265x@moes.edu.mn',   name: 'С.Бат-Амгалан',  role: 'student', h: '5fbc86962c8785ec03218e22e4ba91e12fe89dda178ba39d77c0de3e5550ebb4' },
-            { email: 'temuulen42ys@moes.edu.mn',      name: 'Г.Тэмүүлэн',     role: 'student', h: '0b243680ae7191076819d102f7b97f675243d1b590a12bfd67b1046518387fdb' },
-            { email: 'nandin5g5e@moes.edu.mn',        name: 'Б.Нандин',       role: 'student', h: '07782dce447dcb3a4975531810f318303bbf8422519870839a9a4eea3fe7004e' },
-            { email: 'anar7xxw@moes.edu.mn',            name: 'С.Анар',        role: 'student', h: '3bad4f0818dbfe9f10d655cf13a59a7701e94504791820af3f2510a3b3a05a2a' },
-            { email: 'dashkhuu6yqp@moes.edu.mn',        name: 'Б.Дашхүү',      role: 'student', h: '10b76a99cc4a82e126541904ff2e1c0f1d73d580afcc16e923604e805e8e98a0' },
-            { email: 'nomtoibayar25vs@moes.edu.mn',     name: 'Г.Номтойбаяр',  role: 'student', h: 'cff173da774419aa848925f6fc8dcfb3c7172ff639a7053f4078ead84a040c83' },
-            { email: 'erdenebat9ewsv@moes.edu.mn',    name: 'Б.Эрдэнэбат',    role: 'teacher', h: 'a1a4e776e0a67dd42972c4147a5a4ef9467195005b737d700414f3ad7ef63b10' }
+            { email: 'erdenebat9ewsv@moes.edu.mn', name: 'Б.Эрдэнэбат', role: 'teacher' }
         ];
 
-        let currentUser = null;      // ROSTER-ийн бичлэг
+        let currentUser = null;      // нэвтэрсэн хэрэглэгч
         let userData = null;         // сурагчийн хадгалагдах өгөгдөл
         let currentSession = null;   // идэвхтэй дасгалын сесс
         let qStart = Date.now();
-
-        async function sha256Hex(str) {
-            const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str));
-            return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
-        }
-        // Латин ижил хэлбэртэй үсгийг кирилл болгож, том үсэг болгоно (гараар бичихэд хялбар)
-        function normPass(p) {
-            const map = { A:'А', B:'В', E:'Е', K:'К', M:'М', H:'Н', O:'О', P:'Р', C:'С', T:'Т', Y:'У', X:'Х' };
-            return (p || '').trim().toUpperCase().replace(/[ABEKMHOPCTYX]/g, c => map[c]);
-        }
 
         // ---------- Хадгалах давхарга ----------
         function loadScript(src) {
@@ -3772,7 +3741,6 @@
             mode: 'local',
             db: null,
             auth: null,
-            locked: false,   // Firestore-ийн дүрэм идэвхжсэн: зөвхөн Google-ээр нэвтэрнэ (нууц код ажиллахгүй)
             async init() {
                 if (!FIREBASE_CONFIG) return;
                 try {
@@ -3802,7 +3770,7 @@
             async getAccess() {
                 if (this.mode !== 'cloud') return null;
                 try { const d = await this.db.collection('students').doc('config-access').get(); return d.exists ? d.data() : {}; }
-                catch (e) { console.warn(e); if (e && e.code === 'permission-denied' && !(this.auth && this.auth.currentUser)) this.locked = true; return null; }
+                catch (e) { console.warn(e); return null; }
             },
             async editAccess(fn) {
                 if (this.mode !== 'cloud') return false;
@@ -3810,8 +3778,10 @@
                 try {
                     await this.db.runTransaction(async tx => {
                         const d = await tx.get(ref), c = Object.assign({ olympiad: [], elective: [], no: [] }, d.exists ? d.data() : {});
+                        // Хараахан шилжээгүй хуучин сурагчдын эрхийг хадгална
+                        const old = (c.oly || []).filter(m => !c.olympiad.some(x => x.email === m));
                         fn(c);
-                        c.oly = olyMails(c);   // дүрэм энэ жагсаалтаар шалгана
+                        c.oly = Array.from(new Set(c.olympiad.map(x => x.email).concat(old)));   // дүрэм энэ жагсаалтаар шалгана
                         tx.set(ref, c);
                     });
                     return true;
@@ -4006,7 +3976,6 @@
             elective: { title: 'Факультативный курс', screen: 'elective' }
         };
         let ACCESS = { olympiad: [], elective: [], no: [] };
-        const olyMails = c => Array.from(new Set(ROSTER.filter(r => r.role === 'student' && !r.added).map(r => r.email).concat((c.olympiad || []).map(x => x.email))));
         let accessOly = null;       // Firestore-ийн дүрэмд хэрэглэгдэх хадгалсан жагсаалт
         let accessOk = false;       // эрхийн жагсаалтыг сервэрээс уншиж чадсан эсэх
         let loginFor = null;        // нэвтэрсний дараа очих хэсэг
@@ -4037,10 +4006,12 @@
             const c = await Backend.getAccess();
             accessOk = !!c;
             if (!c) return false;
-            accessOly = c.oly || [];
+            accessOly = Array.isArray(c.oly) ? c.oly : null;   // null = хараахан хадгалагдаагүй
             ACCESS = { olympiad: c.olympiad || [], elective: c.elective || [], no: c.no || [] };
-            for (let i = ROSTER.length - 1; i >= 0; i--) if (ROSTER[i].added) ROSTER.splice(i, 1);
-            ACCESS.olympiad.forEach(x => { if (!ROSTER.some(r => r.email === x.email)) ROSTER.push({ email: x.email, name: x.name, role: 'student', added: true }); });
+            for (let i = ROSTER.length - 1; i >= 0; i--) if (ROSTER[i].role === 'student') ROSTER.splice(i, 1);
+            ACCESS.olympiad.forEach(x => { if (!ROSTER.some(r => r.email === x.email)) ROSTER.push({ email: x.email, name: x.name, role: 'student' }); });
+            // Нэр нь хараахан шилжээгүй (хуучин) сурагч: багш самбараа нээхэд migrateOly() нэрийг нь бөглөнө
+            (accessOly || []).forEach(m => { if (!ROSTER.some(r => r.email === m)) ROSTER.push({ email: m, name: m.split('@')[0], role: 'student' }); });
             return true;
         }
         // Сурагчдын жагсаалт (Firebase, багш файлаар оруулна): бичлэг бүр зөвхөн өөрийн мэйлээр тайлагдана. Жагсаалтад байхгүй бол null
@@ -4062,28 +4033,43 @@
             const [last, first, cls] = new TextDecoder().decode(txt).trim().split('|');
             return { full: last + ' ' + first, cls };
         }
+        // Өмнө нь кодод бичигдсэн байсан олимпиадын сурагчдыг бүртгэлийн жагсаалтад нэг удаа шилжүүлнэ (зөвхөн багш)
+        async function migrateOly() {
+            if (!accessOk) return;
+            const has = m => ACCESS.olympiad.some(x => x.email === m);
+            const mails = (accessOly || []).filter(m => !has(m));
+            if (!accessOly) {
+                // Жагсаалт хадгалагдаж амжаагүй бол: Google нэвтрэлт нэмэгдэхээс өмнө зөвхөн олимпиадын сурагчид бүртгэлтэй байсан
+                try {
+                    const q = await Backend.db.collection('students').get();
+                    q.forEach(d => { const x = d.data(); if (/^[^\s@]+@[^\s@]+$/.test(d.id) && !/^(access|hist)-/.test(d.id) && !x.bType && x.firstLogin && x.firstLogin < Date.UTC(2026, 11, 24) && !has(d.id)) mails.push(d.id); });
+                } catch (e) { console.warn(e); return; }
+            }
+            if (accessOly && !mails.length) return;
+            const add = [];
+            for (const m of mails) {
+                let d = null;
+                try { d = await findStudent(m); } catch (e) { return; }   // жагсаалт уншигдаагүй бол дараагийн удаа
+                add.push({ email: m, name: d ? d.full : m.split('@')[0], cls: d ? d.cls : '', t: Date.now() });
+            }
+            if (await Backend.editAccess(c => add.forEach(x => { if (!c.olympiad.some(y => y.email === x.email)) c.olympiad.push(x); }))) await refreshAccess();
+        }
         // Google-ээр нэвтэрсэн хаяг: багш эсвэл жагсаалтад байгаа сурагч л орно
         async function googleSession(g) {
             const email = g.email.toLowerCase();
             const u = { email, name: g.displayName || email, role: 'student', google: true };
             if (ROSTER.some(x => x.email === email && x.role === 'teacher')) return u;
-            const reg = ROSTER.some(x => x.email === email && x.h);   // олимпиадын үндсэн сурагч жагсаалтгүй үед ч орно
-            let d = null;
-            try { d = await findStudent(email); } catch (e) { if (!reg) throw e; }
-            if (!d && reg) return u;
+            const d = await findStudent(email);
             if (!d) { try { await Backend.auth.signOut(); } catch (e) {} throw { code: 'not-listed', email }; }
             return Object.assign(u, d, { name: d.full });
         }
 
         function renderLogin() {
             showLoginError('');
-            const only = loginFor === 'lesson' || Backend.locked;
             document.getElementById('login-part').textContent = loginFor ? SECTIONS[loginFor].title : '';
             document.getElementById('login-hint').textContent = loginFor === 'lesson' ? 'Сургуулиас өгсөн @moes.edu.mn Google хаягаараа нэвтэрнэ үү.'
                 : loginFor ? 'Зөвхөн бүртгүүлсэн сурагч орно. Бүртгүүлээгүй бол @moes.edu.mn Google хаягаараа нэвтэрч хүсэлт илгээнэ үү.'
-                : only ? '@moes.edu.mn Google хаягаараа нэвтэрнэ үү.' : 'Google хаяг эсвэл нууц кодоороо нэвтэрнэ үү.';
-            document.getElementById('login-or').classList.toggle('hidden', only);
-            document.getElementById('login-form').classList.toggle('hidden', only);
+                : '@moes.edu.mn Google хаягаараа нэвтэрнэ үү.';
         }
         const NO_LIST = 'Сурагчдын жагсаалт хараахан ороогүй байна. Багшдаа хэлнэ үү.';
         const notListedMsg = email => email + ' хаяг сурагчдын жагсаалтад алга. Сургуулиас өгсөн @moes.edu.mn хаягаараа нэвтэрнэ үү.';
@@ -4099,7 +4085,6 @@
                 if (!g || !g.email) throw { code: 'no-email' };
                 const u = await googleSession(g);
                 if (currentUser) doLogout(true);
-                try { localStorage.removeItem('ru_session_email'); } catch (e) {}
                 await beginUserSession(u, target);
             } catch (e) {
                 console.warn(e);
@@ -4172,7 +4157,6 @@
             const btn = (act, label, email, sec, c) => `<button data-act="${act}" data-email="${e(email)}" data-sec="${sec}" class="px-4 py-2 rounded-xl text-sm font-bold ${c}">${label}</button>`;
             const wasOpen = !!root.querySelector('details[open]');
             const total = ACCESS.olympiad.length + ACCESS.elective.length;
-            if (accessOk && olyMails(ACCESS).some(m => !accessOly.includes(m)) && await Backend.editAccess(() => {})) accessOly = olyMails(ACCESS);
             const nDir = studentDir && allow ? Object.keys(studentDir.list).length : 0;
             const dirBox = dirErr ? '' : `<div class="${nDir ? 'bg-white border-slate-200' : 'bg-rose-50 border-rose-200'} border rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
                 <div class="min-w-0"><b class="text-slate-800">👥 Сурагчдын жагсаалт: ${nDir ? nDir + ' сурагч' : studentDir ? 'шинэ файл хэрэгтэй' : 'ороогүй'}</b><div class="text-xs text-slate-500">${nDir ? 'Зөвхөн эдгээр сурагч Google хаягаараа нэвтэрнэ.' : 'Жагсаалтын файлаа оруултал сурагчид Google-ээр нэвтэрч чадахгүй.'}</div></div>
@@ -4182,7 +4166,7 @@
                 ${pend.map(x => `<div class="flex flex-wrap items-center justify-between gap-3 bg-white rounded-xl p-3 border border-amber-100"><div class="min-w-0 break-words"><div class="font-bold text-slate-800">${e(x.q.name)} <span class="text-slate-500">${e(x.q.cls)}</span></div>
                     <div class="text-xs text-slate-500">${e(x.q.email)} · ${fmtDate(x.t)}</div><div class="text-sm font-bold text-indigo-700">${SECTIONS[x.sec].title}</div></div>
                     <div class="flex gap-2">${btn('yes', 'Зөвшөөрөх', x.q.email, x.sec, 'bg-emerald-600 hover:bg-emerald-700 text-white')}${btn('no', 'Татгалзах', x.q.email, x.sec, 'bg-white border border-slate-200 text-slate-600')}</div></div>`).join('')}</div>` : '') +
-                (total ? `<details ${wasOpen ? 'open' : ''} class="bg-white border border-slate-200 rounded-2xl p-5"><summary class="font-extrabold text-slate-800 cursor-pointer">Хүсэлтээр бүртгэгдсэн сурагчид (${total})</summary>
+                (total ? `<details ${wasOpen ? 'open' : ''} class="bg-white border border-slate-200 rounded-2xl p-5"><summary class="font-extrabold text-slate-800 cursor-pointer">Бүртгэлтэй сурагчид (${total})</summary>
                 ${secs.map(sec => ACCESS[sec].length ? `<h4 class="mt-4 mb-2 font-bold text-indigo-700">${SECTIONS[sec].title}</h4>${ACCESS[sec].map(x => `<div class="flex flex-wrap items-center justify-between gap-3 py-2 border-b border-slate-100"><div class="min-w-0 break-words"><b class="text-slate-800">${e(x.name)}</b> <span class="text-slate-500">${e(x.cls)}</span><div class="text-xs text-slate-500">${e(x.email)}</div></div>${btn('off', 'Хасах', x.email, sec, 'bg-white border border-rose-200 text-rose-700')}</div>`).join('')}` : '').join('')}</details>` : '');
         }
         document.getElementById('access-admin').addEventListener('change', async ev => {
@@ -4222,25 +4206,10 @@
             el.classList.toggle('hidden', !msg);
         }
 
-        async function doLogin() {
-            const email = document.getElementById('login-email').value.trim().toLowerCase();
-            const pass = normPass(document.getElementById('login-pass').value);
-            showLoginError('');
-            if (!email || !pass) { showLoginError('Мэйл болон нууц кодоо оруулна уу.'); return; }
-            if (!(window.crypto && crypto.subtle)) { showLoginError('Энэ хөтөч нууц код шалгах боломжгүй байна (https эсвэл орчин үеийн хөтөч хэрэгтэй).'); return; }
-            const user = ROSTER.find(r => r.email === email);
-            const hash = await sha256Hex(`${HASH_SALT}:${email}:${pass}`);
-            if (!user || user.h !== hash) { showLoginError('Нэвтрэх нэр эсвэл нууц код буруу байна.'); return; }
-            document.getElementById('login-pass').value = '';
-            if (Backend.auth) { try { await Backend.auth.signOut(); } catch (e) {} }
-            try { localStorage.setItem('ru_session_email', email); } catch (e) {}
-            await beginUserSession(user, loginTarget());
-        }
-
         async function beginUserSession(user, target) {
             await refreshAccess();
             const reg = ROSTER.find(r => r.email === user.email);
-            if (reg) user = Object.assign({}, reg, { google: !!user.google, full: user.full, cls: user.cls });
+            if (reg) user = Object.assign({}, reg, { google: !!user.google, name: user.full || reg.name, full: user.full, cls: user.cls });
             if (user.role === 'student' && !user.full) { try { Object.assign(user, await findStudent(user.email)); } catch (e) { console.warn('Жагсаалт уншсангүй', e); } }
             currentUser = user;
             if (user.role === 'student') {
@@ -4277,7 +4246,6 @@
             endSession(false);
             if (userData) { tickUsage(); userData.now = null; userData.ping = 0; }
             const saved = persistNow();
-            try { localStorage.removeItem('ru_session_email'); } catch (e) {}
             currentUser = null; userData = null; userStats = {}; ensureStats();
             studentPreview = false;
             document.getElementById('preview-strip').classList.add('hidden');
@@ -4589,7 +4557,7 @@
             if (!root) return;
             if (!root.innerHTML) root.innerHTML = '<div class="text-slate-400 text-sm">Ачаалж байна…</div>';
             // Автомат шинэчлэлтэд бүртгэлийн хүсэлтийг 5 минутад нэг удаа л шалгана
-            if (auto !== true || Date.now() - accessCheckedAt > 5 * 60000) { accessCheckedAt = Date.now(); await refreshAccess(); renderAccessAdmin(); }
+            if (auto !== true || Date.now() - accessCheckedAt > 5 * 60000) { accessCheckedAt = Date.now(); await refreshAccess(); await migrateOly(); renderAccessAdmin(); }
             teacherCache = await Backend.getAll();
             drawTeacher();
             clearInterval(teacherTimer);
@@ -4809,7 +4777,7 @@
             if (teacherView === 'today') { drawToday(root, ROSTER.filter(r => r.role === 'student')); return; }
             const students = ROSTER.filter(r => r.role === 'student');
             const sums = students.map(st => ({ st, s: summarize(teacherCache[st.email]) }));
-            if (!students.some(x => x.email === teacherSelected)) teacherSelected = students[0].email;
+            if (!students.some(x => x.email === teacherSelected)) teacherSelected = students.length ? students[0].email : null;
 
             const tot = sums.reduce((a, x) => ({ sec: a.sec + (x.s.appSec || 0), n: a.n + x.s.answers, c: a.c + x.s.correct }), { sec: 0, n: 0, c: 0 });
             const onlineNow = sums.filter(x => x.s.has && x.s.live.on).length;
@@ -4933,6 +4901,7 @@
 
         function renderStudentDetail(email) {
             const st = ROSTER.find(r => r.email === email);
+            if (!st) return '<div class="bg-white p-8 rounded-3xl border border-slate-200 text-center text-slate-500">Олимпиадад бүртгэлтэй сурагч алга.</div>';
             const d = teacherCache[email];
             const s = summarize(d);
             if (!s.has) {
@@ -6251,16 +6220,13 @@
         // ---------- Эхлэл ----------
         (async function initApp() {
             await Backend.init();
-            let email = null;
-            try { email = localStorage.getItem('ru_session_email'); } catch (e) {}
+            try { localStorage.removeItem('ru_session_email'); } catch (e) {}   // хуучин нууц кодтой сессийн үлдэгдэл
             const g = await Backend.googleUser();
             await refreshAccess();
-            const u = email && ROSTER.find(r => r.email === email && r.h);
             let gu = null, gErr = null;
             if (g && g.email) { try { gu = await googleSession(g); } catch (e) { console.warn(e); gErr = e; } }
             if (gu) await beginUserSession(gu);
             else if (gErr) { showScreen('login'); showLoginError(gErr.code === 'not-listed' ? notListedMsg(gErr.email) : gErr.code === 'no-list' ? NO_LIST : 'Сурагчдын жагсаалтыг уншиж чадсангүй. Интернэтээ шалгаад хуудсаа дахин ачаална уу.'); }
-            else if (u && !Backend.locked) await beginUserSession(u);
             else showScreen('sections');
         })();
 
