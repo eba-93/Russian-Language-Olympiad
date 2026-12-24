@@ -405,7 +405,7 @@
                             <p class="text-center text-slate-500 text-sm mt-1">Өмнөх олимпиадын жишиг даалгавар</p>
                         </div>
                         <div class="mt-4 pt-3 border-t border-slate-100 flex flex-wrap justify-center items-center gap-x-4 gap-y-0.5 text-[13px] sm:text-sm font-bold text-indigo-600">
-                            <span>Удахгүй</span>
+                            <span>9 класс · 90 минут</span>
                             <span>Нээх &rarr;</span>
                         </div>
                     </div>
@@ -583,20 +583,7 @@
             </div>
         </div>
 
-        <!-- Агуулга хараахан ороогүй -->
-        <div id="screen-sample" class="hidden space-y-6">
-            <div class="flex justify-between items-center gap-3">
-                <div class="min-w-0">
-                    <h2 class="text-2xl sm:text-3xl font-extrabold text-slate-900 font-comfortaa">Олимпиадын жишиг</h2>
-                    <p class="text-sm text-slate-500 mt-1">Өмнөх олимпиадын жишиг даалгавар</p>
-                </div>
-                <button onclick="showScreen('home')" class="shrink-0 whitespace-nowrap bg-white border border-slate-200 text-slate-600 px-4 py-2 rounded-xl text-sm font-bold hover:bg-slate-50 transition">&larr; Буцах</button>
-            </div>
-            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-10 text-center">
-                <div class="text-5xl">🏆</div>
-                <p class="mt-4 font-bold text-slate-700">Жишиг даалгавар хараахан ороогүй байна</p>
-            </div>
-        </div>
+        <div id="screen-sample" class="hidden"><div id="sample-root" class="space-y-5"></div></div>
 
         <!-- LOGIN SCREEN -->
         <div id="screen-login" class="hidden max-w-md mx-auto mt-10">
@@ -2455,6 +2442,7 @@
             else if (screenId === 'login') renderLogin();
             else if (screenId === 'access') renderAccess();
             else if (screenId === 'lesson') openLessonRoot();
+            else if (screenId === 'sample') openSample();
             window.scrollTo({ top: 0, behavior: 'smooth' });
         }
 
@@ -5048,6 +5036,7 @@
                 </div>
 
                 ${renderLearnedDetail(s, email)}
+                ${smTeacherHtml(d)}
 
                 <div class="bg-white rounded-3xl border border-slate-100 shadow-md overflow-hidden">
                     <div class="p-5 bg-slate-50/60 border-b border-slate-100"><h4 class="font-bold text-slate-800">Дасгал тус бүрийн гүйцэтгэл ба зарцуулсан хугацаа</h4></div>
@@ -5611,6 +5600,203 @@
                 `<div class="grid grid-cols-2 sm:flex gap-2">${lessonTabsOf(l).map(t => `<button onclick="lessonTab('${t[0]}')" aria-pressed="${LS.tab === t[0]}" class="px-4 py-2.5 rounded-xl border text-sm font-bold ${LS.tab === t[0] ? 'bg-indigo-600 border-indigo-600 text-white' : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'}">${t[1]} ${t[2]}</button>`).join('')}
                 ${LS.tab === 'tasks' ? '' : `<button onclick="lessonToggleMn()" class="col-span-2 sm:ml-auto px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-sm font-bold text-slate-600">${LS.mn ? 'Орчуулга нуух' : 'Орчуулга харуулах'}</button>`}</div><div class="space-y-4">${body}</div>`;
             const inp = document.getElementById('lesson-input'); if (inp && !LS.done) inp.focus();
+        }
+
+        // =====================================================================
+        // ОЛИМПИАДЫН ЖИШИГ: хугацаатай, төгсгөлд нь оноо, алдааг харуулна
+        // =====================================================================
+        // group: { tab, h, task, pts (нэг асуултын оноо), text?: [[гарчиг, бичвэр {1}..{n} нүхтэй]], items }
+        // item: { o: сонголтууд, a: зөв сонголтын дугаар (0-ээс) } эсвэл бичих { q, re: зөвд тооцох загвар, model }
+        // Id, асуултын дарааллыг дараа нь өөрчлөхгүй (сурагчдын хадгалсан хариулт таарахаа болино)
+        const smOpts = (key, rows) => rows.map((x, i) => ({ o: x.split('|'), a: 'АБВГ'.indexOf(key[i]) }));
+        const smMatch = (key, o, qs) => qs.map((q, i) => ({ q, o, a: 'АБВГДЕ'.indexOf(key[i]) }));
+        const SAMPLES = [{
+            id: '2025-9-2', title: 'XXVIII Государственная олимпиада школьников по русскому языку', sub: '2025 г. · второй тур · 9 класс (обычный)', min: 90,
+            groups: [
+                { tab: 1, h: 'I. Как вы умеете читать и понимать. А. Лексика. Грамматика', task: 'Прочитайте текст. Обратите внимание на логическую последовательность в тексте и выберите правильный вариант ответа.', pts: 2, title: 'Дом, в котором мы живём',
+                    text: [
+                        ['Лена', 'Мой муж — {1}. Мы живём в деревне. По русским {2} наш дом очень приличный, а по итальянским это средний дом: довольно {3} и требует ремонта. B России я {4} в маленькой квартире вместе с {5} и братом. С тех пор как живу в доме, у меня нет никакого {6} жить снова когда-нибудь в квартире.'],
+                        ['Наташа', '{7} меня своя квартира в Москве. Мои родители продали {8} трёхкомнатную квартиру и купили однокомнатную и двухкомнатную. Однокомнатную квартиру они подарили {9}. Я очень {10} им за это, {11} жить нам всем вместе было не очень {12}, а снимать что-нибудь сто́ит {13} денег. У меня есть много {14}, которые по-прежнему живут вместе с родителями именно из-за дорогих {15}.'],
+                        ['Фёдор', 'Пять лет назад я купил квартиру. Она находится {16} последнем этаже семиэтажного дома. В гостиной очень большой балкон, с которого открывается прекрасный вид на {17} и реку. Перед тем как туда въехать, я всё отремонтировал и был счастлив {18} там жить. Но начались {19}: уже после первого {20} я с ужасом заметил, {21} потолок на кухне стал влажным, а значит, протекала крыша дома; в спальне невозможно было спать из-за {22}, который проезжал прямо под о́кнами, и от комаров, которые тысячами влетали {23} мне из парка! В первый год я чуть с ума не {24} от всех этих открытий, {25} сейчас я привык.']
+                    ],
+                    items: smOpts('АГАБГББАГББГГВБВГАВББГВББ', ['итальянец|итальянка|итальянцы|Италия', 'стандарт|стандарту|стандарте|стандартам', 'старый|старого|старому|старых', 'жил|жила|жили|жить', 'родители|родителей|родителям|родителями', 'желание|желания|желанию|желанием',
+                        'От|У|К|Из', 'свою|своя|свой|свои́', 'им|ему|ей|мне', 'благодарен|благодарна|благодарно|благодарны', 'поэтому|потому что', 'трудно|душно|не уютно|удобно', 'большая|большие|большими|больших', 'друзья|друзьям|друзей|друзьях', 'це́ны|цен|це́нам|це́нах',
+                        'в|под|на|над', 'парку|парком|парке|парк', 'начать|начал|начну|начнёт', 'проблема|проблему|проблемы|проблемой', 'дождю|дождя|дождям|дожде', 'где|что|когда|чтобы', 'трамвай|трамваю|трамваем|трамвая', 'у|от|ко|в', 'сойти|сошёл|сошло|сошла', 'хотя|но|и|поэтому']) },
+                { tab: 2, h: 'Б. Чтение', task: 'Выберите «ДА» или «НЕТ» по содержанию текста.', pts: 1, reread: 0,
+                    items: smMatch('ААБББАБАББ', ['ДА', 'НЕТ'], ['Лена и её муж живут в деревне.', 'У них старый дом.', 'Раньше Лена жила одна в квартире.', 'Наташа живёт в квартире, которую она получила от бабушки.', 'Многие её друзья снимают квартиры.', 'Её родители теперь живут в двухкомнатной квартире.', 'Фёдор купил квартиру пятнадцать лет назад.', 'Он сам отремонтировал свою квартиру.', 'По ночам Фёдор плохо спит от шума деревьев.', 'Фёдор так и не смог привыкнуть к шуму.']) },
+                { tab: 3, h: 'II. Как вы умеете читать и говорить', task: 'Выберите правильное продолжение для каждого предложения.', pts: 2,
+                    items: smMatch('ДВБАГ', ['… соловей без песни.', '… моя крепость.', '… помогают.', '… семьи.', '… а дома лучше.'], ['В гостях хорошо, …', 'Дома и стены …', 'Мой дом — …', 'Человек без Родины — …', 'Родина начинается с …']) },
+                { tab: 4, h: 'II. Как вы умеете читать и говорить', task: 'Прочитайте предложения и выберите подходящий глагол по смыслу.', pts: 1,
+                    items: smMatch('БГЕДАВ', ['найти', 'требует', 'взяли', 'продать', 'тратить', 'живёт'], ['Наш дом очень старый и … ремонта.', 'Мой друг уезжает в Испанию, поэтому он хочет … свою квартиру.', 'Моя сестра … в центре города, поэтому она прекрасно обходится без машины.', 'Я не хочу … много времени на уборку, поэтому иногда я не всё убираю.', 'Я хочу … квартиру недалеко от центра и не очень дорого.', 'Мы купили дом, и для этого мы … в банке кредит.']) },
+                { tab: 5, h: 'III. Как вы умеете читать, говорить и писать', task: 'Соедините слова и картины.', pts: 2, pics: ['a', 'b', 'c', 'd', 'e'].map(x => 'images/olymp-2025-9-' + x + '.jpg'),
+                    items: smMatch('БДВАГ', ['А', 'Б', 'В', 'Г', 'Д'], ['Изба', 'Юрта', 'Квартира', 'Палатка', 'Двухэтажный дом']) },
+                { tab: 6, h: 'III. А. Восстановите диалог', task: 'Прочитайте диалог и восстановите его репликами А–Д.', pts: 2,
+                    dialog: [['Коля', 'Скажите, есть ли билеты на поезд до Москвы на сегодня?'], ['Кассир', '{1}'], ['Коля', 'Могу я купить билет на субботу?'], ['Кассир', '{2}'], ['Коля', 'В 16:00.'], ['Кассир', 'Есть плацкартный вагон и вагон-купе. Какой вагон Вы предпочитаете?'], ['Коля', '{3}'], ['Кассир', 'Верхнее место или нижнее?'], ['Коля', '{4}'], ['Кассир', 'Билет оформлен. Счастливого пути!'], ['Коля', '{5}']],
+                    items: smMatch('ВАГБД', ['Да, можете. По субботам поезда отправляются в 16:00 и в 21:30. В какое время хотите уехать?', 'Нижнее.', 'К сожалению, на сегодня билетов нет.', 'Вагон-купе, пожалуйста.', 'Спасибо. До свидания!'], ['Реплика 1 (кассир)', 'Реплика 2 (кассир)', 'Реплика 3 (Коля)', 'Реплика 4 (Коля)', 'Реплика 5 (Коля)']) },
+                { tab: 6, h: 'III. Б. Ответьте на вопросы', task: 'Прочитайте ещё раз диалог и ответьте на вопросы.', pts: 2,
+                    items: [{ q: 'Где разговаривают эти люди?', re: /вокзал|касс/i, model: 'Эти люди разговаривают на вокзале.' }, { q: 'Когда Коля собирается поехать в Москву?', re: /суббот/i, model: 'Коля собирается поехать в Москву в субботу.' }] }
+            ]
+        }];
+        const SM = { s: null, tab: 1, ans: [], end: 0, start: 0, res: null, timer: null };
+        const smFlat = s => s.groups.flatMap(g => g.items.map((it, n) => ({ g, it, n })));
+        const smMax = s => smFlat(s).reduce((x, q) => x + q.g.pts, 0);
+        const smKey = () => 'ru_sample_' + (currentUser ? currentUser.email : '');
+        const smOk = (it, a) => it.o ? a === it.a : typeof a === 'string' && it.re.test(a);
+        const smStore = () => { try { if (SM.s) localStorage.setItem(smKey(), JSON.stringify({ u: currentUser.email, id: SM.s.id, ans: SM.ans, start: SM.start, end: SM.end, tab: SM.tab })); } catch (e) {} };
+        const smRec = id => (userData && userData.samples && userData.samples[id]) || null;
+        const smBox = 'bg-white rounded-2xl border border-slate-200 shadow-sm';
+        const smHead = (t, sub, js, label) => `<div class="flex justify-between items-center gap-3"><div class="min-w-0"><h2 class="text-2xl sm:text-3xl font-extrabold text-slate-900">${t}</h2><p class="text-sm text-slate-500 mt-1">${sub}</p></div><button onclick="${js}" class="shrink-0 whitespace-nowrap bg-white border border-slate-200 text-slate-600 px-4 py-2 rounded-xl text-sm font-bold hover:bg-slate-50 transition">&larr; ${label}</button></div>`;
+        const smClock = ms => { const x = Math.max(0, Math.ceil(ms / 1000)); return pad2(Math.floor(x / 60)) + ':' + pad2(x % 60); };
+
+        function openSample() {
+            SM.res = null;
+            if (SM.s && SM.u !== currentUser.email) { clearInterval(SM.timer); SM.s = null; }
+            // Хуудас дахин ачаалсан бол үргэлжлүүлнэ (хугацаа зогсоогүй)
+            if (!SM.s) {
+                let d = null;
+                try { d = JSON.parse(localStorage.getItem(smKey())); } catch (e) {}
+                const s = d && d.u === currentUser.email && SAMPLES.find(x => x.id === d.id);
+                if (s) { Object.assign(SM, { s, u: d.u, ans: d.ans, start: d.start, end: d.end, tab: d.tab }); smRun(); if (!SM.s) return; }
+            }
+            if (SM.s) smNow();
+            renderSample();
+        }
+        function smNow() { setNow({ k: 'sample', label: 'Олимпиадын жишиг', t: SM.start, i: SM.ans.filter(a => a !== null && a !== '').length, n: SM.ans.length }); }
+        function smStart(id) {
+            const s = SAMPLES.find(x => x.id === id);
+            if (!confirm(s.min + ' минутын хугацаа шууд эхэлж, хуудаснаас гарсан ч зогсохгүй. Эхлэх үү?')) return;
+            Object.assign(SM, { s, u: currentUser.email, tab: 1, ans: smFlat(s).map(() => null), start: Date.now(), end: Date.now() + s.min * 60000, res: null });
+            smStore(); smRun(); smNow(); renderSample(); window.scrollTo(0, 0);
+        }
+        function smRun() {
+            clearInterval(SM.timer);
+            const tick = () => {
+                if (!SM.s) return clearInterval(SM.timer);
+                if (!currentUser || currentUser.email !== SM.u) { clearInterval(SM.timer); SM.s = null; return; }
+                const left = SM.end - Date.now(), el = document.getElementById('sm-clock');
+                if (left <= 0) return smFinish(true);
+                if (el) { el.textContent = '⏱ ' + smClock(left); el.classList.toggle('text-rose-600', left < 5 * 60000); }
+            };
+            SM.timer = setInterval(tick, 1000); tick();
+        }
+        function smTab(t) { SM.tab = t; smStore(); smNow(); renderSample(); window.scrollTo(0, 0); }
+        const smAnswered = i => SM.ans[i] !== null && SM.ans[i] !== '';
+        function smProgress() {
+            const all = smFlat(SM.s), n = all.filter((q, i) => smAnswered(i)).length;
+            const el = document.getElementById('sm-count'); if (el) el.textContent = n + ' / ' + all.length;
+            document.querySelectorAll('[data-smtab]').forEach(b => {
+                const mine = all.map((q, i) => i).filter(i => all[i].g.tab === +b.dataset.smtab);
+                b.querySelector('span').textContent = mine.filter(smAnswered).length + '/' + mine.length;
+            });
+        }
+        function smPick(i, k) {
+            if (!SM.s) return;
+            SM.ans[i] = k; smStore();
+            document.querySelectorAll(`[data-smq="${i}"]`).forEach((b, n) => { const on = n === k; b.setAttribute('aria-pressed', on); b.className = smBtn(on); });
+            document.querySelectorAll(`[data-smgap="${i}"]`).forEach(g => { g.innerHTML = smGap(i, smFlat(SM.s)[i], k); });
+            smProgress();
+        }
+        function smWrite(i, v) { if (!SM.s) return; SM.ans[i] = v.trim().slice(0, 300); smStore(); smProgress(); }
+        const smBtn = on => 'text-left px-4 py-2.5 rounded-xl border-2 font-semibold transition ' + (on ? 'bg-indigo-600 border-indigo-600 text-white' : 'bg-slate-50 border-slate-200 text-slate-700 hover:border-indigo-300');
+        const smGap = (i, q, a) => `<b class="text-slate-500">${q.n + 1}</b> ${a === null || a === undefined ? '……' : escH(q.it.o[a])}`;
+        const smFill = (txt, first, all) => escH(txt).replace(/\{(\d+)\}/g, (m, n) => { const i = first + +n - 1; return `<span data-smgap="${i}" class="inline-block rounded-md bg-indigo-50 text-indigo-700 font-bold px-1.5">${smGap(i, all[i], SM.ans[i])}</span>`; });
+        function smQuestion(i, q) {
+            const it = q.it;
+            if (!it.o) return `<div class="${smBox} p-4 sm:p-5"><label for="sm-w${i}" class="font-bold text-slate-800">${q.n + 1}. ${escH(it.q)}</label><textarea id="sm-w${i}" rows="2" maxlength="300" oninput="smWrite(${i}, this.value)" spellcheck="false" autocapitalize="off" placeholder="Ответ…" class="mt-3 w-full px-4 py-3 rounded-xl border-2 border-slate-200 focus:border-indigo-500 outline-none font-semibold">${escH(SM.ans[i] || '')}</textarea></div>`;
+            const short = it.o.every(x => x.length < 22);
+            return `<div class="${smBox} p-4 sm:p-5"><div class="font-bold text-slate-800 mb-3">${q.n + 1}${it.q ? '. ' + escH(it.q) : ''}</div>
+                <div class="${q.g.pics ? 'grid grid-cols-5 gap-2' : short ? 'grid grid-cols-2 lg:grid-cols-4 gap-2' : 'grid gap-2'}">${it.o.map((o, k) => `<button data-smq="${i}" aria-pressed="${SM.ans[i] === k}" onclick="smPick(${i}, ${k})" class="${smBtn(SM.ans[i] === k)}">${q.g.pics || it.o.length === 2 && it.q ? '' : `<span class="opacity-60">${'АБВГДЕ'[k]}.</span> `}${escH(o)}</button>`).join('')}</div></div>`;
+        }
+        function renderSample() {
+            const root = document.getElementById('sample-root');
+            if (!SM.s && !SM.res) {
+                root.innerHTML = smHead('Олимпиадын жишиг', 'Хугацаатай, төгсгөлд нь оноо, алдааг харуулна', "showScreen('home')", 'Буцах') + SAMPLES.map(s => {
+                    const c = smRec(s.id);
+                    return `<div class="${smBox} p-5 sm:p-7 space-y-4"><div><h3 class="text-lg sm:text-xl font-extrabold text-slate-800">${escH(s.title)}</h3><p class="text-indigo-700 font-bold mt-1">${escH(s.sub)}</p></div>
+                        <div class="flex flex-wrap gap-2 text-sm font-bold text-slate-600"><span class="bg-slate-100 rounded-full px-3 py-1">⏱ ${s.min} минут</span><span class="bg-slate-100 rounded-full px-3 py-1">🎯 ${smMax(s)} оноо</span><span class="bg-slate-100 rounded-full px-3 py-1">📝 ${s.groups[s.groups.length - 1].tab} даалгавар</span>${c ? `<span class="bg-emerald-100 text-emerald-700 rounded-full px-3 py-1">Шилдэг: ${c.best} оноо</span>` : ''}</div>
+                        <div class="flex flex-col sm:flex-row gap-3"><button onclick="smStart('${s.id}')" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-7 py-3 rounded-xl">${c ? 'Дахин эхлэх' : 'Эхлэх'}</button>${c ? `<button onclick="smReview('${s.id}')" class="bg-white border-2 border-slate-200 text-slate-700 font-bold px-6 py-3 rounded-xl">Сүүлийн дүн, алдаа (${c.p})</button>` : ''}</div></div>`;
+                }).join('');
+                return;
+            }
+            if (SM.res) { root.innerHTML = smResult(SM.res); return; }
+            const s = SM.s, all = smFlat(s), tabs = [...new Set(s.groups.map(g => g.tab))], last = tabs[tabs.length - 1];
+            const textHtml = (g, first) => g.text.map(p => `<p class="leading-loose text-slate-800"><b>${p[0]}:</b> ${smFill(p[1], first, all)}</p>`);
+            let html = '';
+            s.groups.forEach((g, gi) => {
+                if (g.tab !== SM.tab) return;
+                const first = all.findIndex(q => q.g === g), qs = g.items.map((it, n) => smQuestion(first + n, all[first + n]));
+                html += `<div><h3 class="text-lg sm:text-xl font-extrabold text-slate-900">${escH(g.h)}</h3><p class="text-slate-600 mt-1">${escH(g.task)} <b class="whitespace-nowrap">(${g.items.length * g.pts} баллов)</b></p></div>`;
+                if (g.reread !== undefined) html += `<details class="${smBox} p-4 sm:p-5"><summary class="font-bold text-indigo-700 cursor-pointer">📄 Текст: ${escH(s.groups[g.reread].title)}</summary><div class="mt-3 space-y-3">${textHtml(s.groups[g.reread], 0).join('')}</div></details>`;
+                if (g.pics) html += `<div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">${g.pics.map((x, k) => `<figure class="${smBox} p-2 text-center"><img src="${x}" alt="Картина ${'АБВГД'[k]}" class="w-full h-32 object-contain rounded-lg"><figcaption class="font-extrabold text-lg text-indigo-700 mt-1">${'АБВГД'[k]}</figcaption></figure>`).join('')}</div>`;
+                if (g.dialog) html += `<div class="${smBox} p-4 sm:p-5 space-y-1.5">${g.dialog.map(p => `<p class="text-slate-800"><b>${p[0]}:</b> ${smFill(p[1], first, all)}</p>`).join('')}</div>`;
+                if (g.text) {
+                    // Бичвэрийн хэсэг бүрийн доор түүний асуултууд
+                    html += `<h4 class="text-center text-xl font-extrabold text-slate-800">${escH(g.title)}</h4>`;
+                    textHtml(g, first).forEach((h, k) => { const ns = [...g.text[k][1].matchAll(/\{(\d+)\}/g)].map(m => +m[1] - 1); html += `<div class="${smBox} p-4 sm:p-6 text-base sm:text-lg">${h}</div><div class="grid lg:grid-cols-2 gap-3">${ns.map(n => qs[n]).join('')}</div>`; });
+                } else html += `<div class="grid ${g.items[0].q && g.items[0].q.length > 25 || !g.items[0].o || g.dialog ? '' : 'lg:grid-cols-2'} gap-3">${qs.join('')}</div>`;
+            });
+            root.innerHTML = `<div id="sm-bar" class="sticky z-20 ${smBox} p-3 space-y-2" style="top:${document.getElementById('app-header').offsetHeight + 6}px">
+                    <div class="flex items-center justify-between gap-3"><span id="sm-clock" class="whitespace-nowrap font-extrabold text-lg text-slate-800 tabular-nums">⏱ ${smClock(SM.end - Date.now())}</span><span class="text-sm font-bold text-slate-500 whitespace-nowrap"><span class="hidden sm:inline">Хариулсан: </span><span class="sm:hidden">✍️ </span><span id="sm-count"></span></span>
+                    <button onclick="smFinish()" class="bg-rose-600 hover:bg-rose-700 text-white text-sm font-bold px-4 py-2 rounded-xl">Дуусгах</button></div>
+                    <div class="grid grid-cols-6 gap-1.5">${tabs.map(t => `<button data-smtab="${t}" onclick="smTab(${t})" aria-label="Задание ${t}" aria-pressed="${t === SM.tab}" class="rounded-lg py-1.5 font-extrabold leading-tight ${t === SM.tab ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-600'}">${t}<span class="block text-[11px] font-bold opacity-80"></span></button>`).join('')}</div></div>
+                <div class="text-sm font-bold text-slate-500">Задание ${SM.tab}</div>${html}
+                <div class="flex justify-between gap-3">${SM.tab > 1 ? `<button onclick="smTab(${SM.tab - 1})" class="bg-white border-2 border-slate-200 text-slate-700 font-bold px-6 py-3 rounded-xl">&larr; Өмнөх</button>` : '<span></span>'}
+                ${SM.tab < last ? `<button onclick="smTab(${SM.tab + 1})" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-6 py-3 rounded-xl">Дараах &rarr;</button>` : '<button onclick="smFinish()" class="bg-rose-600 hover:bg-rose-700 text-white font-bold px-6 py-3 rounded-xl">Дуусгах</button>'}</div>`;
+            smProgress();
+        }
+        // Багшийн хяналт: сурагчийн жишиг олимпиадын дүнгүүд
+        function smTeacherHtml(d) {
+            const list = SAMPLES.filter(s => d && d.samples && d.samples[s.id]);
+            return list.length ? `<div class="bg-white rounded-3xl border border-slate-100 shadow-md p-6"><h4 class="font-bold text-slate-800 mb-3">🏆 Олимпиадын жишиг</h4>${list.map(s => { const c = d.samples[s.id];
+                return `<div class="text-sm text-slate-600"><b class="text-slate-800">${escH(s.sub)}</b> · шилдэг: <b class="text-emerald-700">${c.best} / ${smMax(s)}</b> · ${c.n} удаа<div class="flex flex-wrap gap-2 mt-2">${(c.h || []).slice().reverse().map(x => `<span class="bg-slate-100 rounded-lg px-2.5 py-1 text-xs font-semibold">${fmtDate(x.t)}: <b>${x.p}</b> оноо, ${fmtDur(x.sec)}</span>`).join('')}</div></div>`; }).join('')}</div>` : '';
+        }
+        const smScore = (s, ans) => smFlat(s).reduce((x, q, i) => x + (smOk(q.it, ans[i]) ? q.g.pts : 0), 0);
+        function smFinish(auto) {
+            const s = SM.s;
+            if (!s) return;
+            if (auto !== true) {
+                const left = SM.ans.filter((a, i) => !smAnswered(i)).length;
+                if (!confirm((left ? left + ' асуултад хариулаагүй байна. ' : '') + 'Дуусгаж, оноогоо харах уу?')) return;
+                if (SM.s !== s) return;
+            }
+            clearInterval(SM.timer);
+            const sec = Math.round((Math.min(Date.now(), SM.end) - SM.start) / 1000), p = smScore(s, SM.ans), t = Date.now();
+            if (userData && currentUser.role === 'student' && userData.email === SM.u) {
+                const old = smRec(s.id) || { best: 0, n: 0, h: [] };
+                userData.samples = Object.assign({}, userData.samples, { [s.id]: { best: Math.max(old.best, p), n: old.n + 1, p, sec, t, ans: SM.ans, h: (old.h || []).concat({ t, p, sec }).slice(-20) } });
+                userData.lastActive = t;
+                persistNow();
+            }
+            try { localStorage.removeItem(smKey()); } catch (e) {}
+            SM.res = { s, ans: SM.ans, sec, p, auto: auto === true };
+            SM.s = null;
+            setNow(null);
+            renderSample();
+            if (!document.getElementById('screen-sample').classList.contains('hidden')) window.scrollTo(0, 0);
+        }
+        function smReview(id) { const c = smRec(id); SM.res = { s: SAMPLES.find(x => x.id === id), ans: c.ans, sec: c.sec, p: c.p }; renderSample(); window.scrollTo(0, 0); }
+        function smClose() { SM.res = null; renderSample(); window.scrollTo(0, 0); }
+        // Бичвэрийн нүхтэй асуултыг өгүүлбэрээр нь харуулна (бусад нүхийг зөв үгээр нөхнө)
+        function smSentence(g, n) {
+            const all = g.text.map(p => p[1]).join(' ');
+            const sn = all.split(/(?<=[.!?])\s+(?=[А-ЯЁA-Z{])/).find(x => x.includes('{' + (n + 1) + '}')) || '';
+            return escH(sn).replace(/\{(\d+)\}/g, (m, k) => +k === n + 1 ? '<b class="text-indigo-700">……</b>' : escH(g.items[k - 1].o[g.items[k - 1].a]));
+        }
+        function smResult(R) {
+            const s = R.s, all = smFlat(s), max = smMax(s);
+            const rows = s.groups.map(g => {
+                const qs = all.map((q, i) => ({ q, i })).filter(x => x.q.g === g), bad = qs.filter(x => !smOk(x.q.it, R.ans[x.i]));
+                const got = (qs.length - bad.length) * g.pts, full = qs.length * g.pts;
+                const lab = (it, k) => k === null || k === undefined || k === '' ? 'хариулаагүй' : it.o ? (g.pics ? 'картина ' : '') + escH(it.o[k]) : escH(k);
+                return { g, got, full, html: `<div class="${smBox} p-4 sm:p-6 space-y-3"><div class="flex justify-between items-start gap-3"><h3 class="font-extrabold text-slate-800">Задание ${g.tab}. <span class="font-bold text-slate-600">${escH(g.h)}</span></h3><span class="shrink-0 rounded-full px-3 py-1 text-sm font-extrabold ${got === full ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}">${got} / ${full}</span></div>
+                    ${bad.length ? bad.map(({ q, i }) => `<div class="border-l-4 border-rose-300 pl-4 py-1"><div class="text-slate-800"><b>${q.n + 1}.</b> ${g.text ? smSentence(g, q.n) : escH(q.it.q)}</div>
+                        <div class="text-sm mt-1"><span class="text-rose-600 font-bold">✗ ${lab(q.it, R.ans[i])}</span></div><div class="text-sm"><span class="text-emerald-700 font-bold">✓ ${q.it.o ? lab(q.it, q.it.a) : escH(q.it.model)}</span></div>
+                        ${g.pics ? `<img src="${g.pics[q.it.a]}" alt="" class="mt-2 h-24 rounded-lg">` : ''}</div>`).join('') : '<p class="text-emerald-700 font-bold">Алдаагүй 🎉</p>'}</div>` };
+            });
+            const wrong = all.filter((q, i) => !smOk(q.it, R.ans[i])).length;
+            return smHead('Дүн', escH(s.sub), 'smClose()', 'Буцах') + `<div class="${smBox} p-6 sm:p-8 text-center space-y-2">${R.auto ? '<div class="text-rose-600 font-bold">⏰ Хугацаа дууссан тул автоматаар хураагдлаа.</div>' : ''}
+                <div class="text-5xl sm:text-6xl font-extrabold text-indigo-700">${R.p}<span class="text-2xl text-slate-400"> / ${max}</span></div>
+                <div class="text-slate-600 font-bold">Зөв: ${all.length - wrong} · Алдаа: ${wrong} · Хугацаа: ${smClock(R.sec * 1000)}</div></div>` + rows.map(x => x.html).join('');
         }
 
         // Сэдвийн түлхүүр: нэр үг = H,R,K,F,C,L,B,T,O · тэмдэг нэр = ADJ · үйл үг = V1..V5
