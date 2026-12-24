@@ -614,8 +614,12 @@
                 <button onclick="renderTeacher()" class="bg-white border border-slate-200 text-slate-600 px-5 py-2.5 rounded-xl text-sm font-bold hover:bg-slate-50 transition">🔄 Шинэчлэх</button>
             </div>
             <div id="access-admin" class="space-y-4"></div>
+            <div id="sample-card"></div>
             <div id="teacher-root" class="space-y-6"></div>
         </div>
+
+        <!-- Багш: олимпиадын жишгийн хяналт (renderSampleAdmin) -->
+        <div id="screen-sample-admin" class="hidden"><div id="sample-admin-root" class="space-y-5"></div></div>
 
         <!-- QUIZ SCREEN -->
         <div id="screen-quiz" class="hidden max-w-4xl mx-auto space-y-6">
@@ -2390,7 +2394,7 @@
         }
 
         // Дээд цэсэнд нээлттэй байгаа хэсгийг тодруулна
-        const NAV_OF_SCREEN = { teacher: 'nav-teacher', exams: 'nav-exam', 'exam-admin': 'nav-exam', vocab: 'nav-vocab', padezhi: 'nav-padezhi', 'case-learn': 'nav-padezhi',
+        const NAV_OF_SCREEN = { teacher: 'nav-teacher', 'sample-admin': 'nav-teacher', exams: 'nav-exam', 'exam-admin': 'nav-exam', vocab: 'nav-vocab', padezhi: 'nav-padezhi', 'case-learn': 'nav-padezhi',
             stats: 'nav-stats', 'error-menu': 'nav-error', battle: 'nav-battle', 'battle-play': 'nav-battle', 'battle-admin': 'nav-battle-admin' };
         // Олимпиадын цэс зөвхөн олимпиадын хэсэгт харагдана
         const PART_ROOTS = ['sections', 'lesson', 'elective', 'access', 'login'];
@@ -2416,9 +2420,9 @@
         var quizFrom = 'home';   // дасгал эхлүүлсэн дэлгэц
         function showScreen(screenId) {
             if (typeof setNavMenu === "function") setNavMenu(false);
-            if (studentPreview && ['teacher', 'exam-admin'].includes(screenId)) setStudentPreview(false);
+            if (studentPreview && ['teacher', 'exam-admin', 'sample-admin'].includes(screenId)) setStudentPreview(false);
             if (!currentUser || isStudentView()) screenId = gateScreen(screenId);
-            else if (currentUser.role === 'teacher' && !studentPreview) screenId = ['vocab', 'exam-admin'].includes(screenId) ? screenId : 'teacher';
+            else if (currentUser.role === 'teacher' && !studentPreview) screenId = ['vocab', 'exam-admin', 'sample-admin'].includes(screenId) ? screenId : 'teacher';
             if (screenId !== 'quiz') { endSession(false); stopExamUI(); }
             document.querySelectorAll('main > div').forEach(div => div.classList.add('hidden'));
             const target = document.getElementById(`screen-${screenId}`);
@@ -2443,6 +2447,7 @@
             else if (screenId === 'access') renderAccess();
             else if (screenId === 'lesson') openLessonRoot();
             else if (screenId === 'sample') openSample();
+            else if (screenId === 'sample-admin') smAdminLoad();
             window.scrollTo({ top: 0, behavior: 'smooth' });
         }
 
@@ -4038,7 +4043,7 @@
         let accessOk = false;       // эрхийн жагсаалтыг сервэрээс уншиж чадсан эсэх
         let loginFor = null;        // нэвтэрсний дараа очих хэсэг
         let accessFor = 'olympiad'; // хүсэлт илгээж буй хэсэг
-        const sectionOf = id => ['login', 'sections', 'access', 'teacher', 'exam-admin', 'battle-admin'].includes(id) ? null : (id === 'lesson' || id === 'elective') ? id : 'olympiad';
+        const sectionOf = id => ['sample-admin', 'login', 'sections', 'access', 'teacher', 'exam-admin', 'battle-admin'].includes(id) ? null : (id === 'lesson' || id === 'elective') ? id : 'olympiad';
         const loginTarget = () => loginFor ? SECTIONS[loginFor].screen : null;
         function hasAccess(sec) {
             if (!currentUser) return false;
@@ -4618,6 +4623,8 @@
             if (auto !== true || Date.now() - accessCheckedAt > 5 * 60000) { accessCheckedAt = Date.now(); await refreshAccess(); await migrateOly(); renderAccessAdmin(); }
             teacherCache = await Backend.getAll();
             drawTeacher();
+            smAdminCard();
+            if (curScreen === 'sample-admin' && !SMA.email) renderSampleAdmin();
             clearInterval(teacherTimer);
             teacherTimer = setInterval(() => {
                 if (currentUser && currentUser.role === 'teacher' && !document.hidden) renderTeacher(true);
@@ -5610,10 +5617,41 @@
         // Id, асуултын дарааллыг дараа нь өөрчлөхгүй (сурагчдын хадгалсан хариулт таарахаа болино)
         const smOpts = (key, rows) => rows.map((x, i) => ({ o: x.split('|'), a: 'АБВГ'.indexOf(key[i]) }));
         const smMatch = (key, o, qs) => qs.map((q, i) => ({ q, o, a: 'АБВГДЕ'.indexOf(key[i]) }));
+        // Дүрмийн тайлбар: t гарчиг, x тайлбар, tb хүснэгт (эхний мөр толгой), ex жишээ, quiz холбогдох дасгал (startQuiz)
+        const SM_RULES = {
+            gen: { t: 'Родительный падеж (кого? чего?)', quiz: 110, x: 'Р.п. хэрэглэх үндсэн тохиолдлууд:\n• нет, не было — байхгүй зүйл;\n• у — хэнд байгааг заана (у меня есть…);\n• после, до, из, от, без, для, из-за угтвар үгийн дараа.',
+                tb: [['Хүйс', 'Именительный', 'Родительный'], ['м.р.', 'дождь, трамвай', 'дождя, трамвая'], ['ср.р.', 'желание', 'желания'], ['ж.р.', 'квартира, деревня', 'квартиры, деревни']], ex: [['У меня нет времени.', 'Надад цаг байхгүй.'], ['Мы гуляли после урока.', 'Бид хичээлийн дараа зугаалсан.']] },
+            genpl: { t: 'Родительный падеж, олон тоо', quiz: 110, x: 'много, мало, сколько, несколько гэсэн үгийн дараа тоологддог нэр үг Р.п.-ийн олон тоонд орно. «Стоить» нь их хэмжээ заахад мөн Р.п. авна: стоит больших денег. «Из-за» угтвар ч Р.п. шаардана.\nТэмдэг нэр олон тооны Р.п.-д -ых / -их төгсгөлтэй.',
+                tb: [['Именительный (мн.ч.)', 'Родительный (мн.ч.)'], ['друзья', 'друзей'], ['цены', 'цен'], ['большие деньги', 'больших денег'], ['столы', 'столов']], ex: [['У неё много книг.', 'Түүнд олон ном бий.']] },
+            dat: { t: 'Дательный падеж (кому? чему?)', quiz: 120, x: 'Д.п. хэрэглэнэ:\n• үйлдэл хэнд чиглэснийг заахад: дать, подарить, помогать, звонить кому?\n• к (ко) — хэн, юу руу; «мне»-ийн өмнө к → ко: ко мне;\n• по — …-ийн дагуу: по стандартам, по плану.',
+                tb: [['Кто?', 'Кому?'], ['я', 'мне'], ['он / она', 'ему / ей'], ['они', 'им'], ['стандарт / стандарты', 'стандарту / стандартам']], ex: [['Друг подарил мне книгу.', 'Найз надад ном бэлэглэсэн.'], ['Приходи ко мне.', 'Над руу ирээрэй.']] },
+            acc: { t: 'Винительный падеж (кого? что? куда?)', quiz: 130, x: 'В.п. нь үйлдлийн тусагдахууныг заана: купить, продать, подарить что? Мөн «вид на что?» гэдэгт В.п. орно.\nЭр хүйсийн амьгүй нэр үг хэлбэрээ өөрчлөхгүй, эм хүйсийн -а / -я нь -у / -ю болно.',
+                tb: [['Именительный', 'Винительный'], ['парк', 'парк'], ['река', 'реку'], ['своя квартира', 'свою квартиру']], ex: [['Я продал свою машину.', 'Би өөрийн машинаа зарсан.'], ['вид на море', 'далай руу харсан үзэмж']] },
+            inst: { t: 'Творительный падеж (кем? чем?)', quiz: 140, x: '«Вместе с кем?», «с кем?» гэсэн утгаар с (со) угтварын дараа Т.п. хэрэглэнэ.',
+                tb: [['Хэлбэр', 'Төгсгөл', 'Жишээ'], ['м.р., ср.р.', '-ом / -ем', 'с братом'], ['ж.р.', '-ой / -ей', 'с сестрой'], ['мн.ч.', '-ами / -ями', 'с родителями']], ex: [['Я живу с родителями.', 'Би эцэг эхтэйгээ амьдардаг.']] },
+            prep: { t: 'Предложный падеж: где? (в / на)', quiz: 150, x: 'Байршлыг в эсвэл на + П.п. заана. В — дотор: в квартире. На — дээр, мөн тогтсон хэрэглээ: на этаже, на вокзале, на улице, на работе.\nПод, над нь П.п. биш, Т.п. авдаг: под домом.', ex: [['Мы живём на пятом этаже.', 'Бид тавдугаар давхарт амьдардаг.'], ['Он на вокзале.', 'Тэр галт тэрэгний буудал дээр байна.']] },
+            gender: { t: 'Нэр үгийн хүйс ба тоо', quiz: 6, x: 'Хүний үндэстэн, мэргэжлийг заасан үг тухайн хүний хүйс, тоотой тохирно.', tb: [['Эр', 'Эм', 'Олон тоо'], ['итальянец', 'итальянка', 'итальянцы'], ['монгол', 'монголка', 'монголы'], ['студент', 'студентка', 'студенты']], ex: [['Моя подруга — итальянка.', 'Миний найз бүсгүй итали хүн.']] },
+            adj: { t: 'Тэмдэг нэрийн тохироо', quiz: 78, x: 'Тэмдэг нэр холбогдох нэр үгтэйгээ хүйс, тоо, тийн ялгалаараа тохирно. Өгүүлэхүүн болбол ихэвчлэн Именительный-д байна: дом (какой?) старый.', tb: [['м.р.', 'ср.р.', 'ж.р.', 'мн.ч.'], ['старый дом', 'старое окно', 'старая книга', 'старые дома']] },
+            short: { t: 'Богино тэмдэг нэр (благодарен, рад, счастлив)', x: 'Богино тэмдэг нэр өгүүлэхүүн болж, өгүүлэгдэхүүнтэй хүйс, тоогоор тохирно. Ярьж байгаа хүн эмэгтэй бол эм хүйсийн хэлбэрийг хэрэглэнэ.', tb: [['он', 'она', 'они'], ['благодарен', 'благодарна', 'благодарны'], ['рад', 'рада', 'рады'], ['счастлив', 'счастлива', 'счастливы']], ex: [['Я очень благодарна вам.', 'Би танд маш их талархаж байна. (эмэгтэй хүн)']] },
+            past: { t: 'Өнгөрсөн цагийн хүйс, тоо', x: 'Өнгөрсөн цагт үйл үг биеэр биш, өгүүлэгдэхүүний хүйс, тоогоор хувирна. «Я» гэсэн үед ярьж байгаа хүний хүйсийг харна.', tb: [['он', 'она', 'оно', 'они'], ['жил', 'жила', 'жило', 'жили'], ['сошёл', 'сошла', 'сошло', 'сошли']], ex: [['Лена: Я жила в Москве.', 'Лена: Би Москвад амьдардаг байсан.'], ['сойти с ума', 'галзуурах, ухаанаа алдах']] },
+            agree: { t: 'Өгүүлэгдэхүүн ба өгүүлэхүүний тохироо', x: 'Үйл үг ямар тоонд байгааг хараад өгүүлэгдэхүүнийг олно. Үйл үг олон тоонд (-ли) байвал нэр үг ч Именительный падежийн олон тоонд байна.', tb: [['Ганц тоо', 'Олон тоо'], ['началась проблема', 'начались проблемы'], ['начался урок', 'начались уроки']] },
+            inf: { t: 'Инфинитив (үйл үгийн үндсэн хэлбэр)', x: 'рад, счастлив, хочу, могу, должен, надо гэсэн үгийн дараа хоёр дахь үйл үг инфинитивт (-ть, -ти, -чь) байна.', ex: [['Я рад помочь вам.', 'Танд туслахдаа баяртай байна.'], ['Он хочет купить дом.', 'Тэр байшин авахыг хүсэж байна.']] },
+            conj: { t: 'Холбоо үг: потому что, поэтому, что, чтобы, но, хотя', x: 'Хоёр өгүүлбэрийн хоорондын утгыг эхлээд тодорхойлно.', tb: [['Холбоо үг', 'Утга', 'Жишээ'], ['потому что', 'учир нь (шалтгаан)', 'Я дома, потому что болею.'], ['поэтому', 'тиймээс (үр дагавар)', 'Я болею, поэтому я дома.'], ['что', '…гэдгийг', 'Я заметил, что идёт дождь.'], ['чтобы', '…хын тулд', 'Я пришёл, чтобы помочь.'], ['но', 'гэвч, харин', 'Было трудно, но я привык.'], ['хотя', 'хэдийгээр', 'Я гуляю, хотя идёт дождь.']] },
+            adv: { t: 'Утгаар тохирох дайвар үг', x: '«Жить было (как?) …» гэсэн бүтцэд -о төгсгөлтэй дайвар үг орно. Сонголтууд ижил хэлбэртэй бол өгүүлбэрийн утга, «не» байгаа эсэхийг анхаарна: не очень удобно = тийм ч тухтай биш.', tb: [['Үг', 'Утга'], ['удобно', 'тухтай, эвтэйхэн'], ['трудно', 'хэцүү'], ['душно', 'бүгчим'], ['уютно', 'тохилог']] },
+            read: { t: 'Уншсанаа ойлгох', x: 'Өгүүлбэрийг бичвэрийн яг тохирох хэсэгтэй тулгана. Тоо, хугацаа, хэн, юунаас болсон зэрэг жижиг үг нэг л өөр байвал хариу НЕТ болно.' },
+            prov: { t: 'Зүйр цэцэн үг (гэр, эх орон)', x: 'Зүйр үгийг үгчлэн биш, бүтнээр нь утгатай нь цээжилнэ.', tb: [['Пословица', 'Утга'], ['В гостях хорошо, а дома лучше.', 'Айлд сайхан ч гэртээ бүр сайхан.'], ['Дома и стены помогают.', 'Гэртээ хана ч тус болдог.'], ['Мой дом — моя крепость.', 'Миний гэр — миний цайз.'], ['Человек без Родины — соловей без песни.', 'Эх оронгүй хүн — дуугүй гургалдай.'], ['Родина начинается с семьи.', 'Эх орон гэр бүлээс эхэлдэг.']] },
+            verb: { t: 'Үйл үгийн утга, хэлбэр, удирдлага', x: 'Гурван зүйлийг дарааллаар нь шалгана:\n1. Хэлбэр: «хочу, хочет»-ийн дараа инфинитив; өгүүлэгдэхүүний дараа хувирсан хэлбэр.\n2. Удирдлага: үйл үг ямар падеж шаардаж байна вэ?\n3. Утга: өгүүлбэрт таарч байна уу?', tb: [['Үйл үг', 'Утга', 'Удирдлага'], ['требовать', 'шаардах', 'чего? (ремонта)'], ['продать', 'зарах', 'что? (квартиру)'], ['жить', 'амьдрах', 'где? (в центре)'], ['тратить', 'зарцуулах', 'что? на что? (время на уборку)'], ['найти', 'олох', 'что? (квартиру)'], ['взять кредит', 'зээл авах', 'где? (в банке)']] },
+            house: { t: 'Үгийн сан: сууц, байшин', x: 'Зураг дээрх сууцны төрлийг нэрлэж сурна.', tb: [['Орос', 'Монгол'], ['изба', 'модон байшин'], ['юрта', 'монгол гэр'], ['квартира', 'орон сууц'], ['палатка', 'майхан'], ['двухэтажный дом', 'хоёр давхар байшин']] },
+            dialog: { t: 'Харилцан яриа: билет худалдаж авах', x: 'Хоосон мөрийн өмнөх асуулт ба дараагийн хариуг хоёуланг нь уншина. Асуулт ямар үгээр эхэлснийг анхаарна: Есть ли…? → байгаа, байхгүй; Какой…? → аль нь; В какое время? → цаг.', tb: [['Үг', 'Утга'], ['плацкартный вагон', 'нийтийн унтлагын вагон'], ['вагон-купе', 'купе вагон'], ['верхнее / нижнее место', 'дээд / доод суудал'], ['билет оформлен', 'тасалбар бичигдсэн']] },
+            answer: { t: 'Где? Когда? асуултад хариулах', x: 'Где? → в / на + Предложный падеж: на вокзале, в кассе.\nКогда? (гараг) → в + Винительный падеж: в субботу, в среду, в понедельник.\nАсуултын үгсийг ашиглаж бүтэн өгүүлбэрээр хариулна.', tb: [['Именительный', 'Когда?'], ['понедельник', 'в понедельник'], ['среда', 'в среду'], ['суббота', 'в субботу']] }
+        };
+        // group.rule: асуулт бүрийн дүрмийн түлхүүр, group.why: яагаад ийм хариулттайг тайлбарлана
         const SAMPLES = [{
             id: '2025-9-2', title: 'XXVIII Государственная олимпиада школьников по русскому языку', sub: '2025 г. · второй тур · 9 класс (обычный)', min: 90,
             groups: [
                 { tab: 1, h: 'I. Как вы умеете читать и понимать. А. Лексика. Грамматика', task: 'Прочитайте текст. Обратите внимание на логическую последовательность в тексте и выберите правильный вариант ответа.', pts: 2, title: 'Дом, в котором мы живём',
+                    rule: 'gender dat adj past inst gen gen acc dat short conj adv genpl genpl genpl prep acc inf agree gen conj gen dat past conj'.split(' '),
+                    why: ['«Муж» эр хүйс, ганц тоо тул «итальянец».', 'По (…-ийн дагуу) + Д.п. Өмнөх «русским» олон тоонд байгаа тул «стандартам».', '«Дом» эр хүйсийн И.п.-д байна: дом (какой?) старый.', 'Лена эмэгтэй хүн тул өнгөрсөн цаг «жила».', 'Вместе с + Т.п.: с родителями.', 'Нет + Р.п.: нет никакого желания.', 'Хэнд байгааг «у + Р.п.» заана: у меня своя квартира.', 'Продали (что?) + В.п. «Квартиру» эм хүйс тул «свою».', 'Подарили (кому?) + Д.п. Наташа өөрийнхөө тухай ярьж байгаа тул «мне».', 'Наташа эмэгтэй хүн тул «благодарна».', 'Хоёр дахь хэсэг нь яагаад талархаж байгаагийн шалтгаан тул «потому что».', '«Не очень удобно» — тийм ч тухтай биш. Тиймээс тусдаа байр авч өгсөн.', 'Стоит + Р.п. «Денег» олон тооны Р.п. тул «больших».', 'Много + Р.п. олон тоо: друзей.', 'Из-за + Р.п. «Дорогих» олон тоо тул «цен».', 'Давхрыг «на»-аар хэлдэг: на последнем этаже.', 'Вид на + В.п. «Парк» амьгүй эр хүйс тул хэлбэр нь өөрчлөгдөхгүй.', 'Счастлив + инфинитив: начать.', '«Начались» олон тоонд байгаа тул «проблемы».', 'После + Р.п.: после первого дождя.', 'Заметил, что… — юуг анзаарснаа хэлж байна.', 'Из-за + Р.п.: из-за трамвая.', 'Хэн рүү → к + Д.п. «Мне»-ийн өмнө к → ко.', 'Фёдор эрэгтэй хүн тул «сошёл». Сойти с ума — ухаанаа алдах.', 'Өмнө хэцүү байсан, одоо дассан гэсэн эсрэг утга тул «но».'],
                     text: [
                         ['Лена', 'Мой муж — {1}. Мы живём в деревне. По русским {2} наш дом очень приличный, а по итальянским это средний дом: довольно {3} и требует ремонта. B России я {4} в маленькой квартире вместе с {5} и братом. С тех пор как живу в доме, у меня нет никакого {6} жить снова когда-нибудь в квартире.'],
                         ['Наташа', '{7} меня своя квартира в Москве. Мои родители продали {8} трёхкомнатную квартиру и купили однокомнатную и двухкомнатную. Однокомнатную квартиру они подарили {9}. Я очень {10} им за это, {11} жить нам всем вместе было не очень {12}, а снимать что-нибудь сто́ит {13} денег. У меня есть много {14}, которые по-прежнему живут вместе с родителями именно из-за дорогих {15}.'],
@@ -5623,17 +5661,29 @@
                         'От|У|К|Из', 'свою|своя|свой|свои́', 'им|ему|ей|мне', 'благодарен|благодарна|благодарно|благодарны', 'поэтому|потому что', 'трудно|душно|не уютно|удобно', 'большая|большие|большими|больших', 'друзья|друзьям|друзей|друзьях', 'це́ны|цен|це́нам|це́нах',
                         'в|под|на|над', 'парку|парком|парке|парк', 'начать|начал|начну|начнёт', 'проблема|проблему|проблемы|проблемой', 'дождю|дождя|дождям|дожде', 'где|что|когда|чтобы', 'трамвай|трамваю|трамваем|трамвая', 'у|от|ко|в', 'сойти|сошёл|сошло|сошла', 'хотя|но|и|поэтому']) },
                 { tab: 2, h: 'Б. Чтение', task: 'Выберите «ДА» или «НЕТ» по содержанию текста.', pts: 1, reread: 0,
+                    rule: 'read read read read read read read read read read'.split(' '),
+                    why: ['«Мы живём в деревне.»', '«…довольно старый и требует ремонта.»', 'Ганцаараа биш: «…вместе с родителями и братом.»', 'Эмээ биш, эцэг эх нь: «Однокомнатную квартиру они подарили мне.»', 'Түрээсэлдэггүй: «…по-прежнему живут вместе с родителями.»', 'Хоёр байр авч, нэг өрөөтэйг нь Наташад өгсөн. Хоёр өрөөтэй нь эцэг эхэд үлдсэн.', '15 биш, 5 жил: «Пять лет назад я купил квартиру.»', '«…я всё отремонтировал.»', 'Модны чимээ биш: «…из-за трамвая… и от комаров.»', '«…но сейчас я привык.»'],
                     items: smMatch('ААБББАБАББ', ['ДА', 'НЕТ'], ['Лена и её муж живут в деревне.', 'У них старый дом.', 'Раньше Лена жила одна в квартире.', 'Наташа живёт в квартире, которую она получила от бабушки.', 'Многие её друзья снимают квартиры.', 'Её родители теперь живут в двухкомнатной квартире.', 'Фёдор купил квартиру пятнадцать лет назад.', 'Он сам отремонтировал свою квартиру.', 'По ночам Фёдор плохо спит от шума деревьев.', 'Фёдор так и не смог привыкнуть к шуму.']) },
                 { tab: 3, h: 'II. Как вы умеете читать и говорить', task: 'Выберите правильное продолжение для каждого предложения.', pts: 2,
+                    rule: 'prov prov prov prov prov'.split(' '),
+                    why: ['В гостях хорошо, а дома лучше.', 'Дома и стены помогают.', 'Мой дом — моя крепость.', 'Человек без Родины — соловей без песни.', 'Начинается с + Р.п.: с семьи.'],
                     items: smMatch('ДВБАГ', ['… соловей без песни.', '… моя крепость.', '… помогают.', '… семьи.', '… а дома лучше.'], ['В гостях хорошо, …', 'Дома и стены …', 'Мой дом — …', 'Человек без Родины — …', 'Родина начинается с …']) },
                 { tab: 4, h: 'II. Как вы умеете читать и говорить', task: 'Прочитайте предложения и выберите подходящий глагол по смыслу.', pts: 1,
+                    rule: 'verb verb verb verb verb verb'.split(' '),
+                    why: ['Требовать + Р.п.: требует ремонта — засвар шаардлагатай.', 'Испани руу нүүх гэж байгаа тул байраа зарна: продать.', '«Моя сестра» — 3-р бие, ганц тоо: живёт (где?) в центре.', 'Тратить время на что? — цаг зарцуулах.', 'Байр хайж байгаа тул «найти» — олох.', 'Взять кредит — зээл авах. «Мы» тул «взяли».'],
                     items: smMatch('БГЕДАВ', ['найти', 'требует', 'взяли', 'продать', 'тратить', 'живёт'], ['Наш дом очень старый и … ремонта.', 'Мой друг уезжает в Испанию, поэтому он хочет … свою квартиру.', 'Моя сестра … в центре города, поэтому она прекрасно обходится без машины.', 'Я не хочу … много времени на уборку, поэтому иногда я не всё убираю.', 'Я хочу … квартиру недалеко от центра и не очень дорого.', 'Мы купили дом, и для этого мы … в банке кредит.']) },
                 { tab: 5, h: 'III. Как вы умеете читать, говорить и писать', task: 'Соедините слова и картины.', pts: 2, pics: ['a', 'b', 'c', 'd', 'e'].map(x => 'images/olymp-2025-9-' + x + '.jpg'),
+                    rule: 'house house house house house'.split(' '),
+                    why: ['Изба — модон байшин.', 'Юрта — монгол гэр.', 'Квартира — олон давхар байшин дахь орон сууц.', 'Палатка — майхан.', 'Двухэтажный дом — хоёр давхар байшин.'],
                     items: smMatch('БДВАГ', ['А', 'Б', 'В', 'Г', 'Д'], ['Изба', 'Юрта', 'Квартира', 'Палатка', 'Двухэтажный дом']) },
                 { tab: 6, h: 'III. А. Восстановите диалог', task: 'Прочитайте диалог и восстановите его репликами А–Д.', pts: 2,
+                    rule: 'dialog dialog dialog dialog dialog'.split(' '),
+                    why: ['«Есть ли билеты на сегодня?» гэсэн асуултын хариу: өнөөдрийн билет алга.', '«Могу я купить на субботу?» → «Да, можете». Дараа нь цаг асуусан тул Коля «В 16:00» гэсэн.', '«Какой вагон?» → «Вагон-купе, пожалуйста».', '«Верхнее или нижнее?» → «Нижнее».', 'Билет авч дууссан тул талархаад салах ёс гүйцэтгэнэ.'],
                     dialog: [['Коля', 'Скажите, есть ли билеты на поезд до Москвы на сегодня?'], ['Кассир', '{1}'], ['Коля', 'Могу я купить билет на субботу?'], ['Кассир', '{2}'], ['Коля', 'В 16:00.'], ['Кассир', 'Есть плацкартный вагон и вагон-купе. Какой вагон Вы предпочитаете?'], ['Коля', '{3}'], ['Кассир', 'Верхнее место или нижнее?'], ['Коля', '{4}'], ['Кассир', 'Билет оформлен. Счастливого пути!'], ['Коля', '{5}']],
                     items: smMatch('ВАГБД', ['Да, можете. По субботам поезда отправляются в 16:00 и в 21:30. В какое время хотите уехать?', 'Нижнее.', 'К сожалению, на сегодня билетов нет.', 'Вагон-купе, пожалуйста.', 'Спасибо. До свидания!'], ['Реплика 1 (кассир)', 'Реплика 2 (кассир)', 'Реплика 3 (Коля)', 'Реплика 4 (Коля)', 'Реплика 5 (Коля)']) },
                 { tab: 6, h: 'III. Б. Ответьте на вопросы', task: 'Прочитайте ещё раз диалог и ответьте на вопросы.', pts: 2,
+                    rule: 'answer answer'.split(' '),
+                    why: ['Кассаас галт тэрэгний тасалбар авч байгаа тул тэд вокзал дээр байна: на вокзале.', '«Могу я купить билет на субботу?» гэж асуусан тул «в субботу».'],
                     items: [{ q: 'Где разговаривают эти люди?', re: /вокзал|касс/i, model: 'Эти люди разговаривают на вокзале.' }, { q: 'Когда Коля собирается поехать в Москву?', re: /суббот/i, model: 'Коля собирается поехать в Москву в субботу.' }] }
             ]
         }];
@@ -5649,7 +5699,8 @@
         const smClock = ms => { const x = Math.max(0, Math.ceil(ms / 1000)); return pad2(Math.floor(x / 60)) + ':' + pad2(x % 60); };
 
         function openSample() {
-            SM.res = null;
+            if (!SM.keep || (SM.res && SM.res.u !== currentUser.email)) SM.res = null;
+            SM.keep = false;
             if (SM.s && SM.u !== currentUser.email) { clearInterval(SM.timer); SM.s = null; }
             // Хуудас дахин ачаалсан бол үргэлжлүүлнэ (хугацаа зогсоогүй)
             if (!SM.s) {
@@ -5763,18 +5814,18 @@
             const sec = Math.round((Math.min(Date.now(), SM.end) - SM.start) / 1000), p = smScore(s, SM.ans), t = Date.now();
             if (userData && currentUser.role === 'student' && userData.email === SM.u) {
                 const old = smRec(s.id) || { best: 0, n: 0, h: [] };
-                userData.samples = Object.assign({}, userData.samples, { [s.id]: { best: Math.max(old.best, p), n: old.n + 1, p, sec, t, ans: SM.ans, h: (old.h || []).concat({ t, p, sec }).slice(-20) } });
+                userData.samples = Object.assign({}, userData.samples, { [s.id]: { best: Math.max(old.best, p), n: old.n + 1, p, sec, t, ans: SM.ans, h: (old.h || []).concat({ t, p, sec, ans: SM.ans }).slice(-20).map((x, i, a) => i < a.length - 10 ? { t: x.t, p: x.p, sec: x.sec } : x) } });
                 userData.lastActive = t;
                 persistNow();
             }
             try { localStorage.removeItem(smKey()); } catch (e) {}
-            SM.res = { s, ans: SM.ans, sec, p, auto: auto === true };
+            SM.res = { s, u: SM.u, ans: SM.ans, sec, p, auto: auto === true };
             SM.s = null;
             setNow(null);
             renderSample();
             if (!document.getElementById('screen-sample').classList.contains('hidden')) window.scrollTo(0, 0);
         }
-        function smReview(id) { const c = smRec(id); SM.res = { s: SAMPLES.find(x => x.id === id), ans: c.ans, sec: c.sec, p: c.p }; renderSample(); window.scrollTo(0, 0); }
+        function smReview(id) { const c = smRec(id); SM.res = { s: SAMPLES.find(x => x.id === id), u: currentUser.email, ans: c.ans, sec: c.sec, p: c.p }; renderSample(); window.scrollTo(0, 0); }
         function smClose() { SM.res = null; renderSample(); window.scrollTo(0, 0); }
         // Бичвэрийн нүхтэй асуултыг өгүүлбэрээр нь харуулна (бусад нүхийг зөв үгээр нөхнө)
         function smSentence(g, n) {
@@ -5782,21 +5833,82 @@
             const sn = all.split(/(?<=[.!?])\s+(?=[А-ЯЁA-Z{])/).find(x => x.includes('{' + (n + 1) + '}')) || '';
             return escH(sn).replace(/\{(\d+)\}/g, (m, k) => +k === n + 1 ? '<b class="text-indigo-700">……</b>' : escH(g.items[k - 1].o[g.items[k - 1].a]));
         }
-        function smResult(R) {
-            const s = R.s, all = smFlat(s), max = smMax(s);
-            const rows = s.groups.map(g => {
-                const qs = all.map((q, i) => ({ q, i })).filter(x => x.q.g === g), bad = qs.filter(x => !smOk(x.q.it, R.ans[x.i]));
-                const got = (qs.length - bad.length) * g.pts, full = qs.length * g.pts;
-                const lab = (it, k) => k === null || k === undefined || k === '' ? 'хариулаагүй' : it.o ? (g.pics ? 'картина ' : '') + escH(it.o[k]) : escH(k);
-                return { g, got, full, html: `<div class="${smBox} p-4 sm:p-6 space-y-3"><div class="flex justify-between items-start gap-3"><h3 class="font-extrabold text-slate-800">Задание ${g.tab}. <span class="font-bold text-slate-600">${escH(g.h)}</span></h3><span class="shrink-0 rounded-full px-3 py-1 text-sm font-extrabold ${got === full ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}">${got} / ${full}</span></div>
-                    ${bad.length ? bad.map(({ q, i }) => `<div class="border-l-4 border-rose-300 pl-4 py-1"><div class="text-slate-800"><b>${q.n + 1}.</b> ${g.text ? smSentence(g, q.n) : escH(q.it.q)}</div>
-                        <div class="text-sm mt-1"><span class="text-rose-600 font-bold">✗ ${lab(q.it, R.ans[i])}</span></div><div class="text-sm"><span class="text-emerald-700 font-bold">✓ ${q.it.o ? lab(q.it, q.it.a) : escH(q.it.model)}</span></div>
-                        ${g.pics ? `<img src="${g.pics[q.it.a]}" alt="" class="mt-2 h-24 rounded-lg">` : ''}</div>`).join('') : '<p class="text-emerald-700 font-bold">Алдаагүй 🎉</p>'}</div>` };
+        // Алдааг дүрмээр бүлэглэнэ: [{ key, rule, n (нийт асуулт), bad: [асуултын дугаар], lost }], их оноо алдсанаас нь эхэлнэ
+        function smByRule(s, ans) {
+            const out = {};
+            smFlat(s).forEach((q, i) => {
+                const k = q.g.rule[q.n], o = out[k] || (out[k] = { key: k, rule: SM_RULES[k], n: 0, bad: [], lost: 0 });
+                o.n++;
+                if (!smOk(q.it, ans[i])) { o.bad.push(i); o.lost += q.g.pts; }
             });
-            const wrong = all.filter((q, i) => !smOk(q.it, R.ans[i])).length;
-            return smHead('Дүн', escH(s.sub), 'smClose()', 'Буцах') + `<div class="${smBox} p-6 sm:p-8 text-center space-y-2">${R.auto ? '<div class="text-rose-600 font-bold">⏰ Хугацаа дууссан тул автоматаар хураагдлаа.</div>' : ''}
-                <div class="text-5xl sm:text-6xl font-extrabold text-indigo-700">${R.p}<span class="text-2xl text-slate-400"> / ${max}</span></div>
-                <div class="text-slate-600 font-bold">Зөв: ${all.length - wrong} · Алдаа: ${wrong} · Хугацаа: ${smClock(R.sec * 1000)}</div></div>` + rows.map(x => x.html).join('');
+            return Object.values(out).sort((a, b) => b.lost - a.lost);
+        }
+        const smPractice = m => { SM.keep = true; startQuiz(m); };
+        function smRuleHtml(R) {
+            return `<p class="text-slate-700 leading-relaxed whitespace-pre-line">${escH(R.x)}</p>` +
+                (R.tb ? `<div class="overflow-x-auto mt-3"><table class="w-full text-left text-sm sm:text-base">${R.tb.map((row, i) => `<tr class="border-b border-slate-200 ${i ? '' : 'text-slate-500 text-sm'}">${row.map(c => i ? `<td class="py-2 pr-4 font-semibold text-slate-800">${escH(c)}</td>` : `<th class="py-2 pr-4">${escH(c)}</th>`).join('')}</tr>`).join('')}</table></div>` : '') +
+                (R.ex || []).map(z => `<div class="mt-2"><b class="text-slate-800">${escH(z[0])}</b> <span class="text-slate-500">— ${escH(z[1])}</span></div>`).join('');
+        }
+        // teacher: багш харж байгаа үед дүрмийн тайлбар хураастай, дасгалын товчгүй
+        function smReport(R, teacher) {
+            const s = R.s, all = smFlat(s), max = smMax(s), by = smByRule(s, R.ans), bad = by.filter(x => x.bad.length), good = by.filter(x => !x.bad.length);
+            const wrong = bad.reduce((x, y) => x + y.bad.length, 0);
+            const lab = (q, k) => k === null || k === undefined || k === '' ? 'хариулаагүй' : q.it.o ? (q.g.pics ? 'картина ' : '') + escH(q.it.o[k]) : escH(k);
+            const err = i => { const q = all[i]; return `<div class="border-l-4 border-rose-300 pl-4 py-1"><div class="text-slate-800"><span class="text-xs font-bold text-slate-500">Задание ${q.g.tab}, №${q.n + 1}</span><br>${q.g.text ? smSentence(q.g, q.n) : escH(q.it.q)}</div>
+                <div class="mt-1 font-bold"><span class="text-rose-600">✗ ${lab(q, R.ans[i])}</span></div><div class="font-bold text-emerald-700">✓ ${q.it.o ? lab(q, q.it.a) : escH(q.it.model)}</div>
+                ${q.g.pics ? `<img src="${q.g.pics[q.it.a]}" alt="" class="my-2 h-24 rounded-lg">` : ''}<div class="text-sm text-slate-600 mt-0.5">💡 ${escH(q.g.why[q.n])}</div></div>`; };
+            return `<div class="${smBox} p-6 sm:p-8 text-center space-y-2">${R.auto ? '<div class="text-rose-600 font-bold">⏰ Хугацаа дууссан тул автоматаар хураагдлаа.</div>' : ''}
+                    <div class="text-5xl sm:text-6xl font-extrabold text-indigo-700">${R.p}<span class="text-2xl text-slate-400"> / ${max}</span></div>
+                    <div class="text-slate-600 font-bold">Зөв: ${all.length - wrong} · Алдаа: ${wrong} · Хугацаа: ${smClock(R.sec * 1000)}</div>
+                    <div class="flex flex-wrap justify-center gap-2 pt-2">${s.groups.map((g, gi) => { const got = all.reduce((x, q, i) => x + (q.g === g && smOk(q.it, R.ans[i]) ? g.pts : 0), 0), full = g.items.length * g.pts, two = s.groups.filter(y => y.tab === g.tab).length > 1; return `<span class="rounded-full px-3 py-1 text-sm font-bold ${got === full ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}">Задание ${g.tab}${two ? (s.groups[gi - 1].tab === g.tab ? 'Б' : 'А') : ''}: ${got}/${full}</span>`; }).join('')}</div></div>
+                ${bad.length ? `<div><h3 class="text-xl font-extrabold text-slate-900">📚 ${teacher ? 'Мэдэхгүй байгаа' : 'Давтах'} дүрэм (${bad.length})</h3><p class="text-sm text-slate-600 mt-1">Алдааг дүрмээр нь бүлэглэсэн. Хамгийн их оноо алдсан дүрэм эхэндээ байна.</p></div>` : `<div class="${smBox} p-6 text-center font-extrabold text-emerald-700">Нэг ч алдаагүй 🎉</div>`}
+                ${bad.map((x, n) => `<section class="${smBox} p-4 sm:p-6 space-y-4"><div class="flex justify-between items-start gap-3"><h4 class="text-lg font-extrabold text-slate-800">${n + 1}. ${escH(x.rule.t)}</h4><span class="shrink-0 rounded-full px-3 py-1 text-sm font-extrabold bg-rose-100 text-rose-700">${x.bad.length}/${x.n} алдаа · −${x.lost}</span></div>
+                    <details ${teacher ? '' : 'open'} class="bg-slate-50 rounded-xl p-4"><summary class="font-bold text-indigo-700 cursor-pointer mb-2">Дүрмийн тайлбар</summary>${smRuleHtml(x.rule)}</details>
+                    <div class="space-y-3">${x.bad.map(err).join('')}</div>
+                    ${x.rule.quiz && !teacher ? `<button onclick="smPractice(${x.rule.quiz})" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-5 py-2.5 rounded-xl text-sm">Энэ дүрмээр дасгал хийх &rarr;</button>` : ''}</section>`).join('')}
+                ${good.length ? `<div class="${smBox} p-5"><h3 class="font-extrabold text-emerald-700 mb-3">✓ Алдаагүй сэдэв</h3><div class="flex flex-wrap gap-2">${good.map(x => `<span class="bg-emerald-50 text-emerald-800 border border-emerald-200 rounded-full px-3 py-1 text-sm font-semibold">${escH(x.rule.t)}</span>`).join('')}</div></div>` : ''}`;
+        }
+        const smResult = R => smHead('Дүн', escH(R.s.sub), 'smClose()', 'Буцах') + smReport(R, false);
+
+        // --- Багш: олимпиадын жишгийн хяналт ---
+        const SMA = { id: null, email: null, at: 0 };   // сонгосон жишиг, сурагч, оролдлого
+        const smTries = c => (c.h || []).map(x => x.ans ? x : x.t === c.t ? Object.assign({}, x, { ans: c.ans }) : x).slice().reverse();
+        const smLive = d => !!(d && d.now && d.now.k === 'sample' && liveStatus(d).on);
+        // Багшийн самбарын дээд карт
+        function smAdminCard() {
+            const el = document.getElementById('sample-card');
+            if (!el) return;
+            const st = ROSTER.filter(x => x.role === 'student').map(x => teacherCache[x.email]);
+            const done = st.filter(d => d && d.samples && Object.keys(d.samples).length).length, live = st.filter(smLive).length;
+            el.innerHTML = `<div onclick="showScreen('sample-admin')" role="button" tabindex="0" class="${smBox} p-4 pixar-card cursor-pointer flex items-center justify-between gap-3"><div class="min-w-0"><b class="text-slate-800">🏆 Олимпиадын жишиг</b><div class="text-sm text-slate-600">Ажилласан: ${done} / ${st.length} сурагч${live ? ` · <b class="text-emerald-700">🟢 одоо ${live} сурагч хийж байна</b>` : ''}</div></div><span class="shrink-0 text-indigo-600 font-bold text-sm">Хянах &rarr;</span></div>`;
+        }
+        function smAdminOpen(email, at) { SMA.email = email; SMA.at = at || 0; renderSampleAdmin(); window.scrollTo(0, 0); }
+        async function smAdminLoad() { SMA.email = null; renderSampleAdmin(); teacherCache = await Backend.getAll(); if (!SMA.email) renderSampleAdmin(); }
+        function renderSampleAdmin() {
+            const root = document.getElementById('sample-admin-root'), s = SAMPLES.find(x => x.id === SMA.id) || SAMPLES[0];
+            const list = ROSTER.filter(x => x.role === 'student').map(st => { const d = teacherCache[st.email]; return { st, d, c: d && d.samples && d.samples[s.id] }; });
+            const cur = SMA.email && list.find(x => x.st.email === SMA.email);
+            if (cur && cur.c) {
+                const tries = smTries(cur.c), t = tries[SMA.at] || tries[0];
+                root.innerHTML = smHead(escH(cur.st.name), escH(s.sub), 'smAdminOpen(null)', 'Жагсаалт') +
+                    `<div class="flex flex-wrap gap-2">${tries.map((x, i) => `<button onclick="smAdminOpen('${cur.st.email}', ${i})" aria-pressed="${x === t}" class="px-3 py-2 rounded-xl border text-sm font-bold ${x === t ? 'bg-indigo-600 border-indigo-600 text-white' : 'bg-white border-slate-200 text-slate-600'}">${fmtDate(x.t)} · ${x.p} оноо</button>`).join('')}</div>` +
+                    (t.ans ? smReport({ s, ans: t.ans, sec: t.sec, p: t.p }, true) : `<div class="${smBox} p-6 text-slate-600">Энэ оролдлогын хариултууд хадгалагдаагүй, зөвхөн оноо үлдсэн.</div>`);
+                return;
+            }
+            const did = list.filter(x => x.c), avg = did.length ? Math.round(did.reduce((a, x) => a + x.c.p, 0) / did.length) : 0;
+            const weak = {};
+            did.forEach(x => smByRule(s, x.c.ans).forEach(k => { if (k.bad.length) { const w = weak[k.key] || (weak[k.key] = { t: k.rule.t, st: 0, bad: 0 }); w.st++; w.bad += k.bad.length; } }));
+            const ws = Object.values(weak).sort((a, b) => b.st - a.st || b.bad - a.bad).slice(0, 8);
+            list.sort((a, b) => (b.c ? b.c.p : -1) - (a.c ? a.c.p : -1));
+            root.innerHTML = smHead('Олимпиадын жишгийн хяналт', escH(s.sub), "showScreen('teacher')", 'Хяналт') +
+                (SAMPLES.length > 1 ? `<div class="flex flex-wrap gap-2">${SAMPLES.map(x => `<button onclick="SMA.id='${x.id}'; renderSampleAdmin()" class="px-3 py-2 rounded-xl border text-sm font-bold ${x === s ? 'bg-indigo-600 text-white' : 'bg-white text-slate-600'}">${escH(x.sub)}</button>`).join('')}</div>` : '') +
+                `<div class="grid grid-cols-3 gap-3">${[['Ажилласан', did.length + ' / ' + list.length], ['Дундаж оноо', did.length ? avg : '—'], ['Одоо хийж байна', list.filter(x => smLive(x.d)).length]].map(x => `<div class="${smBox} p-4 text-center"><div class="text-xs sm:text-sm font-bold text-slate-500">${x[0]}</div><div class="text-xl sm:text-2xl font-extrabold text-slate-800 mt-1">${x[1]}</div></div>`).join('')}</div>` +
+                (ws.length ? `<div class="${smBox} p-5"><h3 class="font-extrabold text-slate-800 mb-3">Хамгийн их алдсан дүрэм <span class="font-semibold text-slate-500 text-sm">(сүүлийн оролдлогоор)</span></h3><div class="space-y-2">${ws.map(w => `<div class="flex justify-between gap-3 text-sm sm:text-base border-b border-slate-100 pb-2"><span class="font-semibold text-slate-700">${escH(w.t)}</span><span class="shrink-0 font-bold text-rose-700">${w.st} сурагч · ${w.bad} алдаа</span></div>`).join('')}</div></div>` : '') +
+                `<div class="space-y-3">${list.map(x => { const live = smLive(x.d), top = x.c ? smByRule(s, x.c.ans).filter(k => k.bad.length).slice(0, 3) : [];
+                    return `<div class="${smBox} p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-5"><div class="min-w-0 flex-1"><div class="font-extrabold text-slate-800">${escH(x.st.name)}</div>
+                        ${live ? `<div class="text-sm font-bold text-emerald-700">🟢 Одоо хийж байна (${x.d.now.i || 0}/${x.d.now.n || 0}), ${fmtDur((Date.now() - x.d.now.t) / 1000)}</div>` : ''}
+                        ${x.c ? `<div class="text-sm text-slate-500">${fmtDate(x.c.t)} · ${fmtDur(x.c.sec)} · ${x.c.n} удаа · шилдэг ${x.c.best}</div>${top.length ? `<div class="text-sm text-rose-700 mt-1"><b>Сул:</b> ${top.map(k => escH(k.rule.t)).join(' · ')}</div>` : ''}` : live ? '' : '<div class="text-sm text-slate-400">Ажиллаагүй</div>'}</div>
+                        ${x.c ? `<div class="flex items-center gap-4"><span class="text-2xl font-extrabold ${x.c.p >= 80 ? 'text-emerald-700' : x.c.p >= 60 ? 'text-amber-700' : 'text-rose-700'}">${x.c.p}<span class="text-sm text-slate-400"> / ${smMax(s)}</span></span><button onclick="smAdminOpen('${x.st.email}')" class="ml-auto bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-4 py-2 rounded-xl text-sm">Алдаа харах</button></div>` : ''}</div>`; }).join('')}</div>`;
         }
 
         // Сэдвийн түлхүүр: нэр үг = H,R,K,F,C,L,B,T,O · тэмдэг нэр = ADJ · үйл үг = V1..V5
