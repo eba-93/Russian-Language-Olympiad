@@ -374,100 +374,28 @@
 
             <!-- Дасгалын картууд: сэдвээр бүлэглэсэн -->
             <section class="space-y-3">
-                <h3 class="text-lg sm:text-xl font-extrabold text-slate-800">Орчуулга</h3>
-                <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-                    <div onclick="startQuiz(1)" role="button" tabindex="0" class="bg-white p-3.5 sm:p-5 rounded-2xl border border-slate-200 pixar-card cursor-pointer flex flex-col justify-between">
+                <h3 class="text-lg sm:text-xl font-extrabold text-slate-800">Дасгал</h3>
+                <div class="grid grid-cols-2 gap-3 sm:gap-4">
+                    <div onclick="showScreen('translate')" role="button" tabindex="0" class="bg-white p-3.5 sm:p-6 rounded-2xl border border-slate-200 pixar-card cursor-pointer flex flex-col justify-between">
                         <div class="flex flex-col items-center">
-                            <div class="h-14 w-full rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center gap-2 font-bold text-2xl mb-3"><img src="https://flagcdn.com/w80/ru.png" alt="Россия" class="h-7 w-auto rounded shadow-sm border border-slate-200"><span>→</span><img src="https://flagcdn.com/w80/mn.png" alt="Монгол" class="h-7 w-auto rounded shadow-sm border border-slate-200"></div>
-                            <h4 class="font-bold text-slate-800 text-[15px] sm:text-lg leading-snug">Перевести с русского на монгольский язык</h4>
-                            <p class="text-slate-500 text-sm mt-1">Сонгох</p>
+                            <div class="h-16 sm:h-24 w-full rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center gap-2 sm:gap-3 text-2xl sm:text-4xl font-bold mb-3"><img src="https://flagcdn.com/w80/ru.png" alt="Россия" class="h-6 sm:h-12 w-auto rounded shadow-sm border border-slate-200"><span>⇄</span><img src="https://flagcdn.com/w80/mn.png" alt="Монгол" class="h-6 sm:h-12 w-auto rounded shadow-sm border border-slate-200"></div>
+                            <h4 class="text-center font-extrabold text-slate-800 text-lg sm:text-2xl leading-snug">Орчуулга</h4>
+                            <p class="text-center text-slate-500 text-sm mt-1">Орос ⇄ монгол: сонгох, бичих</p>
                         </div>
                         <div class="mt-4 pt-3 border-t border-slate-100 flex flex-wrap justify-center items-center gap-x-4 gap-y-0.5 text-[13px] sm:text-sm font-bold text-indigo-600">
-                            <span>20 тестов</span>
-                            <span>Старт &rarr;</span>
+                            <span>4 дасгал</span>
+                            <span>Нээх &rarr;</span>
                         </div>
                     </div>
-                    <div onclick="startQuiz(2)" role="button" tabindex="0" class="bg-white p-3.5 sm:p-5 rounded-2xl border border-slate-200 pixar-card cursor-pointer flex flex-col justify-between">
+                    <div onclick="showScreen('grammar')" role="button" tabindex="0" class="bg-white p-3.5 sm:p-6 rounded-2xl border border-slate-200 pixar-card cursor-pointer flex flex-col justify-between">
                         <div class="flex flex-col items-center">
-                            <div class="h-14 w-full rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center gap-2 font-bold text-2xl mb-3"><img src="https://flagcdn.com/w80/mn.png" alt="Монгол" class="h-7 w-auto rounded shadow-sm border border-slate-200"><span>→</span><img src="https://flagcdn.com/w80/ru.png" alt="Россия" class="h-7 w-auto rounded shadow-sm border border-slate-200"></div>
-                            <h4 class="font-bold text-slate-800 text-[15px] sm:text-lg leading-snug">Перевести с монгольского на русский язык</h4>
-                            <p class="text-slate-500 text-sm mt-1">Сонгох</p>
+                            <div class="h-16 sm:h-24 w-full rounded-xl bg-violet-50 text-violet-700 flex items-center justify-center text-3xl sm:text-5xl mb-3">🧩</div>
+                            <h4 class="text-center font-extrabold text-slate-800 text-lg sm:text-2xl leading-snug">Хэл зүй</h4>
+                            <p class="text-center text-slate-500 text-sm mt-1">Нэр үгийн хүйс, тэмдэг нэр, үйл үг, тийн ялгал</p>
                         </div>
                         <div class="mt-4 pt-3 border-t border-slate-100 flex flex-wrap justify-center items-center gap-x-4 gap-y-0.5 text-[13px] sm:text-sm font-bold text-indigo-600">
-                            <span>20 тестов</span>
-                            <span>Старт &rarr;</span>
-                        </div>
-                    </div>
-                    <div onclick="startQuiz(3)" role="button" tabindex="0" class="bg-white p-3.5 sm:p-5 rounded-2xl border border-slate-200 pixar-card cursor-pointer flex flex-col justify-between">
-                        <div class="flex flex-col items-center">
-                            <div class="h-14 w-full rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center gap-2 font-bold text-2xl mb-3"><span>✍️</span><img src="https://flagcdn.com/w80/mn.png" alt="Монгол" class="h-7 w-auto rounded shadow-sm border border-slate-200"></div>
-                            <h4 class="font-bold text-slate-800 text-[15px] sm:text-lg leading-snug">Перевод на монгольский язык</h4>
-                            <p class="text-slate-500 text-sm mt-1">Бичих</p>
-                        </div>
-                        <div class="mt-4 pt-3 border-t border-slate-100 flex flex-wrap justify-center items-center gap-x-4 gap-y-0.5 text-[13px] sm:text-sm font-bold text-indigo-600">
-                            <span>20 тестов</span>
-                            <span>Старт &rarr;</span>
-                        </div>
-                    </div>
-                    <div onclick="startQuiz(4)" role="button" tabindex="0" class="bg-white p-3.5 sm:p-5 rounded-2xl border border-slate-200 pixar-card cursor-pointer flex flex-col justify-between">
-                        <div class="flex flex-col items-center">
-                            <div class="h-14 w-full rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center gap-2 font-bold text-2xl mb-3"><span>✍️</span><img src="https://flagcdn.com/w80/ru.png" alt="Россия" class="h-7 w-auto rounded shadow-sm border border-slate-200"></div>
-                            <h4 class="font-bold text-slate-800 text-[15px] sm:text-lg leading-snug">Перевод на русский язык</h4>
-                            <p class="text-slate-500 text-sm mt-1">Бичих</p>
-                        </div>
-                        <div class="mt-4 pt-3 border-t border-slate-100 flex flex-wrap justify-center items-center gap-x-4 gap-y-0.5 text-[13px] sm:text-sm font-bold text-indigo-600">
-                            <span>20 тестов</span>
-                            <span>Старт &rarr;</span>
-                        </div>
-                    </div>
-                </div>
-            </section>
-
-            <section class="space-y-3">
-                <h3 class="text-lg sm:text-xl font-extrabold text-slate-800">Хэл зүй</h3>
-                <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-                    <div onclick="startQuiz(6)" role="button" tabindex="0" class="bg-white p-3.5 sm:p-5 rounded-2xl border border-slate-200 pixar-card cursor-pointer flex flex-col justify-between">
-                        <div class="flex flex-col items-center">
-                            <div class="h-14 w-full rounded-xl bg-violet-50 text-violet-700 flex items-center justify-center gap-2 font-bold text-2xl mb-3">👫</div>
-                            <h4 class="font-bold text-slate-800 text-[15px] sm:text-lg leading-snug">Род существительных</h4>
-                            <p class="text-slate-500 text-sm mt-1">Сонгох</p>
-                        </div>
-                        <div class="mt-4 pt-3 border-t border-slate-100 flex flex-wrap justify-center items-center gap-x-4 gap-y-0.5 text-[13px] sm:text-sm font-bold text-indigo-600">
-                            <span>20 тестов</span>
-                            <span>Старт &rarr;</span>
-                        </div>
-                    </div>
-                    <div onclick="startQuiz(78)" role="button" tabindex="0" class="bg-white p-3.5 sm:p-5 rounded-2xl border border-slate-200 pixar-card cursor-pointer flex flex-col justify-between">
-                        <div class="flex flex-col items-center">
-                            <div class="h-14 w-full rounded-xl bg-violet-50 text-violet-700 flex items-center justify-center gap-2 font-bold text-2xl mb-3">🎨</div>
-                            <h4 class="font-bold text-slate-800 text-[15px] sm:text-lg leading-snug">Прилагательные</h4>
-                            <p class="text-slate-500 text-sm mt-1">Сонгох · бичих</p>
-                        </div>
-                        <div class="mt-4 pt-3 border-t border-slate-100 flex flex-wrap justify-center items-center gap-x-4 gap-y-0.5 text-[13px] sm:text-sm font-bold text-indigo-600">
-                            <span>20 тестов</span>
-                            <span>Старт &rarr;</span>
-                        </div>
-                    </div>
-                    <div onclick="showScreen('verbs')" role="button" tabindex="0" class="bg-white p-3.5 sm:p-5 rounded-2xl border border-slate-200 pixar-card cursor-pointer flex flex-col justify-between">
-                        <div class="flex flex-col items-center">
-                            <div class="h-14 w-full rounded-xl bg-violet-50 text-violet-700 flex items-center justify-center gap-2 font-bold text-2xl mb-3">🏃</div>
-                            <h4 class="font-bold text-slate-800 text-[15px] sm:text-lg leading-snug">Глаголы</h4>
-                            <p class="text-slate-500 text-sm mt-1">Выберите упражнение</p>
-                        </div>
-                        <div class="mt-4 pt-3 border-t border-slate-100 flex flex-wrap justify-center items-center gap-x-4 gap-y-0.5 text-[13px] sm:text-sm font-bold text-indigo-600">
-                            <span>5 упражнений</span>
-                            <span>Старт &rarr;</span>
-                        </div>
-                    </div>
-                    <div onclick="showScreen('padezhi')" role="button" tabindex="0" class="bg-white p-3.5 sm:p-5 rounded-2xl border border-slate-200 pixar-card cursor-pointer flex flex-col justify-between">
-                        <div class="flex flex-col items-center">
-                            <div class="h-14 w-full rounded-xl bg-violet-50 text-violet-700 flex items-center justify-center gap-2 font-bold text-2xl mb-3">🧩</div>
-                            <h4 class="font-bold text-slate-800 text-[15px] sm:text-lg leading-snug">Падежи</h4>
-                            <p class="text-slate-500 text-sm mt-1">Выберите упражнение</p>
-                        </div>
-                        <div class="mt-4 pt-3 border-t border-slate-100 flex flex-wrap justify-center items-center gap-x-4 gap-y-0.5 text-[13px] sm:text-sm font-bold text-indigo-600">
-                            <span>5 упражнений</span>
-                            <span>Старт &rarr;</span>
+                            <span>4 сэдэв</span>
+                            <span>Нээх &rarr;</span>
                         </div>
                     </div>
                 </div>
@@ -479,8 +407,8 @@
                     <div onclick="showScreen('vocab')" role="button" tabindex="0" class="bg-white p-3.5 sm:p-5 rounded-2xl border border-slate-200 pixar-card cursor-pointer flex flex-col justify-between">
                         <div class="flex flex-col items-center">
                             <div class="h-14 w-full rounded-xl bg-sky-50 text-sky-700 flex items-center justify-center gap-2 font-bold text-2xl mb-3">📖</div>
-                            <h4 class="font-bold text-slate-800 text-[15px] sm:text-lg leading-snug">Учим слова · Үгсийн сан</h4>
-                            <p class="text-slate-500 text-sm mt-1">Үг хайх, шүүх, цээжлэх</p>
+                            <h4 class="text-center font-bold text-slate-800 text-[15px] sm:text-lg leading-snug">Учим слова · Үгсийн сан</h4>
+                            <p class="text-center text-slate-500 text-sm mt-1">Үг хайх, шүүх, цээжлэх</p>
                         </div>
                         <div class="mt-4 pt-3 border-t border-slate-100 flex flex-wrap justify-center items-center gap-x-4 gap-y-0.5 text-[13px] sm:text-sm font-bold text-indigo-600">
                             <span id="home-vocab-count-label">Нийт үг</span>
@@ -508,8 +436,8 @@
                                 <path d="M110 42 A24 24 0 0 1 124 31" fill="none" stroke="#ffffff" stroke-width="4" stroke-linecap="round" opacity="0.8"/>
                             </svg>
 </div>
-                            <h4 class="font-bold text-slate-800 text-[15px] sm:text-lg leading-snug">Работа с картинкой</h4>
-                            <p class="text-slate-500 text-sm mt-1">Сонгох</p>
+                            <h4 class="text-center font-bold text-slate-800 text-[15px] sm:text-lg leading-snug">Работа с картинкой</h4>
+                            <p class="text-center text-slate-500 text-sm mt-1">Сонгох</p>
                         </div>
                         <div class="mt-4 pt-3 border-t border-slate-100 flex flex-wrap justify-center items-center gap-x-4 gap-y-0.5 text-[13px] sm:text-sm font-bold text-indigo-600">
                             <span>20 тестов</span>
@@ -519,8 +447,8 @@
                     <div onclick="startErrorCorrectionMode()" role="button" tabindex="0" class="col-span-2 lg:col-span-1 bg-white p-3.5 sm:p-5 rounded-2xl border border-slate-200 pixar-card cursor-pointer flex flex-col justify-between">
                         <div class="flex flex-col items-center">
                             <div class="h-14 w-full rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center gap-2 font-bold text-2xl mb-3">🛠️</div>
-                            <h4 class="font-bold text-slate-800 text-[15px] sm:text-lg leading-snug">Работа над ошибками</h4>
-                            <p class="text-slate-500 text-sm mt-1">Алдаж байсан үгсээр дасгал ажиллах</p>
+                            <h4 class="text-center font-bold text-slate-800 text-[15px] sm:text-lg leading-snug">Работа над ошибками</h4>
+                            <p class="text-center text-slate-500 text-sm mt-1">Алдаж байсан үгсээр дасгал ажиллах</p>
                         </div>
                         <div class="mt-4 pt-3 border-t border-slate-100 flex flex-wrap justify-center items-center gap-x-4 gap-y-0.5 text-[13px] sm:text-sm font-bold text-indigo-600">
                             <span id="home-error-count-label">Алдаатай үг: 0</span>
@@ -529,6 +457,119 @@
                     </div>
                 </div>
             </section>
+        </div>
+
+        <!-- ОЛИМПИАДА: орчуулга, хэл зүйн дасгалууд -->
+        <div id="screen-translate" class="hidden space-y-6">
+            <div class="flex justify-between items-center gap-3">
+                <div class="min-w-0">
+                    <h2 class="text-2xl sm:text-3xl font-extrabold text-slate-900 font-comfortaa">Орчуулга</h2>
+                    <p class="text-sm text-slate-500 mt-1">Дасгалаа сонгоно уу</p>
+                </div>
+                <button onclick="showScreen('home')" class="shrink-0 whitespace-nowrap bg-white border border-slate-200 text-slate-600 px-4 py-2 rounded-xl text-sm font-bold hover:bg-slate-50 transition">&larr; Буцах</button>
+            </div>
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+                <div onclick="startQuiz(1)" role="button" tabindex="0" class="bg-white p-3.5 sm:p-5 rounded-2xl border border-slate-200 pixar-card cursor-pointer flex flex-col justify-between">
+                    <div class="flex flex-col items-center">
+                        <div class="h-14 w-full rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center gap-2 font-bold text-2xl mb-3"><img src="https://flagcdn.com/w80/ru.png" alt="Россия" class="h-7 w-auto rounded shadow-sm border border-slate-200"><span>→</span><img src="https://flagcdn.com/w80/mn.png" alt="Монгол" class="h-7 w-auto rounded shadow-sm border border-slate-200"></div>
+                        <h4 class="text-center font-bold text-slate-800 text-[15px] sm:text-lg leading-snug">Перевести с русского на монгольский язык</h4>
+                        <p class="text-center text-slate-500 text-sm mt-1">Сонгох</p>
+                    </div>
+                    <div class="mt-4 pt-3 border-t border-slate-100 flex flex-wrap justify-center items-center gap-x-4 gap-y-0.5 text-[13px] sm:text-sm font-bold text-indigo-600">
+                        <span>20 тестов</span>
+                        <span>Старт &rarr;</span>
+                    </div>
+                </div>
+                <div onclick="startQuiz(2)" role="button" tabindex="0" class="bg-white p-3.5 sm:p-5 rounded-2xl border border-slate-200 pixar-card cursor-pointer flex flex-col justify-between">
+                    <div class="flex flex-col items-center">
+                        <div class="h-14 w-full rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center gap-2 font-bold text-2xl mb-3"><img src="https://flagcdn.com/w80/mn.png" alt="Монгол" class="h-7 w-auto rounded shadow-sm border border-slate-200"><span>→</span><img src="https://flagcdn.com/w80/ru.png" alt="Россия" class="h-7 w-auto rounded shadow-sm border border-slate-200"></div>
+                        <h4 class="text-center font-bold text-slate-800 text-[15px] sm:text-lg leading-snug">Перевести с монгольского на русский язык</h4>
+                        <p class="text-center text-slate-500 text-sm mt-1">Сонгох</p>
+                    </div>
+                    <div class="mt-4 pt-3 border-t border-slate-100 flex flex-wrap justify-center items-center gap-x-4 gap-y-0.5 text-[13px] sm:text-sm font-bold text-indigo-600">
+                        <span>20 тестов</span>
+                        <span>Старт &rarr;</span>
+                    </div>
+                </div>
+                <div onclick="startQuiz(3)" role="button" tabindex="0" class="bg-white p-3.5 sm:p-5 rounded-2xl border border-slate-200 pixar-card cursor-pointer flex flex-col justify-between">
+                    <div class="flex flex-col items-center">
+                        <div class="h-14 w-full rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center gap-2 font-bold text-2xl mb-3"><span>✍️</span><img src="https://flagcdn.com/w80/mn.png" alt="Монгол" class="h-7 w-auto rounded shadow-sm border border-slate-200"></div>
+                        <h4 class="text-center font-bold text-slate-800 text-[15px] sm:text-lg leading-snug">Перевод на монгольский язык</h4>
+                        <p class="text-center text-slate-500 text-sm mt-1">Бичих</p>
+                    </div>
+                    <div class="mt-4 pt-3 border-t border-slate-100 flex flex-wrap justify-center items-center gap-x-4 gap-y-0.5 text-[13px] sm:text-sm font-bold text-indigo-600">
+                        <span>20 тестов</span>
+                        <span>Старт &rarr;</span>
+                    </div>
+                </div>
+                <div onclick="startQuiz(4)" role="button" tabindex="0" class="bg-white p-3.5 sm:p-5 rounded-2xl border border-slate-200 pixar-card cursor-pointer flex flex-col justify-between">
+                    <div class="flex flex-col items-center">
+                        <div class="h-14 w-full rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center gap-2 font-bold text-2xl mb-3"><span>✍️</span><img src="https://flagcdn.com/w80/ru.png" alt="Россия" class="h-7 w-auto rounded shadow-sm border border-slate-200"></div>
+                        <h4 class="text-center font-bold text-slate-800 text-[15px] sm:text-lg leading-snug">Перевод на русский язык</h4>
+                        <p class="text-center text-slate-500 text-sm mt-1">Бичих</p>
+                    </div>
+                    <div class="mt-4 pt-3 border-t border-slate-100 flex flex-wrap justify-center items-center gap-x-4 gap-y-0.5 text-[13px] sm:text-sm font-bold text-indigo-600">
+                        <span>20 тестов</span>
+                        <span>Старт &rarr;</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="screen-grammar" class="hidden space-y-6">
+            <div class="flex justify-between items-center gap-3">
+                <div class="min-w-0">
+                    <h2 class="text-2xl sm:text-3xl font-extrabold text-slate-900 font-comfortaa">Хэл зүй</h2>
+                    <p class="text-sm text-slate-500 mt-1">Сэдвээ сонгоно уу</p>
+                </div>
+                <button onclick="showScreen('home')" class="shrink-0 whitespace-nowrap bg-white border border-slate-200 text-slate-600 px-4 py-2 rounded-xl text-sm font-bold hover:bg-slate-50 transition">&larr; Буцах</button>
+            </div>
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+                <div onclick="startQuiz(6)" role="button" tabindex="0" class="bg-white p-3.5 sm:p-5 rounded-2xl border border-slate-200 pixar-card cursor-pointer flex flex-col justify-between">
+                    <div class="flex flex-col items-center">
+                        <div class="h-14 w-full rounded-xl bg-violet-50 text-violet-700 flex items-center justify-center gap-2 font-bold text-2xl mb-3">👫</div>
+                        <h4 class="text-center font-bold text-slate-800 text-[15px] sm:text-lg leading-snug">Род существительных</h4>
+                        <p class="text-center text-slate-500 text-sm mt-1">Сонгох</p>
+                    </div>
+                    <div class="mt-4 pt-3 border-t border-slate-100 flex flex-wrap justify-center items-center gap-x-4 gap-y-0.5 text-[13px] sm:text-sm font-bold text-indigo-600">
+                        <span>20 тестов</span>
+                        <span>Старт &rarr;</span>
+                    </div>
+                </div>
+                <div onclick="startQuiz(78)" role="button" tabindex="0" class="bg-white p-3.5 sm:p-5 rounded-2xl border border-slate-200 pixar-card cursor-pointer flex flex-col justify-between">
+                    <div class="flex flex-col items-center">
+                        <div class="h-14 w-full rounded-xl bg-violet-50 text-violet-700 flex items-center justify-center gap-2 font-bold text-2xl mb-3">🎨</div>
+                        <h4 class="text-center font-bold text-slate-800 text-[15px] sm:text-lg leading-snug">Прилагательные</h4>
+                        <p class="text-center text-slate-500 text-sm mt-1">Сонгох · бичих</p>
+                    </div>
+                    <div class="mt-4 pt-3 border-t border-slate-100 flex flex-wrap justify-center items-center gap-x-4 gap-y-0.5 text-[13px] sm:text-sm font-bold text-indigo-600">
+                        <span>20 тестов</span>
+                        <span>Старт &rarr;</span>
+                    </div>
+                </div>
+                <div onclick="showScreen('verbs')" role="button" tabindex="0" class="bg-white p-3.5 sm:p-5 rounded-2xl border border-slate-200 pixar-card cursor-pointer flex flex-col justify-between">
+                    <div class="flex flex-col items-center">
+                        <div class="h-14 w-full rounded-xl bg-violet-50 text-violet-700 flex items-center justify-center gap-2 font-bold text-2xl mb-3">🏃</div>
+                        <h4 class="text-center font-bold text-slate-800 text-[15px] sm:text-lg leading-snug">Глаголы</h4>
+                        <p class="text-center text-slate-500 text-sm mt-1">Выберите упражнение</p>
+                    </div>
+                    <div class="mt-4 pt-3 border-t border-slate-100 flex flex-wrap justify-center items-center gap-x-4 gap-y-0.5 text-[13px] sm:text-sm font-bold text-indigo-600">
+                        <span>5 упражнений</span>
+                        <span>Старт &rarr;</span>
+                    </div>
+                </div>
+                <div onclick="showScreen('padezhi')" role="button" tabindex="0" class="bg-white p-3.5 sm:p-5 rounded-2xl border border-slate-200 pixar-card cursor-pointer flex flex-col justify-between">
+                    <div class="flex flex-col items-center">
+                        <div class="h-14 w-full rounded-xl bg-violet-50 text-violet-700 flex items-center justify-center gap-2 font-bold text-2xl mb-3">🧩</div>
+                        <h4 class="text-center font-bold text-slate-800 text-[15px] sm:text-lg leading-snug">Падежи</h4>
+                        <p class="text-center text-slate-500 text-sm mt-1">Выберите упражнение</p>
+                    </div>
+                    <div class="mt-4 pt-3 border-t border-slate-100 flex flex-wrap justify-center items-center gap-x-4 gap-y-0.5 text-[13px] sm:text-sm font-bold text-indigo-600">
+                        <span>5 упражнений</span>
+                        <span>Старт &rarr;</span>
+                    </div>
+                </div>
+            </div>
         </div>
 
         <!-- LOGIN SCREEN -->
@@ -679,7 +720,7 @@
                 </div>
 
                 <div class="flex flex-col sm:flex-row gap-4 pt-2">
-                    <button onclick="showScreen('home')" class="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-3.5 rounded-xl transition text-base">Олимпиадын нүүр</button>
+                    <button onclick="showScreen(quizFrom)" class="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-3.5 rounded-xl transition text-base">&larr; Буцах</button>
                     <button onclick="retryCurrentQuiz()" class="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3.5 rounded-xl transition shadow-md shadow-indigo-200 text-base">Дахин давах 🔄</button>
                 </div>
             </div>
@@ -749,7 +790,7 @@
                     <h2 class="text-3xl font-extrabold text-slate-900 font-comfortaa">Глаголы</h2>
                     <p class="text-sm text-slate-500 mt-1">Бүлгээ сонгоод дасгалаа эхлүүл (нэг дасгал 20 хүртэл тест)</p>
                 </div>
-                <button onclick="showScreen('home')" class="shrink-0 whitespace-nowrap bg-white border border-slate-200 text-slate-600 px-4 py-2 rounded-xl text-sm font-bold hover:bg-slate-50 transition">&larr; Буцах</button>
+                <button onclick="showScreen('grammar')" class="shrink-0 whitespace-nowrap bg-white border border-slate-200 text-slate-600 px-4 py-2 rounded-xl text-sm font-bold hover:bg-slate-50 transition">&larr; Буцах</button>
             </div>
 
             <div id="verb-group-chips" class="flex sm:flex-wrap gap-2 overflow-x-auto pb-1 [&>*]:shrink-0"></div>
@@ -833,7 +874,7 @@
                     <h2 class="text-3xl font-extrabold text-slate-900 font-comfortaa">Падежи</h2>
                     <p class="text-sm text-slate-500 mt-1">Дасгалаа сонгоод эхлүүл (нэг дасгал 30 тест)</p>
                 </div>
-                <button onclick="showScreen('home')" class="shrink-0 whitespace-nowrap bg-white border border-slate-200 text-slate-600 px-4 py-2 rounded-xl text-sm font-bold hover:bg-slate-50 transition">&larr; Буцах</button>
+                <button onclick="showScreen('grammar')" class="shrink-0 whitespace-nowrap bg-white border border-slate-200 text-slate-600 px-4 py-2 rounded-xl text-sm font-bold hover:bg-slate-50 transition">&larr; Буцах</button>
             </div>
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -2359,6 +2400,7 @@
                 if (b.id && b.id === NAV_OF_SCREEN[screenId]) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
             });
         }
+        var quizFrom = 'home';   // дасгал эхлүүлсэн дэлгэц
         function showScreen(screenId) {
             if (typeof setNavMenu === "function") setNavMenu(false);
             if (studentPreview && ['teacher', 'exam-admin'].includes(screenId)) setStudentPreview(false);
@@ -2369,6 +2411,8 @@
             const target = document.getElementById(`screen-${screenId}`);
             if (target) target.classList.remove('hidden');
             markNav(screenId);
+            // Дасгалаас гарахад эхлүүлсэн хэсэг рүүгээ буцна
+            if (screenId === 'quiz' && !['quiz', 'result'].includes(curScreen)) quizFrom = ['translate', 'grammar', 'verbs', 'padezhi', 'case-learn', 'motion-learn'].includes(curScreen) ? curScreen : 'home';
             if (typeof curScreen !== 'undefined' && curScreen !== screenId) { curScreen = screenId; if (screenId !== 'quiz') pushPresence(); }
 
             if (screenId === 'teacher') renderTeacher();
@@ -4367,7 +4411,7 @@
         // appSec: апп нээлттэй, сурагч сүүлийн 3 минутад идэвхтэй байсан хугацаа (сек)
         // now: яг одоо хийж буй дасгал { k, label, i, n, t } · ping: сүүлийн дохио · hid: өөр цонх руу шилжсэн
         const IDLE_MS = 3 * 60000, PING_MS = 60000, ONLINE_MS = 150000;   // Firebase-ийн өдрийн үнэгүй хязгаарт (20 мянган бичилт) багтаана
-        const SCREEN_MN = { access: 'Бүртгэлийн хүсэлт', sections: 'Үндсэн хэсэг', lesson: 'Уроки русского языка', elective: 'Факультативный курс', home: 'Олимпиадын нүүр', stats: 'Миний статистик', verbs: 'Үйл үгийн цэс', padezhi: 'Падежийн цэс', 'case-learn': 'Падеж: Суръя', vocab: 'Учим слова үзэж байна',
+        const SCREEN_MN = { translate: 'Орчуулга', grammar: 'Хэл зүй', access: 'Бүртгэлийн хүсэлт', sections: 'Үндсэн хэсэг', lesson: 'Уроки русского языка', elective: 'Факультативный курс', home: 'Олимпиадын нүүр', stats: 'Миний статистик', verbs: 'Үйл үгийн цэс', padezhi: 'Падежийн цэс', 'case-learn': 'Падеж: Суръя', vocab: 'Учим слова үзэж байна',
             exams: 'Шалгалтын цэс', 'error-menu': 'Алдааны цэс', result: 'Дасгалын үр дүн харж байна', quiz: 'Дасгал', battle: 'Тулааны цэс', 'battle-play': 'Тулаан' };
         var curScreen = 'home', lastInput = Date.now(), lastTick = Date.now();   // var: showScreen эрт дуудагдахад алдаа гаргахгүй
         ['pointerdown', 'keydown', 'touchstart', 'scroll', 'mousemove'].forEach(ev => document.addEventListener(ev, () => { lastInput = Date.now(); }, { passive: true }));
@@ -5805,7 +5849,7 @@
                 if (examCtx.kind === 'main' && !confirm('Шалгалтаас гарвал шалгалт дуусах бөгөөд дахин өгөх боломжгүй. Гарах уу?')) return;
                 examView = examCtx.exam.id;
                 showScreen('exams');
-            } else showScreen('home');
+            } else showScreen(quizFrom);
         }
         document.getElementById('options-container').addEventListener('click', e => {
             const b = e.target.closest('button');
