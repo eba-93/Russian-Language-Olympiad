@@ -204,7 +204,7 @@
                 </div>
                 <div>
                     <h1 id="app-header-logo-text" class="font-bold font-comfortaa text-[15px] text-indigo-950 leading-tight" style="text-wrap:balance">ЭБА БАГШТАЙ ОРОС ХЭЛ</h1>
-                    <p class="text-[11px] text-slate-500 leading-tight xl:whitespace-nowrap">Орос хэлний хичээл</p>
+                    <p id="app-header-part" class="hidden text-[11px] text-slate-500 leading-tight xl:whitespace-nowrap"></p>
                 </div>
             </div>
 
@@ -2337,7 +2337,15 @@
             stats: 'nav-stats', 'error-menu': 'nav-error', battle: 'nav-battle', 'battle-play': 'nav-battle', 'battle-admin': 'nav-battle-admin' };
         // Олимпиадын цэс зөвхөн олимпиадын хэсэгт харагдана
         const PART_ROOTS = ['sections', 'lesson', 'elective'];
+        // Аппын нэрний доорх бичиг: аль хэсэгт байгааг харуулна (үндсэн дэлгэц, багшийн хяналтад хоосон)
+        function partTitle(screenId) {
+            if (screenId === 'login' || screenId === 'sections' || !isStudentView()) return '';
+            return { lesson: 'Орос хэлний хичээл', elective: 'Факультативный курс' }[screenId] || 'Олимпиада по русскому языку';
+        }
         function markNav(screenId) {
+            const part = document.getElementById('app-header-part'), title = partTitle(screenId);
+            part.textContent = title;
+            part.classList.toggle('hidden', !title);
             document.getElementById('app-header').classList.toggle('part-root', PART_ROOTS.includes(screenId));
             document.querySelectorAll('#nav-menu > button').forEach(b => {
                 if (b.id && b.id === NAV_OF_SCREEN[screenId]) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
