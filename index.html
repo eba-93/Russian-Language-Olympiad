@@ -375,7 +375,7 @@
             <!-- Дасгалын картууд: сэдвээр бүлэглэсэн -->
             <section class="space-y-3">
                 <h3 class="text-lg sm:text-xl font-extrabold text-slate-800">Дасгал</h3>
-                <div class="grid grid-cols-2 gap-3 sm:gap-4">
+                <div class="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
                     <div onclick="showScreen('translate')" role="button" tabindex="0" class="bg-white p-3.5 sm:p-6 rounded-2xl border border-slate-200 pixar-card cursor-pointer flex flex-col justify-between">
                         <div class="flex flex-col items-center">
                             <div class="h-16 sm:h-24 w-full rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center gap-2 sm:gap-3 text-2xl sm:text-4xl font-bold mb-3"><img src="https://flagcdn.com/w80/ru.png" alt="Россия" class="h-6 sm:h-12 w-auto rounded shadow-sm border border-slate-200"><span>⇄</span><img src="https://flagcdn.com/w80/mn.png" alt="Монгол" class="h-6 sm:h-12 w-auto rounded shadow-sm border border-slate-200"></div>
@@ -390,11 +390,22 @@
                     <div onclick="showScreen('grammar')" role="button" tabindex="0" class="bg-white p-3.5 sm:p-6 rounded-2xl border border-slate-200 pixar-card cursor-pointer flex flex-col justify-between">
                         <div class="flex flex-col items-center">
                             <div class="h-16 sm:h-24 w-full rounded-xl bg-violet-50 text-violet-700 flex items-center justify-center text-3xl sm:text-5xl mb-3">🧩</div>
-                            <h4 class="text-center font-extrabold text-slate-800 text-lg sm:text-2xl leading-snug">Хэл зүй</h4>
+                            <h4 class="text-center font-extrabold text-slate-800 text-lg sm:text-2xl leading-snug">Дүрэм</h4>
                             <p class="text-center text-slate-500 text-sm mt-1">Нэр үгийн хүйс, тэмдэг нэр, үйл үг, тийн ялгал</p>
                         </div>
                         <div class="mt-4 pt-3 border-t border-slate-100 flex flex-wrap justify-center items-center gap-x-4 gap-y-0.5 text-[13px] sm:text-sm font-bold text-indigo-600">
                             <span>4 сэдэв</span>
+                            <span>Нээх &rarr;</span>
+                        </div>
+                    </div>
+                    <div onclick="showScreen('sample')" role="button" tabindex="0" class="col-span-2 lg:col-span-1 bg-white p-3.5 sm:p-6 rounded-2xl border border-slate-200 pixar-card cursor-pointer flex flex-col justify-between">
+                        <div class="flex flex-col items-center">
+                            <div class="h-16 sm:h-24 w-full rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center text-3xl sm:text-5xl mb-3">🏆</div>
+                            <h4 class="text-center font-extrabold text-slate-800 text-lg sm:text-2xl leading-snug">Олимпиадын жишиг</h4>
+                            <p class="text-center text-slate-500 text-sm mt-1">Өмнөх олимпиадын жишиг даалгавар</p>
+                        </div>
+                        <div class="mt-4 pt-3 border-t border-slate-100 flex flex-wrap justify-center items-center gap-x-4 gap-y-0.5 text-[13px] sm:text-sm font-bold text-indigo-600">
+                            <span>Удахгүй</span>
                             <span>Нээх &rarr;</span>
                         </div>
                     </div>
@@ -459,7 +470,7 @@
             </section>
         </div>
 
-        <!-- ОЛИМПИАДА: орчуулга, хэл зүйн дасгалууд -->
+        <!-- ОЛИМПИАДА: орчуулга, дүрэм, олимпиадын жишиг -->
         <div id="screen-translate" class="hidden space-y-6">
             <div class="flex justify-between items-center gap-3">
                 <div class="min-w-0">
@@ -519,7 +530,7 @@
         <div id="screen-grammar" class="hidden space-y-6">
             <div class="flex justify-between items-center gap-3">
                 <div class="min-w-0">
-                    <h2 class="text-2xl sm:text-3xl font-extrabold text-slate-900 font-comfortaa">Хэл зүй</h2>
+                    <h2 class="text-2xl sm:text-3xl font-extrabold text-slate-900 font-comfortaa">Дүрэм</h2>
                     <p class="text-sm text-slate-500 mt-1">Сэдвээ сонгоно уу</p>
                 </div>
                 <button onclick="showScreen('home')" class="shrink-0 whitespace-nowrap bg-white border border-slate-200 text-slate-600 px-4 py-2 rounded-xl text-sm font-bold hover:bg-slate-50 transition">&larr; Буцах</button>
@@ -569,6 +580,21 @@
                         <span>Старт &rarr;</span>
                     </div>
                 </div>
+            </div>
+        </div>
+
+        <!-- Агуулга хараахан ороогүй -->
+        <div id="screen-sample" class="hidden space-y-6">
+            <div class="flex justify-between items-center gap-3">
+                <div class="min-w-0">
+                    <h2 class="text-2xl sm:text-3xl font-extrabold text-slate-900 font-comfortaa">Олимпиадын жишиг</h2>
+                    <p class="text-sm text-slate-500 mt-1">Өмнөх олимпиадын жишиг даалгавар</p>
+                </div>
+                <button onclick="showScreen('home')" class="shrink-0 whitespace-nowrap bg-white border border-slate-200 text-slate-600 px-4 py-2 rounded-xl text-sm font-bold hover:bg-slate-50 transition">&larr; Буцах</button>
+            </div>
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-10 text-center">
+                <div class="text-5xl">🏆</div>
+                <p class="mt-4 font-bold text-slate-700">Жишиг даалгавар хараахан ороогүй байна</p>
             </div>
         </div>
 
@@ -2412,7 +2438,7 @@
             if (target) target.classList.remove('hidden');
             markNav(screenId);
             // Дасгалаас гарахад эхлүүлсэн хэсэг рүүгээ буцна
-            if (screenId === 'quiz' && !['quiz', 'result'].includes(curScreen)) quizFrom = ['translate', 'grammar', 'verbs', 'padezhi', 'case-learn', 'motion-learn'].includes(curScreen) ? curScreen : 'home';
+            if (screenId === 'quiz' && !['quiz', 'result'].includes(curScreen)) quizFrom = ['translate', 'grammar', 'sample', 'verbs', 'padezhi', 'case-learn', 'motion-learn'].includes(curScreen) ? curScreen : 'home';
             if (typeof curScreen !== 'undefined' && curScreen !== screenId) { curScreen = screenId; if (screenId !== 'quiz') pushPresence(); }
 
             if (screenId === 'teacher') renderTeacher();
@@ -4411,7 +4437,7 @@
         // appSec: апп нээлттэй, сурагч сүүлийн 3 минутад идэвхтэй байсан хугацаа (сек)
         // now: яг одоо хийж буй дасгал { k, label, i, n, t } · ping: сүүлийн дохио · hid: өөр цонх руу шилжсэн
         const IDLE_MS = 3 * 60000, PING_MS = 60000, ONLINE_MS = 150000;   // Firebase-ийн өдрийн үнэгүй хязгаарт (20 мянган бичилт) багтаана
-        const SCREEN_MN = { translate: 'Орчуулга', grammar: 'Хэл зүй', access: 'Бүртгэлийн хүсэлт', sections: 'Үндсэн хэсэг', lesson: 'Уроки русского языка', elective: 'Факультативный курс', home: 'Олимпиадын нүүр', stats: 'Миний статистик', verbs: 'Үйл үгийн цэс', padezhi: 'Падежийн цэс', 'case-learn': 'Падеж: Суръя', vocab: 'Учим слова үзэж байна',
+        const SCREEN_MN = { translate: 'Орчуулга', grammar: 'Дүрэм', sample: 'Олимпиадын жишиг', access: 'Бүртгэлийн хүсэлт', sections: 'Үндсэн хэсэг', lesson: 'Уроки русского языка', elective: 'Факультативный курс', home: 'Олимпиадын нүүр', stats: 'Миний статистик', verbs: 'Үйл үгийн цэс', padezhi: 'Падежийн цэс', 'case-learn': 'Падеж: Суръя', vocab: 'Учим слова үзэж байна',
             exams: 'Шалгалтын цэс', 'error-menu': 'Алдааны цэс', result: 'Дасгалын үр дүн харж байна', quiz: 'Дасгал', battle: 'Тулааны цэс', 'battle-play': 'Тулаан' };
         var curScreen = 'home', lastInput = Date.now(), lastTick = Date.now();   // var: showScreen эрт дуудагдахад алдаа гаргахгүй
         ['pointerdown', 'keydown', 'touchstart', 'scroll', 'mousemove'].forEach(ev => document.addEventListener(ev, () => { lastInput = Date.now(); }, { passive: true }));
