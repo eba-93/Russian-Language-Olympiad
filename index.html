@@ -5189,20 +5189,20 @@
             const box = 'bg-white rounded-2xl border border-slate-200 shadow-sm';
             if (!LS.grade) {
                 root.innerHTML = head('Урок русского языка', 'Ангиа сонгоно уу', back('Үндсэн хэсэг', "showScreen('sections')")) +
-                    `<div class="grid grid-cols-1 sm:grid-cols-3 gap-4">${Object.keys(LESSONS).map(g => `<div onclick="lessonGrade(${g})" role="button" tabindex="0" class="bg-white p-5 sm:p-7 rounded-3xl border border-slate-200 pixar-card cursor-pointer flex sm:flex-col items-center gap-4 sm:text-center">
-                        <div class="w-16 h-16 sm:w-24 sm:h-24 shrink-0 rounded-2xl sm:rounded-3xl bg-indigo-100 text-indigo-700 flex items-center justify-center text-3xl sm:text-5xl font-extrabold">${g}</div>
-                        <div class="flex-1"><h3 class="font-extrabold text-slate-800 text-lg sm:text-xl">${g}-р анги</h3><p class="text-slate-500 text-sm mt-1">${LESSONS[g].length ? LESSONS[g].length + ' хичээл' : 'Хичээл ороогүй байна'}</p></div>
-                        <span class="text-indigo-600 font-bold text-sm">&rarr;</span></div>`).join('')}</div>`;
+                    `<div class="grid grid-cols-1 sm:grid-cols-3 gap-4">${Object.keys(LESSONS).map(g => `<div onclick="lessonGrade(${g})" role="button" tabindex="0" class="bg-white p-3 sm:p-5 rounded-3xl border border-slate-200 pixar-card cursor-pointer flex sm:flex-col items-center gap-4 sm:text-center">
+                        <img src="images/class-${g}.jpg" alt="Русский язык, ${g} класс: сурах бичгийн хавтас" class="w-24 sm:w-full sm:max-w-[15rem] shrink-0 aspect-[7/10] object-cover rounded-xl shadow-md border border-slate-100">
+                        <div class="flex-1"><h3 class="font-extrabold text-slate-800 text-xl sm:text-2xl">${g} класс</h3><p class="text-slate-500 text-sm mt-1">${LESSONS[g].length ? LESSONS[g].length + ' хичээл' : 'Хичээл ороогүй байна'}</p></div>
+                        <span class="text-indigo-600 font-bold text-sm pr-2 sm:pr-0"><span class="hidden sm:inline">Нээх </span>&rarr;</span></div>`).join('')}</div>`;
                 return;
             }
             if (!l) {
                 const list = LESSONS[LS.grade];
-                root.innerHTML = head(LS.grade + '-р анги', 'Урок русского языка', back('Ангиуд', 'openLessonRoot()')) + (list.length
+                root.innerHTML = head(LS.grade + ' класс', 'Урок русского языка', back('Классы', 'openLessonRoot()')) + (list.length
                     ? `<div class="space-y-3">${list.map((x, i) => { const b = lessonBest(x.id); return `<div onclick="lessonOpen('${x.id}')" role="button" tabindex="0" class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 pixar-card cursor-pointer flex items-center gap-4">
                         <div class="w-12 h-12 shrink-0 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center text-xl font-extrabold">${i + 1}</div>
                         <div class="min-w-0 flex-1"><h3 class="font-extrabold text-slate-800 text-lg leading-snug">${e(x.title)}</h3><p class="text-slate-500 text-sm">${e(x.mn)}</p></div>
                         ${b ? `<span class="shrink-0 rounded-full px-3 py-1 text-sm font-extrabold ${b.best >= 80 ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}">${b.best}%</span>` : ''}<span class="text-indigo-600 font-bold">&rarr;</span></div>`; }).join('')}</div>`
-                    : `<div class="${box} p-10 text-center"><div class="text-5xl">📘</div><p class="mt-4 font-bold text-slate-700">${LS.grade}-р ангийн хичээл хараахан ороогүй байна</p></div>`);
+                    : `<div class="${box} p-10 text-center"><div class="text-5xl">📘</div><p class="mt-4 font-bold text-slate-700">${LS.grade} класс: хичээл хараахан ороогүй байна</p></div>`);
                 return;
             }
             const mn = (t, c) => LS.mn && t ? `<div class="${c || 'text-slate-500 text-sm mt-0.5'}">${e(t)}</div>` : '';
@@ -5224,7 +5224,7 @@
                         : `<form onsubmit="event.preventDefault(); lessonAnswer()" class="max-w-md mx-auto space-y-3"><input id="lesson-input" ${d ? 'disabled' : ''} value="${d ? e(d.val) : ''}" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Хариултаа бичнэ үү" class="w-full px-5 py-4 rounded-2xl border-2 text-center text-xl font-bold outline-none ${d ? (d.ok ? 'border-emerald-500 bg-emerald-50' : 'border-rose-500 bg-rose-50') : 'border-slate-200 focus:border-indigo-500'}">${d ? '' : '<button class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3.5 rounded-2xl">Шалгах</button>'}</form>`}
                     ${d ? `<div class="font-bold ${d.ok ? 'text-emerald-600' : 'text-rose-600'}">${d.ok ? '✓ Зөв!' : 'Зөв хариулт: ' + e(d.right)}</div><button id="lesson-next" onclick="lessonNext()" class="bg-slate-900 text-white font-bold px-8 py-3 rounded-xl">Дараах &rarr;</button>` : ''}</div>`;
             }
-            root.innerHTML = head(l.title, l.mn, back(LS.grade + '-р анги', `lessonGrade(${LS.grade})`)) +
+            root.innerHTML = head(l.title, l.mn, back(LS.grade + ' класс', `lessonGrade(${LS.grade})`)) +
                 `<div class="grid grid-cols-2 sm:flex gap-2">${lessonTabsOf(l).map(t => `<button onclick="lessonTab('${t[0]}')" aria-pressed="${LS.tab === t[0]}" class="px-4 py-2.5 rounded-xl border text-sm font-bold ${LS.tab === t[0] ? 'bg-indigo-600 border-indigo-600 text-white' : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'}">${t[1]} ${t[2]}</button>`).join('')}
                 ${LS.tab === 'tasks' ? '' : `<button onclick="lessonToggleMn()" class="col-span-2 sm:ml-auto px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-sm font-bold text-slate-600">${LS.mn ? 'Орчуулга нуух' : 'Орчуулга харуулах'}</button>`}</div><div class="space-y-4">${body}</div>`;
             const inp = document.getElementById('lesson-input'); if (inp && !LS.done) inp.focus();
