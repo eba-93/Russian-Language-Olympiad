@@ -300,8 +300,9 @@
                 <div onclick="showScreen('lesson')" role="button" tabindex="0" class="bg-white p-5 sm:p-7 rounded-3xl border border-slate-200 pixar-card cursor-pointer flex sm:flex-col items-center gap-4 sm:gap-5 sm:text-center">
                     <div class="w-16 h-16 sm:w-24 sm:h-24 shrink-0 rounded-2xl sm:rounded-3xl bg-sky-100 flex items-center justify-center text-3xl sm:text-5xl">📘</div>
                     <div class="min-w-0 flex-1">
-                        <h3 class="font-extrabold text-slate-800 text-lg sm:text-xl leading-snug">Урок русского языка</h3>
+                        <h3 class="font-extrabold text-slate-800 text-lg sm:text-xl leading-snug">Уроки русского языка</h3>
                         <p class="text-slate-500 text-sm mt-1">Орос хэлний хичээл</p>
+                        <p class="text-slate-400 text-xs font-bold mt-1.5">Google хаягаар нэвтэрнэ</p>
                     </div>
                     <span class="shrink-0 text-indigo-600 font-bold text-sm"><span class="hidden sm:inline">Нээх </span>&rarr;</span>
                 </div>
@@ -310,6 +311,7 @@
                     <div class="min-w-0 flex-1">
                         <h3 class="font-extrabold text-slate-800 text-lg sm:text-xl leading-snug">Олимпиада по русскому языку</h3>
                         <p class="text-slate-500 text-sm mt-1">Дасгал, шалгалт, үгсийн сан</p>
+                        <p class="text-slate-400 text-xs font-bold mt-1.5">🔒 Бүртгүүлсэн сурагч</p>
                         <p id="section-olympiad-alert" class="hidden mt-2 inline-block bg-rose-50 text-rose-700 border border-rose-200 rounded-full px-3 py-1 text-xs font-extrabold">🔔 Хийх зүйл байна</p>
                     </div>
                     <span class="shrink-0 text-indigo-600 font-bold text-sm"><span class="hidden sm:inline">Нээх </span>&rarr;</span>
@@ -319,13 +321,18 @@
                     <div class="min-w-0 flex-1">
                         <h3 class="font-extrabold text-slate-800 text-lg sm:text-xl leading-snug">Факультативный курс</h3>
                         <p class="text-slate-500 text-sm mt-1">Сонгон судлах хичээл</p>
+                        <p class="text-slate-400 text-xs font-bold mt-1.5">🔒 Бүртгүүлсэн сурагч</p>
                     </div>
                     <span class="shrink-0 text-indigo-600 font-bold text-sm"><span class="hidden sm:inline">Нээх </span>&rarr;</span>
                 </div>
             </div>
+            <div id="sections-login" class="hidden text-center"><button onclick="showScreen('login')" class="bg-white border border-slate-200 text-slate-600 px-5 py-2.5 rounded-xl text-sm font-bold hover:bg-slate-50 transition">Багш, бүртгэлтэй сурагч нэвтрэх</button></div>
         </div>
 
-        <!-- УРОК РУССКОГО ЯЗЫКА (renderLesson зурна) ба ФАКУЛЬТАТИВНЫЙ КУРС -->
+        <!-- Бүртгэлийн хүсэлт илгээх дэлгэц (renderAccess зурна) -->
+        <div id="screen-access" class="hidden max-w-lg mx-auto"><div id="access-root"></div></div>
+
+        <!-- УРОКИ РУССКОГО ЯЗЫКА (renderLesson зурна) ба ФАКУЛЬТАТИВНЫЙ КУРС -->
         <div id="screen-lesson" class="hidden"><div id="lesson-root" class="space-y-6"></div></div>
 
         <div id="screen-elective" class="hidden space-y-6">
@@ -527,9 +534,15 @@
                 <div class="text-center space-y-2">
                     <img src="images/logo-sb1.png" alt="Сэлэнгэ аймаг, Сүхбаатар сум, Ерөнхий боловсролын 1-р сургууль" width="480" height="480" class="w-32 h-32 mx-auto mb-3">
                     <h2 class="text-2xl font-extrabold text-slate-900 font-comfortaa" style="text-wrap:balance">ЭБА БАГШТАЙ ОРОС ХЭЛ</h2>
-                    <p class="text-xs text-slate-400 -mt-1">Орос хэлний хичээл</p>
-                    <p class="text-sm text-slate-500">Нэвтрэх нэр (мэйл) болон нууц кодоо оруулна уу.</p>
+                    <p id="login-part" class="font-bold text-indigo-700"></p>
+                    <p id="login-hint" class="text-sm text-slate-500"></p>
                 </div>
+                <button id="login-google" type="button" onclick="doGoogleLogin()" class="w-full flex items-center justify-center gap-3 bg-white border-2 border-slate-200 hover:bg-slate-50 text-slate-700 font-bold py-3.5 rounded-2xl transition">
+                    <svg class="w-5 h-5" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>
+                    Google хаягаар нэвтрэх
+                </button>
+                <div id="login-error" class="hidden text-sm font-bold text-rose-700 bg-rose-50 border border-rose-200 rounded-xl p-3"></div>
+                <div id="login-or" class="flex items-center gap-3 text-xs font-bold text-slate-400"><span class="flex-1 h-px bg-slate-200"></span>эсвэл нууц кодоор<span class="flex-1 h-px bg-slate-200"></span></div>
                 <form id="login-form" class="space-y-4" onsubmit="event.preventDefault(); doLogin();">
                     <div>
                         <label class="block text-xs font-bold text-slate-400 uppercase mb-1.5" for="login-email">Нэвтрэх нэр (мэйл хаяг)</label>
@@ -541,9 +554,9 @@
                         <input id="login-pass" type="password" autocomplete="current-password" placeholder="••••••••••"
                                class="w-full px-5 py-3.5 rounded-2xl border-2 border-slate-200 focus:border-indigo-600 focus:ring-4 focus:ring-indigo-100 font-semibold outline-none transition">
                     </div>
-                    <div id="login-error" class="hidden text-sm font-bold text-rose-700 bg-rose-50 border border-rose-200 rounded-xl p-3"></div>
                     <button type="submit" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3.5 rounded-2xl shadow-lg shadow-indigo-200 btn-bounce transition">Нэвтрэх 🚀</button>
                 </form>
+                <button type="button" onclick="showScreen('sections')" class="w-full text-sm font-bold text-slate-500 hover:text-slate-800">&larr; Үндсэн хэсэг</button>
             </div>
         </div>
 
@@ -557,6 +570,7 @@
                 <button onclick="enterStudentPreview()" class="ml-auto bg-indigo-600 hover:bg-indigo-700 text-white px-5 py-2.5 rounded-xl text-sm font-bold shadow transition">👀 Сурагчаар харах</button>
                 <button onclick="renderTeacher()" class="bg-white border border-slate-200 text-slate-600 px-5 py-2.5 rounded-xl text-sm font-bold hover:bg-slate-50 transition">🔄 Шинэчлэх</button>
             </div>
+            <div id="access-admin" class="space-y-4"></div>
             <div id="teacher-root" class="space-y-6"></div>
         </div>
 
@@ -2336,10 +2350,11 @@
         const NAV_OF_SCREEN = { teacher: 'nav-teacher', exams: 'nav-exam', 'exam-admin': 'nav-exam', vocab: 'nav-vocab', padezhi: 'nav-padezhi', 'case-learn': 'nav-padezhi',
             stats: 'nav-stats', 'error-menu': 'nav-error', battle: 'nav-battle', 'battle-play': 'nav-battle', 'battle-admin': 'nav-battle-admin' };
         // Олимпиадын цэс зөвхөн олимпиадын хэсэгт харагдана
-        const PART_ROOTS = ['sections', 'lesson', 'elective'];
+        const PART_ROOTS = ['sections', 'lesson', 'elective', 'access', 'login'];
         // Аппын нэрний доорх бичиг: аль хэсэгт байгааг харуулна (үндсэн дэлгэц, багшийн хяналтад хоосон)
         function partTitle(screenId) {
             if (screenId === 'login' || screenId === 'sections' || !isStudentView()) return '';
+            if (screenId === 'access') return SECTIONS[accessFor].title;
             return { lesson: 'Орос хэлний хичээл', elective: 'Факультативный курс' }[screenId] || 'Олимпиада по русскому языку';
         }
         function markNav(screenId) {
@@ -2354,9 +2369,8 @@
         function showScreen(screenId) {
             if (typeof setNavMenu === "function") setNavMenu(false);
             if (studentPreview && ['teacher', 'exam-admin'].includes(screenId)) setStudentPreview(false);
-            if (!currentUser) screenId = 'login';
+            if (!currentUser || isStudentView()) screenId = gateScreen(screenId);
             else if (currentUser.role === 'teacher' && !studentPreview) screenId = ['vocab', 'exam-admin'].includes(screenId) ? screenId : 'teacher';
-            else if (['login', 'teacher', 'exam-admin'].includes(screenId)) screenId = 'sections';
             if (screenId !== 'quiz') { endSession(false); stopExamUI(); }
             document.querySelectorAll('main > div').forEach(div => div.classList.add('hidden'));
             const target = document.getElementById(`screen-${screenId}`);
@@ -2374,7 +2388,9 @@
             else if (screenId === 'exams') renderExamsScreen();
             else if (screenId === 'exam-admin') renderExamAdmin();
             else if (screenId === 'home') { renderHomeExamBanner(); renderHomeRank(); }
-            else if (screenId === 'sections') renderHomeExamBanner();
+            else if (screenId === 'sections') { renderHomeExamBanner(); document.getElementById('sections-login').classList.toggle('hidden', !!currentUser); }
+            else if (screenId === 'login') renderLogin();
+            else if (screenId === 'access') renderAccess();
             else if (screenId === 'lesson') openLessonRoot();
             window.scrollTo({ top: 0, behavior: 'smooth' });
         }
@@ -3748,6 +3764,7 @@
         const Backend = {
             mode: 'local',
             db: null,
+            auth: null,
             async init() {
                 if (!FIREBASE_CONFIG) return;
                 try {
@@ -3756,7 +3773,52 @@
                     firebase.initializeApp(FIREBASE_CONFIG);
                     this.db = firebase.firestore();
                     this.mode = 'cloud';
-                } catch (e) { console.warn('Firebase ачаалж чадсангүй, локал горимд шилжлээ', e); }
+                } catch (e) { console.warn('Firebase ачаалж чадсангүй, локал горимд шилжлээ', e); return; }
+                try {
+                    await loadScript('https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js');
+                    this.auth = firebase.auth();
+                    this.auth.languageCode = 'mn';
+                } catch (e) { console.warn('Google нэвтрэлт ачаалсангүй', e); }
+            },
+            // Өмнө нь Google-ээр нэвтэрсэн бол тэр хэрэглэгч (хамгийн ихдээ 4 сек хүлээнэ)
+            googleUser() {
+                if (!this.auth) return Promise.resolve(null);
+                return new Promise(res => {
+                    const t = setTimeout(() => res(null), 4000);
+                    const off = this.auth.onAuthStateChanged(u => { clearTimeout(t); setTimeout(() => off(), 0); res(u); }, () => { clearTimeout(t); res(null); });
+                });
+            },
+            // ===== Хэсгийн эрх =====
+            // students/config-access { olympiad:[{email,name,cls,t}], elective:[...], no:[{email,sec,t}] } — зөвхөн багш бичнэ
+            // students/access-<имэйл> { bType:'access', email, name, cls, req:{ olympiad:t, elective:t } } — сурагчийн илгээсэн хүсэлт
+            async getAccess() {
+                if (this.mode !== 'cloud') return null;
+                try { const d = await this.db.collection('students').doc('config-access').get(); return d.exists ? d.data() : {}; }
+                catch (e) { console.warn(e); return null; }
+            },
+            async editAccess(fn) {
+                if (this.mode !== 'cloud') return false;
+                const ref = this.db.collection('students').doc('config-access');
+                try {
+                    await this.db.runTransaction(async tx => {
+                        const d = await tx.get(ref), c = Object.assign({ olympiad: [], elective: [], no: [] }, d.exists ? d.data() : {});
+                        fn(c); tx.set(ref, c);
+                    });
+                    return true;
+                } catch (e) { console.warn(e); return false; }
+            },
+            async getRequest(email) {
+                if (this.mode !== 'cloud') return null;
+                try { const d = await this.db.collection('students').doc('access-' + email).get(); return d.exists ? d.data() : {}; }
+                catch (e) { console.warn(e); return null; }
+            },
+            async getRequests() {
+                if (this.mode !== 'cloud') return null;
+                try { const q = await this.db.collection('students').where('bType', '==', 'access').get(); const out = []; q.forEach(d => out.push(d.data())); return out; }
+                catch (e) { console.warn(e); return null; }
+            },
+            async sendRequest(email, name, cls, sec) {
+                return this.mode === 'cloud' && this.patch('access-' + email, { bType: 'access', email, name, cls, req: { [sec]: Date.now() } });
             },
             localGet(email) {
                 try { return JSON.parse(localStorage.getItem('ru_user_' + email)); } catch (e) { return null; }
@@ -3896,6 +3958,167 @@
             if (userData) return Backend.save(userData.email, userData);
         }
 
+        // =====================================================================
+        // ХЭСГИЙН ЭРХ: Уроки — Google хаяг; Олимпиада, Факультатив — багшийн зөвшөөрсөн сурагч
+        // =====================================================================
+        const SECTIONS = {
+            lesson: { title: 'Уроки русского языка', screen: 'lesson' },
+            olympiad: { title: 'Олимпиада по русскому языку', screen: 'home' },
+            elective: { title: 'Факультативный курс', screen: 'elective' }
+        };
+        let ACCESS = { olympiad: [], elective: [], no: [] };
+        let accessOk = false;       // эрхийн жагсаалтыг сервэрээс уншиж чадсан эсэх
+        let loginFor = null;        // нэвтэрсний дараа очих хэсэг
+        let accessFor = 'olympiad'; // хүсэлт илгээж буй хэсэг
+        const sectionOf = id => ['login', 'sections', 'access', 'teacher', 'exam-admin', 'battle-admin'].includes(id) ? null : (id === 'lesson' || id === 'elective') ? id : 'olympiad';
+        const loginTarget = () => loginFor ? SECTIONS[loginFor].screen : null;
+        function hasAccess(sec) {
+            if (!currentUser) return false;
+            if (currentUser.role === 'teacher') return true;
+            if (sec === 'lesson') return !!currentUser.google;
+            if (sec === 'olympiad') return ROSTER.some(r => r.email === currentUser.email);
+            return ACCESS[sec].some(x => x.email === currentUser.email);
+        }
+        // Нээх гэж буй дэлгэцийн оронд эрхгүй үед нэвтрэх эсвэл хүсэлт илгээх дэлгэцийг буцаана
+        function gateScreen(id) {
+            const sec = sectionOf(id);
+            if (!currentUser) {
+                if (!sec) { loginFor = null; return id === 'login' ? 'login' : 'sections'; }
+                loginFor = sec; return 'login';
+            }
+            if (!sec) return id === 'access' && !studentPreview ? id : 'sections';
+            if (hasAccess(sec)) return id;
+            if (sec === 'lesson') { loginFor = sec; return 'login'; }
+            accessFor = sec; return 'access';
+        }
+        // Багшийн зөвшөөрсөн олимпиадын сурагчдыг ROSTER-т нэмнэ (хяналт, шалгалт, тулаанд орно)
+        async function refreshAccess() {
+            const c = await Backend.getAccess();
+            accessOk = !!c;
+            if (!c) return false;
+            ACCESS = { olympiad: c.olympiad || [], elective: c.elective || [], no: c.no || [] };
+            for (let i = ROSTER.length - 1; i >= 0; i--) if (ROSTER[i].added) ROSTER.splice(i, 1);
+            ACCESS.olympiad.forEach(x => { if (!ROSTER.some(r => r.email === x.email)) ROSTER.push({ email: x.email, name: x.name, role: 'student', added: true }); });
+            return true;
+        }
+        const googleSession = g => ({ email: g.email.toLowerCase(), name: g.displayName || g.email, role: 'student', google: true });
+
+        function renderLogin() {
+            showLoginError('');
+            const only = loginFor === 'lesson';
+            document.getElementById('login-part').textContent = loginFor ? SECTIONS[loginFor].title : '';
+            document.getElementById('login-hint').textContent = only ? 'Энэ хэсэгт Google хаягаараа нэвтэрнэ.'
+                : loginFor ? 'Зөвхөн бүртгүүлсэн сурагч орно. Бүртгүүлээгүй бол Google хаягаараа нэвтэрч хүсэлт илгээнэ үү.'
+                : 'Google хаяг эсвэл нууц кодоороо нэвтэрнэ үү.';
+            document.getElementById('login-or').classList.toggle('hidden', only);
+            document.getElementById('login-form').classList.toggle('hidden', only);
+        }
+        async function doGoogleLogin() {
+            showLoginError('');
+            if (!Backend.auth) { showLoginError('Google нэвтрэлт ачаалсангүй. Интернэтээ шалгаад хуудсаа дахин ачаална уу.'); return; }
+            const btn = document.getElementById('login-google'), target = loginTarget();
+            btn.disabled = true;
+            try {
+                const p = new firebase.auth.GoogleAuthProvider();
+                p.setCustomParameters({ prompt: 'select_account' });
+                const g = (await Backend.auth.signInWithPopup(p)).user;
+                if (!g || !g.email) throw { code: 'no-email' };
+                if (currentUser) doLogout(true);
+                try { localStorage.removeItem('ru_session_email'); } catch (e) {}
+                await beginUserSession(googleSession(g), target);
+            } catch (e) {
+                console.warn(e);
+                const c = String(e && e.code);
+                if (/popup-closed|cancelled-popup/.test(c)) return;
+                showLoginError(/configuration-not-found|operation-not-allowed/.test(c) ? 'Google нэвтрэлт хараахан идэвхжээгүй байна. Багшдаа хэлнэ үү.'
+                    : /unauthorized-domain/.test(c) ? 'Энэ хаягаас Google-ээр нэвтрэх зөвшөөрөл тохируулаагүй байна. Багшдаа хэлнэ үү.'
+                    : /popup-blocked|not-supported/.test(c) ? 'Google-ийн цонх нээгдсэнгүй. Хуудсыг Chrome эсвэл Safari хөтчөөр нээгээд дахин оролдоно уу.'
+                    : 'Google-ээр нэвтэрч чадсангүй. Дахин оролдоно уу.');
+            } finally { btn.disabled = false; }
+        }
+
+        // --- Сурагч: бүртгэлийн хүсэлт ---
+        const accessRejected = (email, sec, t) => ACCESS.no.some(x => x.email === email && x.sec === sec && x.t >= t);
+        async function renderAccess(note) {
+            const root = document.getElementById('access-root'), sec = accessFor, me = currentUser;
+            const frame = (icon, body) => `<div class="bg-white p-7 sm:p-10 rounded-3xl border border-slate-200 shadow-sm text-center space-y-5"><div class="text-5xl">${icon}</div>
+                <h2 class="text-2xl font-extrabold text-slate-900">${SECTIONS[sec].title}</h2>${body}
+                <div class="flex flex-wrap justify-center gap-4 text-sm font-bold text-slate-500"><button onclick="showScreen('sections')" class="hover:text-slate-800">&larr; Үндсэн хэсэг</button></div></div>`;
+            const again = '<button onclick="renderAccess()" class="w-full bg-white border-2 border-slate-200 text-slate-700 font-bold py-3 rounded-2xl hover:bg-slate-50">Дахин шалгах</button>';
+            root.innerHTML = frame('⏳', '<p class="text-slate-500">Шалгаж байна…</p>');
+            const [ok, req] = await Promise.all([refreshAccess(), Backend.getRequest(me.email)]);
+            if (currentUser !== me || accessFor !== sec || document.getElementById('screen-access').classList.contains('hidden')) return;
+            if (ok && hasAccess(sec)) {
+                const reg = ROSTER.find(r => r.email === me.email);
+                if (reg && userData) { me.name = userData.name = reg.name; document.getElementById('user-chip-name').textContent = reg.name; }
+                if (sec === 'olympiad' && window.onOlympiadGranted) onOlympiadGranted();
+                showScreen(SECTIONS[sec].screen);
+                return;
+            }
+            if (!ok || !req) { root.innerHTML = frame('📡', '<p class="text-slate-600">Бүртгэлийг шалгаж чадсангүй. Интернэтээ шалгаад дахин оролдоно уу.</p>' + again); return; }
+            const t = req.req && req.req[sec], no = t && accessRejected(me.email, sec, t);
+            if (t && !no) {
+                root.innerHTML = frame('📨', `<p class="font-bold text-slate-700">Таны хүсэлт багшид очсон.</p><p class="text-slate-500 text-sm">Багш зөвшөөрсний дараа энэ хэсэг нээгдэнэ. Илгээсэн: ${fmtDate(t)}</p>` + again);
+                return;
+            }
+            const inp = 'w-full px-5 py-3.5 rounded-2xl border-2 border-slate-200 focus:border-indigo-600 font-semibold outline-none';
+            root.innerHTML = frame('🔒', `<p class="text-slate-600">${no ? 'Таны хүсэлтийг багш зөвшөөрөөгүй байна. Шаардлагатай бол дахин илгээж болно.' : 'Энэ хэсэгт зөвхөн бүртгүүлсэн сурагч орно. Багшид бүртгүүлэх хүсэлт илгээнэ үү.'}</p>
+                <form onsubmit="event.preventDefault(); sendAccess()" class="space-y-4 text-left">
+                    <div><label for="access-name" class="block text-xs font-bold text-slate-500 mb-1.5">Овог, нэр</label><input id="access-name" required maxlength="60" value="${escH(req.name || me.name)}" class="${inp}"></div>
+                    <div><label for="access-cls" class="block text-xs font-bold text-slate-500 mb-1.5">Анги, бүлэг</label><input id="access-cls" required maxlength="20" placeholder="9а" value="${escH(req.cls || '')}" class="${inp}"></div>
+                    <p class="text-xs text-slate-500 break-words">Хаяг: ${escH(me.email)}</p>
+                    ${note ? `<div class="text-sm font-bold text-rose-700 bg-rose-50 border border-rose-200 rounded-xl p-3">${escH(note)}</div>` : ''}
+                    <button id="access-send" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3.5 rounded-2xl">Хүсэлт илгээх</button>
+                </form>`);
+        }
+        async function sendAccess() {
+            const name = document.getElementById('access-name').value.trim(), cls = document.getElementById('access-cls').value.trim();
+            if (!name || !cls) return;
+            document.getElementById('access-send').disabled = true;
+            const ok = await Backend.sendRequest(currentUser.email, name, cls, accessFor);
+            renderAccess(ok ? '' : 'Хүсэлт илгээгдсэнгүй. Дахин оролдоно уу.');
+        }
+
+        // --- Багш: хүсэлт зөвшөөрөх, бүртгэлээс хасах ---
+        let accessReqs = [];
+        async function renderAccessAdmin() {
+            const root = document.getElementById('access-admin');
+            const got = await Backend.getRequests();
+            if (!currentUser || currentUser.role !== 'teacher') return;
+            if (got) accessReqs = got;
+            const secs = ['olympiad', 'elective'], e = escH;
+            const inSec = (email, sec) => sec === 'olympiad' ? ROSTER.some(r => r.email === email) : ACCESS[sec].some(x => x.email === email);
+            const pend = [];
+            accessReqs.forEach(q => secs.forEach(sec => { const t = q.req && q.req[sec]; if (t && !inSec(q.email, sec) && !accessRejected(q.email, sec, t)) pend.push({ q, sec, t }); }));
+            pend.sort((a, b) => a.t - b.t);
+            const btn = (act, label, email, sec, c) => `<button data-act="${act}" data-email="${e(email)}" data-sec="${sec}" class="px-4 py-2 rounded-xl text-sm font-bold ${c}">${label}</button>`;
+            const wasOpen = !!root.querySelector('details[open]');
+            const total = ACCESS.olympiad.length + ACCESS.elective.length;
+            root.innerHTML = (accessOk && got ? '' : '<div class="bg-amber-50 border border-amber-200 text-amber-800 rounded-2xl p-4 text-sm font-bold">Бүртгэлийн хүсэлтийг уншиж чадсангүй. «Шинэчлэх» товчийг дарна уу.</div>') +
+                (pend.length ? `<div class="bg-amber-50 border border-amber-200 rounded-2xl p-5 space-y-3"><h3 class="font-extrabold text-amber-900">📨 Бүртгүүлэх хүсэлт (${pend.length})</h3>
+                ${pend.map(x => `<div class="flex flex-wrap items-center justify-between gap-3 bg-white rounded-xl p-3 border border-amber-100"><div class="min-w-0 break-words"><div class="font-bold text-slate-800">${e(x.q.name)} <span class="text-slate-500">${e(x.q.cls)}</span></div>
+                    <div class="text-xs text-slate-500">${e(x.q.email)} · ${fmtDate(x.t)}</div><div class="text-sm font-bold text-indigo-700">${SECTIONS[x.sec].title}</div></div>
+                    <div class="flex gap-2">${btn('yes', 'Зөвшөөрөх', x.q.email, x.sec, 'bg-emerald-600 hover:bg-emerald-700 text-white')}${btn('no', 'Татгалзах', x.q.email, x.sec, 'bg-white border border-slate-200 text-slate-600')}</div></div>`).join('')}</div>` : '') +
+                (total ? `<details ${wasOpen ? 'open' : ''} class="bg-white border border-slate-200 rounded-2xl p-5"><summary class="font-extrabold text-slate-800 cursor-pointer">Хүсэлтээр бүртгэгдсэн сурагчид (${total})</summary>
+                ${secs.map(sec => ACCESS[sec].length ? `<h4 class="mt-4 mb-2 font-bold text-indigo-700">${SECTIONS[sec].title}</h4>${ACCESS[sec].map(x => `<div class="flex flex-wrap items-center justify-between gap-3 py-2 border-b border-slate-100"><div class="min-w-0 break-words"><b class="text-slate-800">${e(x.name)}</b> <span class="text-slate-500">${e(x.cls)}</span><div class="text-xs text-slate-500">${e(x.email)}</div></div>${btn('off', 'Хасах', x.email, sec, 'bg-white border border-rose-200 text-rose-700')}</div>`).join('')}` : '').join('')}</details>` : '');
+        }
+        document.getElementById('access-admin').addEventListener('click', async ev => {
+            const b = ev.target.closest('[data-act]');
+            if (!b) return;
+            const { act, email, sec } = b.dataset;
+            if (act === 'off' && !confirm(email + ' хаягийг «' + SECTIONS[sec].title + '» хэсгээс хасах уу? Өмнөх дүн нь устахгүй.')) return;
+            const q = accessReqs.find(x => x.email === email);
+            b.disabled = true;
+            const ok = await Backend.editAccess(c => {
+                c[sec] = c[sec].filter(x => x.email !== email);
+                c.no = c.no.filter(x => !(x.email === email && x.sec === sec));
+                if (act === 'yes') c[sec].push({ email, name: q.name, cls: q.cls, t: Date.now() });
+                else c.no.push({ email, sec, t: Math.max(Date.now(), (q && q.req && q.req[sec]) || 0) });
+            });
+            if (!ok) { b.disabled = false; alert('Хадгалж чадсангүй. Дахин оролдоно уу.'); return; }
+            renderTeacher();
+        });
+
         // ---------- Нэвтрэх / гарах ----------
         function showLoginError(msg) {
             const el = document.getElementById('login-error');
@@ -3913,11 +4136,15 @@
             const hash = await sha256Hex(`${HASH_SALT}:${email}:${pass}`);
             if (!user || user.h !== hash) { showLoginError('Нэвтрэх нэр эсвэл нууц код буруу байна.'); return; }
             document.getElementById('login-pass').value = '';
+            if (Backend.auth) { try { await Backend.auth.signOut(); } catch (e) {} }
             try { localStorage.setItem('ru_session_email', email); } catch (e) {}
-            await beginUserSession(user);
+            await beginUserSession(user, loginTarget());
         }
 
-        async function beginUserSession(user) {
+        async function beginUserSession(user, target) {
+            await refreshAccess();
+            const reg = ROSTER.find(r => r.email === user.email);
+            if (reg) user = Object.assign({}, reg, { google: !!user.google });
             currentUser = user;
             if (user.role === 'student') {
                 const saved = await Backend.get(user.email);
@@ -3946,10 +4173,10 @@
             updateErrorBadge();
             examList = await Backend.getExams();
             updateExamBadge();
-            showScreen(isStudent ? 'sections' : 'teacher');
+            showScreen(isStudent ? target || 'sections' : 'teacher');
         }
 
-        function doLogout() {
+        function doLogout(switching) {
             endSession(false);
             if (userData) { tickUsage(); userData.now = null; userData.ping = 0; }
             persistNow();
@@ -3958,7 +4185,9 @@
             studentPreview = false;
             document.getElementById('preview-strip').classList.add('hidden');
             document.getElementById('app-header').classList.add('hidden');
-            showScreen('login');
+            if (switching === true) return;
+            if (Backend.auth) Backend.auth.signOut().catch(() => {});
+            showScreen('sections');
         }
 
         // ---------- Дасгалын сесс (хугацаа, хариулт) ----------
@@ -4072,7 +4301,7 @@
         // appSec: апп нээлттэй, сурагч сүүлийн 3 минутад идэвхтэй байсан хугацаа (сек)
         // now: яг одоо хийж буй дасгал { k, label, i, n, t } · ping: сүүлийн дохио · hid: өөр цонх руу шилжсэн
         const IDLE_MS = 3 * 60000, PING_MS = 20000, ONLINE_MS = 75000;
-        const SCREEN_MN = { sections: 'Үндсэн хэсэг', lesson: 'Урок русского языка', elective: 'Факультативный курс', home: 'Олимпиадын нүүр', stats: 'Миний статистик', verbs: 'Үйл үгийн цэс', padezhi: 'Падежийн цэс', 'case-learn': 'Падеж: Суръя', vocab: 'Учим слова үзэж байна',
+        const SCREEN_MN = { access: 'Бүртгэлийн хүсэлт', sections: 'Үндсэн хэсэг', lesson: 'Уроки русского языка', elective: 'Факультативный курс', home: 'Олимпиадын нүүр', stats: 'Миний статистик', verbs: 'Үйл үгийн цэс', padezhi: 'Падежийн цэс', 'case-learn': 'Падеж: Суръя', vocab: 'Учим слова үзэж байна',
             exams: 'Шалгалтын цэс', 'error-menu': 'Алдааны цэс', result: 'Дасгалын үр дүн харж байна', quiz: 'Дасгал', battle: 'Тулааны цэс', 'battle-play': 'Тулаан' };
         var curScreen = 'home', lastInput = Date.now(), lastTick = Date.now();   // var: showScreen эрт дуудагдахад алдаа гаргахгүй
         ['pointerdown', 'keydown', 'touchstart', 'scroll', 'mousemove'].forEach(ev => document.addEventListener(ev, () => { lastInput = Date.now(); }, { passive: true }));
@@ -4254,6 +4483,8 @@
             const root = document.getElementById('teacher-root');
             if (!root) return;
             if (!root.innerHTML) root.innerHTML = '<div class="text-slate-400 text-sm">Ачаалж байна…</div>';
+            await refreshAccess();
+            renderAccessAdmin();
             teacherCache = await Backend.getAll();
             drawTeacher();
             clearInterval(teacherTimer);
@@ -4473,7 +4704,7 @@
             if (teacherView === 'today') { drawToday(root, ROSTER.filter(r => r.role === 'student')); return; }
             const students = ROSTER.filter(r => r.role === 'student');
             const sums = students.map(st => ({ st, s: summarize(teacherCache[st.email]) }));
-            if (!teacherSelected) teacherSelected = students[0].email;
+            if (!students.some(x => x.email === teacherSelected)) teacherSelected = students[0].email;
 
             const tot = sums.reduce((a, x) => ({ sec: a.sec + (x.s.appSec || 0), n: a.n + x.s.answers, c: a.c + x.s.correct }), { sec: 0, n: 0, c: 0 });
             const onlineNow = sums.filter(x => x.s.has && x.s.live.on).length;
@@ -5135,7 +5366,7 @@
         const toLocalInput = ts => { const d = new Date(ts); return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}T${pad2(d.getHours())}:${pad2(d.getMinutes())}`; };
 
         // =====================================================================
-        // УРОК РУССКОГО ЯЗЫКА: анги → хичээл → шинэ үгс, дүрэм, текст, дасгал
+        // УРОКИ РУССКОГО ЯЗЫКА: анги → хичээл → шинэ үгс, дүрэм, текст, дасгал
         // =====================================================================
         // Нэг хичээлийн бүтэц (id давтагдахгүй, дараа нь өөрчлөхгүй; хоосон хэсэг харагдахгүй):
         // { id: '7-1', title: 'Орос гарчиг', mn: 'Монгол гарчиг',
@@ -5196,7 +5427,7 @@
             const head = (t, sub, b) => `<div class="flex justify-between items-center gap-3"><div class="min-w-0"><h2 class="text-2xl sm:text-3xl font-extrabold text-slate-900">${e(t)}</h2><p class="text-sm text-slate-500 mt-1">${e(sub)}</p></div>${b}</div>`;
             const box = 'bg-white rounded-2xl border border-slate-200 shadow-sm';
             if (!LS.grade) {
-                root.innerHTML = head('Урок русского языка', 'Ангиа сонгоно уу', back('Үндсэн хэсэг', "showScreen('sections')")) +
+                root.innerHTML = head('Уроки русского языка', 'Ангиа сонгоно уу', back('Үндсэн хэсэг', "showScreen('sections')")) +
                     `<div class="grid grid-cols-1 sm:grid-cols-3 gap-4">${Object.keys(LESSONS).map(g => `<div onclick="lessonGrade(${g})" role="button" tabindex="0" class="bg-white p-3 sm:p-5 rounded-3xl border border-slate-200 pixar-card cursor-pointer flex sm:flex-col items-center gap-4 sm:text-center">
                         <img src="images/class-${g}.jpg" alt="Русский язык, ${g} класс: сурах бичгийн хавтас" class="w-24 sm:w-full sm:max-w-[15rem] shrink-0 aspect-[7/10] object-cover rounded-xl shadow-md border border-slate-100">
                         <div class="flex-1"><h3 class="font-extrabold text-slate-800 text-xl sm:text-2xl">${g} класс</h3><p class="text-slate-500 text-sm mt-1">${LESSONS[g].length ? LESSONS[g].length + ' хичээл' : 'Хичээл ороогүй байна'}</p></div>
@@ -5205,7 +5436,7 @@
             }
             if (!l) {
                 const list = LESSONS[LS.grade];
-                root.innerHTML = head(LS.grade + ' класс', 'Урок русского языка', back('Классы', 'openLessonRoot()')) + (list.length
+                root.innerHTML = head(LS.grade + ' класс', 'Уроки русского языка', back('Классы', 'openLessonRoot()')) + (list.length
                     ? `<div class="space-y-3">${list.map((x, i) => { const b = lessonBest(x.id); return `<div onclick="lessonOpen('${x.id}')" role="button" tabindex="0" class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 pixar-card cursor-pointer flex items-center gap-4">
                         <div class="w-12 h-12 shrink-0 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center text-xl font-extrabold">${i + 1}</div>
                         <div class="min-w-0 flex-1"><h3 class="font-extrabold text-slate-800 text-lg leading-snug">${e(x.title)}</h3><p class="text-slate-500 text-sm">${e(x.mn)}</p></div>
@@ -5511,7 +5742,7 @@
         function renderHomeExamBanner() {
             const box = document.getElementById('home-exam-banner');
             if (!box) return;
-            const open = isStudentView() ? examList.filter(e => examForMe(e) && examStatus(e) === 'open' && !(myRec(e.id) && myRec(e.id).main)) : [];
+            const open = isStudentView() && hasAccess('olympiad') ? examList.filter(e => examForMe(e) && examStatus(e) === 'open' && !(myRec(e.id) && myRec(e.id).main)) : [];
             box.classList.toggle('hidden', !open.length);
             box.innerHTML = open.length ? `<div class="bg-rose-50 border border-rose-200 rounded-2xl p-5 space-y-3">
                 <div class="font-extrabold text-rose-800">📝 Таны өгөх шалгалт байна</div>
@@ -5917,9 +6148,12 @@
             await Backend.init();
             let email = null;
             try { email = localStorage.getItem('ru_session_email'); } catch (e) {}
-            const u = email && ROSTER.find(r => r.email === email);
-            if (u) await beginUserSession(u);
-            else showScreen('login');
+            const g = await Backend.googleUser();
+            await refreshAccess();
+            const u = email && ROSTER.find(r => r.email === email && r.h);
+            if (g && g.email) await beginUserSession(googleSession(g));
+            else if (u) await beginUserSession(u);
+            else showScreen('sections');
         })();
 
         updateErrorBadge();
@@ -7517,7 +7751,7 @@
     function stopBattleListeners() { B.unsubs.forEach(f => { try { f(); } catch (e) {} }); B.unsubs = []; B.docs = {}; B.tasks = {}; B.seen = {}; B.prev = {}; const tb = document.getElementById('battle-toasts'); if (tb) tb.innerHTML = ''; }
     function startBattleListeners() {
         stopBattleListeners();
-        if (!cloudOK() || !currentUser) return;
+        if (!cloudOK() || !currentUser || !hasAccess('olympiad')) return;
         B.unsubs.push(Backend.db.collection('students').where('bType', '==', 'battle').onSnapshot(snap => {
             const docs = {};
             snap.forEach(d => { docs[d.data().id] = d.data(); });
@@ -8835,9 +9069,10 @@
 
     // --- нэвтрэх / гарах холбоос ---
     const _bus = beginUserSession;
-    beginUserSession = async function (user) { await _bus(user); startBattleListeners(); updateBattleBadge(); renderBattleBanner(); };
+    beginUserSession = async function (user, target) { await _bus(user, target); startBattleListeners(); updateBattleBadge(); renderBattleBanner(); };
     const _lo = doLogout;
-    doLogout = function () { stopBattleListeners(); B.play = null; B.waiting = null; B.cfg = Object.assign({}, DEF_CFG); _lo(); };
+    doLogout = function (switching) { stopBattleListeners(); B.play = null; B.waiting = null; B.cfg = Object.assign({}, DEF_CFG); _lo(switching); };
+    window.onOlympiadGranted = () => { startBattleListeners(); updateBattleBadge(); renderBattleBanner(); };
 })();
 
 </script>
