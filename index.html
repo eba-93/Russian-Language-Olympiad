@@ -4205,6 +4205,50 @@
 
         // --- Багш: хүсэлт зөвшөөрөх, бүртгэлээс хасах ---
         let accessReqs = [], accessCheckedAt = 0, allowOk = false;
+        // Олноор нэмэх хэсгийн төлөв (самбар шинэчлэгдэхэд бичсэн зүйл алдагдахгүй)
+        const bulk = { open: false, text: '', sec: 'elective', msg: '', busy: false };
+        // Excel-ээс хуулсан мөрүүд: «Овог  Нэр  имэйл». Имэйлгүй мөрийг bad-д буцаана
+        function parseBulk(text) {
+            const list = [], bad = [];
+            text.split(/\r?\n/).map(l => l.trim()).filter(Boolean).forEach(line => {
+                const m = line.match(/[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+/);
+                if (!m) { bad.push(line); return; }
+                const email = m[0].toLowerCase();
+                const name = line.replace(m[0], ' ').replace(/^\s*\d+[.)]?\s+/, '').replace(/[\s,;<>]+/g, ' ').trim();
+                if (!list.some(x => x.email === email)) list.push({ email, name: name || email.split('@')[0] });
+            });
+            return { list, bad };
+        }
+        async function saveBulk() {
+            const { list, bad } = parseBulk(bulk.text), sec = bulk.sec;
+            if (!list.length) { bulk.msg = 'Имэйл хаягтай мөр олдсонгүй.'; renderAccessAdmin(); return; }
+            if (!confirm(list.length + ' сурагчид «' + SECTIONS[sec].title + '» хэсгийн эрх олгох уу?')) return;
+            bulk.busy = true; bulk.msg = 'Хадгалж байна…'; renderAccessAdmin();
+            const missing = [];
+            let checked = true, added = 0;
+            for (const x of list) {
+                x.cls = '';
+                if (!checked) continue;
+                try {
+                    const d = await findStudent(x.email);
+                    if (d) { x.name = d.full; x.cls = d.cls; } else missing.push(x);
+                } catch (e) { checked = false; }
+            }
+            const ok = await Backend.editAccess(c => {
+                added = 0;   // гүйлгээ давтагдаж болно
+                list.forEach(x => {
+                    c.no = c.no.filter(y => !(y.email === x.email && y.sec === sec));
+                    if (!c[sec].some(y => y.email === x.email)) { c[sec].push({ email: x.email, name: x.name, cls: x.cls, t: Date.now() }); added++; }
+                });
+            });
+            bulk.busy = false;
+            if (!ok) { bulk.msg = 'Хадгалж чадсангүй. Дахин оролдоно уу.'; renderAccessAdmin(); return; }
+            bulk.text = bad.join('\n');
+            bulk.msg = '✅ ' + added + ' сурагчид эрх олголоо.' + (list.length > added ? ' ' + (list.length - added) + ' нь өмнө нь эрхтэй байсан.' : '') +
+                (bad.length ? '\n⚠️ Имэйлгүй ' + bad.length + ' мөр үлдлээ.' : '') +
+                (!checked ? '\n⚠️ Сурагчдын жагсаалттай тулгаж чадсангүй.' : missing.length ? '\n⚠️ Сурагчдын жагсаалтад байхгүй тул Google-ээр нэвтэрч чадахгүй: ' + missing.map(x => x.name + ' (' + x.email + ')').join(', ') : '');
+            renderTeacher();
+        }
         async function renderAccessAdmin() {
             const root = document.getElementById('access-admin');
             const got = await Backend.getRequests();
@@ -4218,20 +4262,31 @@
             accessReqs.forEach(q => secs.forEach(sec => { const t = q.req && q.req[sec]; if (t && !inSec(q.email, sec) && !accessRejected(q.email, sec, t)) pend.push({ q, sec, t }); }));
             pend.sort((a, b) => a.t - b.t);
             const btn = (act, label, email, sec, c) => `<button data-act="${act}" data-email="${e(email)}" data-sec="${sec}" class="px-4 py-2 rounded-xl text-sm font-bold ${c}">${label}</button>`;
-            const wasOpen = !!root.querySelector('details[open]');
+            const wasOpen = !!root.querySelector('#access-list[open]');
             const total = ACCESS.olympiad.length + ACCESS.elective.length;
             const nDir = studentDir && allow ? Object.keys(studentDir.list).length : 0;
             const dirBox = dirErr ? '' : `<div class="${nDir ? 'bg-white border-slate-200' : 'bg-rose-50 border-rose-200'} border rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
                 <div class="min-w-0"><b class="text-slate-800">👥 Сурагчдын жагсаалт: ${nDir ? nDir + ' сурагч' : studentDir ? 'шинэ файл хэрэгтэй' : 'ороогүй'}</b><div class="text-xs text-slate-500">${nDir ? 'Зөвхөн эдгээр сурагч Google хаягаараа нэвтэрнэ.' : 'Жагсаалтын файлаа оруултал сурагчид Google-ээр нэвтэрч чадахгүй.'}</div></div>
                 <label class="cursor-pointer px-4 py-2 rounded-xl text-sm font-bold ${nDir ? 'bg-white border border-slate-200 text-slate-600' : 'bg-indigo-600 text-white'}">${nDir ? 'Файл солих' : 'Файл оруулах'}<input id="dir-file" type="file" accept=".json,application/json" class="sr-only"></label></div>`;
-            root.innerHTML = dirBox + (accessOk && got ? '' : '<div class="bg-amber-50 border border-amber-200 text-amber-800 rounded-2xl p-4 text-sm font-bold">Бүртгэлийн хүсэлтийг уншиж чадсангүй. «Шинэчлэх» товчийг дарна уу.</div>') +
+            const bulkBox = `<details id="bulk-box" ${bulk.open ? 'open' : ''} class="bg-white border border-slate-200 rounded-2xl p-5"><summary class="font-extrabold text-slate-800 cursor-pointer">➕ Олон сурагчид зэрэг эрх олгох</summary>
+                <div class="mt-3 space-y-3"><label for="bulk-text" class="block text-sm text-slate-500">Excel-ээс овог, нэр, имэйл баганыг хуулж энд тавина уу. Мөр бүрт нэг сурагч.</label>
+                <textarea id="bulk-text" rows="6" ${bulk.busy ? 'disabled' : ''} class="w-full border border-slate-200 rounded-xl p-3 text-sm">${e(bulk.text)}</textarea>
+                <div class="flex flex-wrap items-center gap-3"><select id="bulk-sec" aria-label="Хэсэг" ${bulk.busy ? 'disabled' : ''} class="border border-slate-200 rounded-xl px-3 py-2 text-sm font-bold">${['elective', 'olympiad'].map(x => `<option value="${x}" ${bulk.sec === x ? 'selected' : ''}>${SECTIONS[x].title}</option>`).join('')}</select>
+                <button id="bulk-save" ${bulk.busy ? 'disabled' : ''} class="px-4 py-2 rounded-xl text-sm font-bold bg-emerald-600 hover:bg-emerald-700 text-white disabled:opacity-50">Эрх олгох</button></div>
+                <div role="status" class="text-sm font-bold text-slate-700 whitespace-pre-line break-words">${e(bulk.msg)}</div></div></details>`;
+            root.innerHTML = dirBox + bulkBox + (accessOk && got ? '' : '<div class="bg-amber-50 border border-amber-200 text-amber-800 rounded-2xl p-4 text-sm font-bold">Бүртгэлийн хүсэлтийг уншиж чадсангүй. «Шинэчлэх» товчийг дарна уу.</div>') +
                 (pend.length ? `<div class="bg-amber-50 border border-amber-200 rounded-2xl p-5 space-y-3"><h3 class="font-extrabold text-amber-900">📨 Бүртгүүлэх хүсэлт (${pend.length})</h3>
                 ${pend.map(x => `<div class="flex flex-wrap items-center justify-between gap-3 bg-white rounded-xl p-3 border border-amber-100"><div class="min-w-0 break-words"><div class="font-bold text-slate-800">${e(x.q.name)} <span class="text-slate-500">${e(x.q.cls)}</span></div>
                     <div class="text-xs text-slate-500">${e(x.q.email)} · ${fmtDate(x.t)}</div><div class="text-sm font-bold text-indigo-700">${SECTIONS[x.sec].title}</div></div>
                     <div class="flex gap-2">${btn('yes', 'Зөвшөөрөх', x.q.email, x.sec, 'bg-emerald-600 hover:bg-emerald-700 text-white')}${btn('no', 'Татгалзах', x.q.email, x.sec, 'bg-white border border-slate-200 text-slate-600')}</div></div>`).join('')}</div>` : '') +
-                (total ? `<details ${wasOpen ? 'open' : ''} class="bg-white border border-slate-200 rounded-2xl p-5"><summary class="font-extrabold text-slate-800 cursor-pointer">Бүртгэлтэй сурагчид (${total})</summary>
+                (total ? `<details id="access-list" ${wasOpen ? 'open' : ''} class="bg-white border border-slate-200 rounded-2xl p-5"><summary class="font-extrabold text-slate-800 cursor-pointer">Бүртгэлтэй сурагчид (${total})</summary>
                 ${secs.map(sec => ACCESS[sec].length ? `<h4 class="mt-4 mb-2 font-bold text-indigo-700">${SECTIONS[sec].title}</h4>${ACCESS[sec].map(x => `<div class="flex flex-wrap items-center justify-between gap-3 py-2 border-b border-slate-100"><div class="min-w-0 break-words"><b class="text-slate-800">${e(x.name)}</b> <span class="text-slate-500">${e(x.cls)}</span><div class="text-xs text-slate-500">${e(x.email)}</div></div>${btn('off', 'Хасах', x.email, sec, 'bg-white border border-rose-200 text-rose-700')}</div>`).join('')}` : '').join('')}</details>` : '');
         }
+        document.getElementById('access-admin').addEventListener('input', ev => {
+            if (ev.target.id === 'bulk-text') bulk.text = ev.target.value;
+            if (ev.target.id === 'bulk-sec') bulk.sec = ev.target.value;
+        });
+        document.getElementById('access-admin').addEventListener('toggle', ev => { if (ev.target.id === 'bulk-box' && ev.target.isConnected) bulk.open = ev.target.open; }, true);
         document.getElementById('access-admin').addEventListener('change', async ev => {
             const f = ev.target.id === 'dir-file' && ev.target.files[0];
             if (!f) return;
@@ -4246,6 +4301,7 @@
             renderAccessAdmin();
         });
         document.getElementById('access-admin').addEventListener('click', async ev => {
+            if (ev.target.id === 'bulk-save') { saveBulk(); return; }
             const b = ev.target.closest('[data-act]');
             if (!b) return;
             const { act, email, sec } = b.dataset;
