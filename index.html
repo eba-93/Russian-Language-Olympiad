@@ -4031,7 +4031,8 @@
         }
 
         // =====================================================================
-        // ХЭСГИЙН ЭРХ: Уроки — Google хаяг; Олимпиада, Факультатив — багшийн зөвшөөрсөн сурагч
+        // ХЭСГИЙН ЭРХ: Олимпиада, Факультатив — багшийн зөвшөөрсөн сурагч.
+        // Уроки — Google хаяг, харин зөвхөн Факультативт бүртгэлтэй сурагч орохгүй
         // =====================================================================
         const SECTIONS = {
             lesson: { title: 'Уроки русского языка', screen: 'lesson' },
@@ -4048,7 +4049,7 @@
         function hasAccess(sec) {
             if (!currentUser) return false;
             if (currentUser.role === 'teacher') return true;
-            if (sec === 'lesson') return !!currentUser.google;
+            if (sec === 'lesson') return !!currentUser.google && accessOk && (hasAccess('olympiad') || !hasAccess('elective'));
             if (sec === 'olympiad') return ROSTER.some(r => r.email === currentUser.email);
             return ACCESS[sec].some(x => x.email === currentUser.email);
         }
@@ -4061,7 +4062,7 @@
             }
             if (!sec) return id === 'access' && !studentPreview ? id : 'sections';
             if (hasAccess(sec)) return id;
-            if (sec === 'lesson') { loginFor = sec; return 'login'; }
+            if (sec === 'lesson' && !currentUser.google) { loginFor = sec; return 'login'; }
             accessFor = sec; return 'access';
         }
         // Багшийн зөвшөөрсөн олимпиадын сурагчдыг ROSTER-т нэмнэ (хяналт, шалгалт, тулаанд орно)
@@ -4179,6 +4180,7 @@
                 return;
             }
             if (!ok || !req) { root.innerHTML = frame('📡', '<p class="text-slate-600">Бүртгэлийг шалгаж чадсангүй. Интернэтээ шалгаад дахин оролдоно уу.</p>' + again); return; }
+            if (sec === 'lesson') { root.innerHTML = frame('🔒', '<p class="text-slate-600">Та «Факультативный курс»-д бүртгэлтэй тул зөвхөн тэр хэсэгт орно.</p><button onclick="showScreen(\'elective\')" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3.5 rounded-2xl">Факультативный курс нээх</button>'); return; }
             const t = req.req && req.req[sec], no = t && accessRejected(me.email, sec, t);
             if (t && !no) {
                 root.innerHTML = frame('📨', `<p class="font-bold text-slate-700">Таны хүсэлт багшид очсон.</p><p class="text-slate-500 text-sm">Багш зөвшөөрсний дараа энэ хэсэг нээгдэнэ. Илгээсэн: ${fmtDate(t)}</p>` + again);
