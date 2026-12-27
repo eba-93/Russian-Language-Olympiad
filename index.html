@@ -3856,15 +3856,21 @@
             // Шалгалтуудыг students цуглуулгын тусгай баримтад хадгална (тусдаа цуглуулга үүсгэх шаардлагагүй)
             async getExams() {
                 if (this.mode === 'cloud') {
-                    try { const d = await this.db.collection('students').doc('config-exams').get(); if (d.exists) return d.data().list || []; return []; }
+                    try { const d = await this.db.collection('students').doc('config-exams').get(); smApplyNames(d.exists ? d.data().sampleNames : null); return d.exists ? d.data().list || [] : []; }
                     catch (e) { console.warn(e); }
                 }
                 try { return JSON.parse(localStorage.getItem('ru_exams')) || []; } catch (e) { return []; }
             },
+            // Олимпиадын жишгийн багшийн өгсөн нэрс. Сурагч уншиж чаддаг config-exams баримтад хадгална: дүрэм өөрчлөх шаардлагагүй
+            async saveSampleNames(id, names) {
+                if (this.mode !== 'cloud') return false;
+                try { await this.db.collection('students').doc('config-exams').set({ sampleNames: { [id]: names } }, { merge: true }); return true; }
+                catch (e) { console.warn(e); return false; }
+            },
             async saveExams(list) {
                 try { localStorage.setItem('ru_exams', JSON.stringify(list)); } catch (e) {}
                 if (this.mode === 'cloud') {
-                    try { await this.db.collection('students').doc('config-exams').set({ list }); return true; } catch (e) { console.warn(e); return false; }
+                    try { await this.db.collection('students').doc('config-exams').set({ list }, { merge: true }); return true; } catch (e) { console.warn(e); return false; }
                 }
                 return true;
             },
@@ -4602,7 +4608,7 @@
             teacherCache = await Backend.getAll();
             drawTeacher();
             smAdminCard();
-            if (curScreen === 'sample-admin' && !SMA.email) renderSampleAdmin();
+            if (curScreen === 'sample-admin' && !SMA.email && !SMA.edit) renderSampleAdmin();
             clearInterval(teacherTimer);
             teacherTimer = setInterval(() => {
                 if (currentUser && currentUser.role === 'teacher' && !document.hidden) renderTeacher(true);
@@ -5665,6 +5671,16 @@
                     items: [{ q: 'Где разговаривают эти люди?', re: /вокзал|касс/i, model: 'Эти люди разговаривают на вокзале.' }, { q: 'Когда Коля собирается поехать в Москву?', re: /суббот/i, model: 'Коля собирается поехать в Москву в субботу.' }] }
             ]
         }];
+        // Багш нэрийг нь өөрчилж болно: { <жишгийн id>: { title, sub, g: [даалгавар бүрийн нэр] } }, хоосон бол анхны нэр
+        SAMPLES.forEach(s => { s.def = { title: s.title, sub: s.sub, g: s.groups.map(g => g.h) }; });
+        function smApplyNames(names) {
+            SAMPLES.forEach(s => {
+                const n = (names && names[s.id]) || {}, g = n.g || [];
+                s.title = n.title || s.def.title;
+                s.sub = n.sub || s.def.sub;
+                s.groups.forEach((x, i) => { x.h = g[i] || s.def.g[i]; });
+            });
+        }
         const SM = { s: null, tab: 1, ans: [], end: 0, start: 0, res: null, timer: null };
         const smFlat = s => s.groups.flatMap(g => g.items.map((it, n) => ({ g, it, n })));
         const smMax = s => smFlat(s).reduce((x, q) => x + q.g.pts, 0);
@@ -5689,6 +5705,8 @@
             }
             if (SM.s) smNow();
             renderSample();
+            // Багшийн сүүлд өөрчилсөн нэрийг харуулна
+            if (!SM.s && !SM.res) Backend.getExams().then(() => { if (curScreen === 'sample' && !SM.s && !SM.res) renderSample(); }).catch(() => {});
         }
         function smNow() { setNow({ k: 'sample', label: 'Олимпиадын жишиг', t: SM.start, i: SM.ans.filter(a => a !== null && a !== '').length, n: SM.ans.length }); }
         function smStart(id) {
@@ -5849,7 +5867,7 @@
         const smResult = R => smHead('Дүн', escH(R.s.sub), 'smClose()', 'Буцах') + smReport(R, false);
 
         // --- Багш: олимпиадын жишгийн хяналт ---
-        const SMA = { id: null, email: null, at: 0 };   // сонгосон жишиг, сурагч, оролдлого
+        const SMA = { id: null, email: null, at: 0, edit: false };   // сонгосон жишиг, сурагч, оролдлого
         const smTries = c => (c.h || []).map(x => x.ans ? x : x.t === c.t ? Object.assign({}, x, { ans: c.ans }) : x).slice().reverse();
         const smLive = d => !!(d && d.now && d.now.k === 'sample' && liveStatus(d).on);
         // Багшийн самбарын дээд карт
@@ -5861,10 +5879,33 @@
             el.innerHTML = `<div onclick="showScreen('sample-admin')" role="button" tabindex="0" class="${smBox} p-4 pixar-card cursor-pointer flex items-center justify-between gap-3"><div class="min-w-0"><b class="text-slate-800">🏆 Олимпиадын жишиг</b><div class="text-sm text-slate-600">Ажилласан: ${done} / ${st.length} сурагч${live ? ` · <b class="text-emerald-700">🟢 одоо ${live} сурагч хийж байна</b>` : ''}</div></div><span class="shrink-0 text-indigo-600 font-bold text-sm">Хянах &rarr;</span></div>`;
         }
         function smAdminOpen(email, at) { SMA.email = email; SMA.at = at || 0; renderSampleAdmin(); window.scrollTo(0, 0); }
-        async function smAdminLoad() { SMA.email = null; renderSampleAdmin(); teacherCache = await Backend.getAll(); if (!SMA.email) renderSampleAdmin(); }
+        async function smAdminLoad() { SMA.email = null; SMA.edit = false; renderSampleAdmin(); [teacherCache] = await Promise.all([Backend.getAll(), Backend.getExams()]); if (!SMA.email && !SMA.edit) renderSampleAdmin(); }
+        // Нэр өөрчлөх маягт
+        function smEdit(on) { SMA.edit = on; renderSampleAdmin(); window.scrollTo(0, 0); }
+        function smEditHtml(s) {
+            const field = (id, label, val, def) => `<div><label for="${id}" class="block text-sm font-bold text-slate-600 mb-1.5">${label}</label><input id="${id}" maxlength="160" autocomplete="off" value="${escH(val)}" placeholder="${escH(def)}" class="w-full px-4 py-3 rounded-xl border-2 border-slate-200 focus:border-indigo-500 outline-none font-semibold text-slate-800"></div>`;
+            const label = g => { const same = s.groups.filter(x => x.tab === g.tab); return 'Задание ' + g.tab + (same.length > 1 ? 'АБВГД'[same.indexOf(g)] : ''); };
+            return smHead('Нэр өөрчлөх', escH(s.sub), 'smEdit(false)', 'Болих') +
+                `<form onsubmit="event.preventDefault(); smSaveNames('${s.id}')" class="${smBox} p-5 sm:p-6 space-y-4"><p class="text-sm text-slate-500">Нүдийг хоосон үлдээвэл анхны нэр нь буцаж гарна.</p>
+                ${field('sm-n-title', 'Олимпиадын нэр', s.title, s.def.title)}${field('sm-n-sub', 'Он, тур, анги', s.sub, s.def.sub)}
+                <h3 class="font-extrabold text-slate-800 pt-2">Даалгаврууд</h3>${s.groups.map((g, i) => field('sm-n-g' + i, label(g), g.h, s.def.g[i])).join('')}
+                <div id="sm-n-err" role="alert" class="hidden text-sm font-bold text-rose-700 bg-rose-50 border border-rose-200 rounded-xl p-3">Хадгалж чадсангүй. Интернэтээ шалгаад дахин оролдоно уу.</div>
+                <button id="sm-n-save" class="w-full sm:w-auto bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-7 py-3 rounded-xl">Хадгалах</button></form>`;
+        }
+        async function smSaveNames(id) {
+            const s = SAMPLES.find(x => x.id === id), btn = document.getElementById('sm-n-save');
+            // Анхны нэртэй ижил бол хоосон хадгална
+            const val = (k, def) => { const v = document.getElementById('sm-n-' + k).value.trim(); return v === def ? '' : v; };
+            const names = { title: val('title', s.def.title), sub: val('sub', s.def.sub), g: s.def.g.map((d, i) => val('g' + i, d)) };
+            btn.disabled = true;
+            if (!await Backend.saveSampleNames(id, names)) { btn.disabled = false; document.getElementById('sm-n-err').classList.remove('hidden'); return; }
+            await Backend.getExams();
+            if (curScreen === 'sample-admin') smEdit(false);
+        }
         function renderSampleAdmin() {
             const root = document.getElementById('sample-admin-root'), s = SAMPLES.find(x => x.id === SMA.id) || SAMPLES[0];
             const list = ROSTER.filter(x => x.role === 'student').map(st => { const d = teacherCache[st.email]; return { st, d, c: d && d.samples && d.samples[s.id] }; });
+            if (SMA.edit) { root.innerHTML = smEditHtml(s); return; }
             const cur = SMA.email && list.find(x => x.st.email === SMA.email);
             if (cur && cur.c) {
                 const tries = smTries(cur.c), t = tries[SMA.at] || tries[0];
@@ -5880,6 +5921,7 @@
             list.sort((a, b) => (b.c ? b.c.p : -1) - (a.c ? a.c.p : -1));
             root.innerHTML = smHead('Олимпиадын жишгийн хяналт', escH(s.sub), "showScreen('teacher')", 'Хяналт') +
                 (SAMPLES.length > 1 ? `<div class="flex flex-wrap gap-2">${SAMPLES.map(x => `<button onclick="SMA.id='${x.id}'; renderSampleAdmin()" class="px-3 py-2 rounded-xl border text-sm font-bold ${x === s ? 'bg-indigo-600 text-white' : 'bg-white text-slate-600'}">${escH(x.sub)}</button>`).join('')}</div>` : '') +
+                `<button onclick="smEdit(true)" class="bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 font-bold px-4 py-2.5 rounded-xl text-sm">✏️ Нэр өөрчлөх</button>` +
                 `<div class="grid grid-cols-3 gap-3">${[['Ажилласан', did.length + ' / ' + list.length], ['Дундаж оноо', did.length ? avg : '—'], ['Одоо хийж байна', list.filter(x => smLive(x.d)).length]].map(x => `<div class="${smBox} p-4 text-center"><div class="text-xs sm:text-sm font-bold text-slate-500">${x[0]}</div><div class="text-xl sm:text-2xl font-extrabold text-slate-800 mt-1">${x[1]}</div></div>`).join('')}</div>` +
                 (ws.length ? `<div class="${smBox} p-5"><h3 class="font-extrabold text-slate-800 mb-3">Хамгийн их алдсан дүрэм <span class="font-semibold text-slate-500 text-sm">(сүүлийн оролдлогоор)</span></h3><div class="space-y-2">${ws.map(w => `<div class="flex justify-between gap-3 text-sm sm:text-base border-b border-slate-100 pb-2"><span class="font-semibold text-slate-700">${escH(w.t)}</span><span class="shrink-0 font-bold text-rose-700">${w.st} сурагч · ${w.bad} алдаа</span></div>`).join('')}</div></div>` : '') +
                 `<div class="space-y-3">${list.map(x => { const live = smLive(x.d), top = x.c ? smByRule(s, x.c.ans).filter(k => k.bad.length).slice(0, 3) : [];
