@@ -401,7 +401,7 @@
                             <p class="text-center text-slate-500 text-sm mt-1">Өмнөх олимпиадын жишиг даалгавар</p>
                         </div>
                         <div class="mt-4 pt-3 border-t border-slate-100 flex flex-wrap justify-center items-center gap-x-4 gap-y-0.5 text-[13px] sm:text-sm font-bold text-indigo-600">
-                            <span>9 класс · 5 хувилбар</span>
+                            <span>9 класс · 90 минут</span>
                             <span>Нээх &rarr;</span>
                         </div>
                     </div>
@@ -5596,6 +5596,7 @@
         // =====================================================================
         // ОЛИМПИАДЫН ЖИШИГ: хугацаатай, төгсгөлд нь оноо, алдааг харуулна
         // =====================================================================
+        // жишиг: { id, y (он: жагсаалт оноор багцлагдана), title, v (хувилбар), sub, min, groups }
         // group: { tab, h, task, pts (нэг асуултын оноо), text?: [[гарчиг, бичвэр {1}..{n} нүхтэй]], items }
         // item: { o: сонголтууд, a: зөв сонголтын дугаар (0-ээс) } эсвэл бичих { q, re: зөвд тооцох загвар, model }
         // Id, асуултын дарааллыг дараа нь өөрчлөхгүй (сурагчдын хадгалсан хариулт таарахаа болино)
@@ -5649,7 +5650,7 @@
         };
         // group.rule: асуулт бүрийн дүрмийн түлхүүр, group.why: яагаад ийм хариулттайг тайлбарлана
         const SAMPLES = [{
-            id: '2025-9-2', title: 'XXVIII Государственная олимпиада школьников по русскому языку', v: 'Вариант А', sub: '2025 г. · второй тур · 9 класс (обычный)', min: 90,
+            id: '2025-9-2', y: 2025, title: 'XXVIII Государственная олимпиада школьников по русскому языку', v: 'Вариант А', sub: '2025 г. · второй тур · 9 класс (обычный)', min: 90,
             groups: [
                 { tab: 1, h: 'I. Как вы умеете читать и понимать. А. Лексика. Грамматика', task: 'Прочитайте текст. Обратите внимание на логическую последовательность в тексте и выберите правильный вариант ответа.', pts: 2, title: 'Дом, в котором мы живём',
                     rule: 'gender dat adj past inst gen gen acc dat short conj adv genpl genpl genpl prep acc inf agree gen conj gen dat past conj'.split(' '),
@@ -5689,7 +5690,7 @@
                     items: [{ q: 'Где разговаривают эти люди?', re: /вокзал|касс/i, model: 'Эти люди разговаривают на вокзале.' }, { q: 'Когда Коля собирается поехать в Москву?', re: /суббот/i, model: 'Коля собирается поехать в Москву в субботу.' }] }
             ]
         }, {
-            id: '2025-9-b', title: 'Подготовительный тест к олимпиаде школьников по русскому языку', v: 'Вариант Б', sub: '9 класс (обычный) · по образцу 2025 г.', min: 90,
+            id: '2025-9-b', y: 2025, title: 'Подготовительный тест к олимпиаде школьников по русскому языку', v: 'Вариант Б', sub: '9 класс (обычный) · по образцу 2025 г.', min: 90,
             groups: [
                 { tab: 1, h: 'I. Как вы умеете читать и понимать. А. Лексика. Грамматика', task: 'Прочитайте текст. Обратите внимание на логическую последовательность в тексте и выберите правильный вариант ответа.', pts: 2, title: 'Город, в котором мы живём',
                     rule: 'gender dat adj past inst gen gen acc dat short conj adv genpl genpl genpl prep acc inf agree gen conj gen dat past conj'.split(' '),
@@ -5727,7 +5728,7 @@
                     items: [{ q: 'Где разговаривают эти люди?', re: /гостиниц|отел/i, model: 'Эти люди разговаривают в гостинице.' }, { q: 'Когда турист собирается приехать в гостиницу?', re: /пятниц/i, model: 'Турист собирается приехать в гостиницу в пятницу.' }] }
             ]
         }, {
-            id: '2025-9-v', title: 'Подготовительный тест к олимпиаде школьников по русскому языку', v: 'Вариант В', sub: '9 класс (обычный) · по образцу 2025 г.', min: 90,
+            id: '2025-9-v', y: 2025, title: 'Подготовительный тест к олимпиаде школьников по русскому языку', v: 'Вариант В', sub: '9 класс (обычный) · по образцу 2025 г.', min: 90,
             groups: [
                 { tab: 1, h: 'I. Как вы умеете читать и понимать. А. Лексика. Грамматика', task: 'Прочитайте текст. Обратите внимание на логическую последовательность в тексте и выберите правильный вариант ответа.', pts: 2, title: 'Школа, в которой мы учимся',
                     rule: 'gender dat adj past inst gen gen acc dat short conj adv genpl genpl genpl prep acc inf agree gen conj gen dat past conj'.split(' '),
@@ -5765,7 +5766,7 @@
                     items: [{ q: 'Где разговаривают эти люди?', re: /библиотек/i, model: 'Эти люди разговаривают в библиотеке.' }, { q: 'Когда ученик собирается прийти за романом?', re: /сред/i, model: 'Ученик собирается прийти за романом в среду.' }] }
             ]
         }, {
-            id: '2025-9-g', title: 'Подготовительный тест к олимпиаде школьников по русскому языку', v: 'Вариант Г', sub: '9 класс (обычный) · по образцу 2025 г.', like: '2025-9-v', min: 90,
+            id: '2025-9-g', y: 2025, title: 'Подготовительный тест к олимпиаде школьников по русскому языку', v: 'Вариант Г', sub: '9 класс (обычный) · по образцу 2025 г.', like: '2025-9-v', min: 90,
             groups: [
                 { tab: 1, h: 'I. Как вы умеете читать и понимать. А. Лексика. Грамматика', task: 'Прочитайте текст. Обратите внимание на логическую последовательность в тексте и выберите правильный вариант ответа.', pts: 2, title: 'Работа, которую мы любим',
                     rule: 'gender dat adj past inst gen gen acc dat short conj adv genpl genpl genpl prep acc inf agree gen conj gen dat past conj'.split(' '),
@@ -5803,7 +5804,7 @@
                     items: [{ q: 'Где разговаривают эти люди?', re: /поликлиник|больниц/i, model: 'Эти люди разговаривают в поликлинике (в больнице).' }, { q: 'Когда Анна собирается пойти к врачу?', re: /четверг/i, model: 'Анна собирается пойти к врачу в четверг (в 10:00).' }] }
             ]
         }, {
-            id: '2025-9-d', title: 'Подготовительный тест к олимпиаде школьников по русскому языку', v: 'Вариант Д', sub: '9 класс (обычный) · по образцу 2025 г.', like: '2025-9-v', min: 90,
+            id: '2025-9-d', y: 2025, title: 'Подготовительный тест к олимпиаде школьников по русскому языку', v: 'Вариант Д', sub: '9 класс (обычный) · по образцу 2025 г.', like: '2025-9-v', min: 90,
             groups: [
                 { tab: 1, h: 'I. Как вы умеете читать и понимать. А. Лексика. Грамматика', task: 'Прочитайте текст. Обратите внимание на логическую последовательность в тексте и выберите правильный вариант ответа.', pts: 2, title: 'Каникулы, которые мы помним',
                     rule: 'gender dat adj past inst gen gen acc dat short conj adv genpl genpl genpl prep acc inf agree gen conj gen dat past conj'.split(' '),
@@ -5856,6 +5857,9 @@
             });
         }
         const smName = s => s.v + ' · ' + s.sub;   // хувилбар үргэлж харагдана
+        const smYears = () => [...new Set(SAMPLES.map(s => s.y))].sort((a, b) => b - a);   // шинэ он эхэнд
+        const smOfYear = y => SAMPLES.filter(s => s.y === y);
+        const smOpen = {};   // сурагчийн дэлгэсэн он: анхдагчаар зөвхөн хамгийн шинэ нь
         const SM = { s: null, tab: 1, ans: [], end: 0, start: 0, res: null, timer: null };
         const smFlat = s => s.groups.flatMap(g => g.items.map((it, n) => ({ g, it, n })));
         const smMax = s => smFlat(s).reduce((x, q) => x + q.g.pts, 0);
@@ -5932,12 +5936,12 @@
         function renderSample() {
             const root = document.getElementById('sample-root');
             if (!SM.s && !SM.res) {
-                root.innerHTML = smHead('Олимпиадын жишиг', 'Хугацаатай, төгсгөлд нь оноо, алдааг харуулна', "showScreen('home')", 'Буцах') + SAMPLES.map(s => {
+                root.innerHTML = smHead('Олимпиадын жишиг', 'Хугацаатай, төгсгөлд нь оноо, алдааг харуулна', "showScreen('home')", 'Буцах') + smYears().map((y, yi) => `<details ontoggle="smOpen[${y}] = this.open" ${(y in smOpen ? smOpen[y] : !yi) ? 'open' : ''}><summary class="${smBox} px-5 py-4 cursor-pointer text-xl font-extrabold text-slate-900">📅 ${y} он <span class="text-sm font-bold text-slate-500">· ${smOfYear(y).length} хувилбар</span></summary><div class="mt-3 space-y-4">${smOfYear(y).map(s => {
                     const c = smRec(s.id);
                     return `<div class="${smBox} p-5 sm:p-7 space-y-4"><div><h3 class="text-lg sm:text-xl font-extrabold text-slate-800">${escH(s.title)}</h3><p class="text-indigo-700 font-bold mt-1">${escH(smName(s))}</p></div>
                         <div class="flex flex-wrap gap-2 text-sm font-bold text-slate-600"><span class="bg-slate-100 rounded-full px-3 py-1">⏱ ${s.min} минут</span><span class="bg-slate-100 rounded-full px-3 py-1">🎯 ${smMax(s)} оноо</span><span class="bg-slate-100 rounded-full px-3 py-1">📝 ${s.groups[s.groups.length - 1].tab} даалгавар</span>${c ? `<span class="bg-emerald-100 text-emerald-700 rounded-full px-3 py-1">Шилдэг: ${c.best} оноо</span>` : ''}</div>
                         <div class="flex flex-col sm:flex-row gap-3"><button onclick="smStart('${s.id}')" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-7 py-3 rounded-xl">${c ? 'Дахин эхлэх' : 'Эхлэх'}</button>${c ? `<button onclick="smReview('${s.id}')" class="bg-white border-2 border-slate-200 text-slate-700 font-bold px-6 py-3 rounded-xl">Сүүлийн дүн, алдаа (${c.p})</button>` : ''}</div></div>`;
-                }).join('');
+                }).join('')}</div></details>`).join('');
                 return;
             }
             if (SM.res) { root.innerHTML = smResult(SM.res); return; }
@@ -5969,8 +5973,8 @@
         // Багшийн хяналт: сурагчийн жишиг олимпиадын дүнгүүд
         function smTeacherHtml(d) {
             const list = SAMPLES.filter(s => d && d.samples && d.samples[s.id]);
-            return list.length ? `<div class="bg-white rounded-3xl border border-slate-100 shadow-md p-6"><h4 class="font-bold text-slate-800 mb-3">🏆 Олимпиадын жишиг</h4>${list.map(s => { const c = d.samples[s.id];
-                return `<div class="text-sm text-slate-600"><b class="text-slate-800">${escH(smName(s))}</b> · шилдэг: <b class="text-emerald-700">${c.best} / ${smMax(s)}</b> · ${c.n} удаа<div class="flex flex-wrap gap-2 mt-2">${(c.h || []).slice().reverse().map(x => `<span class="bg-slate-100 rounded-lg px-2.5 py-1 text-xs font-semibold">${fmtDate(x.t)}: <b>${x.p}</b> оноо, ${fmtDur(x.sec)}</span>`).join('')}</div></div>`; }).join('')}</div>` : '';
+            return list.length ? `<div class="bg-white rounded-3xl border border-slate-100 shadow-md p-6"><h4 class="font-bold text-slate-800 mb-3">🏆 Олимпиадын жишиг</h4><div class="space-y-4">${smYears().filter(y => list.some(s => s.y === y)).map(y => `<div class="space-y-3"><h5 class="text-sm font-extrabold text-indigo-700">📅 ${y} он</h5>${list.filter(s => s.y === y).map(s => { const c = d.samples[s.id];
+                return `<div class="text-sm text-slate-600"><b class="text-slate-800">${escH(smName(s))}</b> · шилдэг: <b class="text-emerald-700">${c.best} / ${smMax(s)}</b> · ${c.n} удаа<div class="flex flex-wrap gap-2 mt-2">${(c.h || []).slice().reverse().map(x => `<span class="bg-slate-100 rounded-lg px-2.5 py-1 text-xs font-semibold">${fmtDate(x.t)}: <b>${x.p}</b> оноо, ${fmtDur(x.sec)}</span>`).join('')}</div></div>`; }).join('')}</div>`).join('')}</div></div>` : '';
         }
         const smScore = (s, ans) => smFlat(s).reduce((x, q, i) => x + (smOk(q.it, ans[i]) ? q.g.pts : 0), 0);
         function smFinish(auto) {
@@ -6055,6 +6059,7 @@
         }
         function smAdminOpen(email, at) { SMA.email = email; SMA.at = at || 0; renderSampleAdmin(); window.scrollTo(0, 0); }
         async function smAdminLoad() { SMA.email = null; SMA.edit = false; renderSampleAdmin(); [teacherCache] = await Promise.all([Backend.getAll(), Backend.getExams()]); if (!SMA.email && !SMA.edit) renderSampleAdmin(); }
+        function smAdminPick(id) { SMA.id = id; renderSampleAdmin(); }
         // Нэр өөрчлөх маягт
         function smEdit(on) { SMA.edit = on; renderSampleAdmin(); window.scrollTo(0, 0); }
         function smEditHtml(s) {
@@ -6078,7 +6083,7 @@
             if (curScreen === 'sample-admin') smEdit(false);
         }
         function renderSampleAdmin() {
-            const root = document.getElementById('sample-admin-root'), s = SAMPLES.find(x => x.id === SMA.id) || SAMPLES[0];
+            const root = document.getElementById('sample-admin-root'), s = SAMPLES.find(x => x.id === SMA.id) || smOfYear(smYears()[0])[0];
             const list = ROSTER.filter(x => x.role === 'student').map(st => { const d = teacherCache[st.email]; return { st, d, c: d && d.samples && d.samples[s.id] }; });
             if (SMA.edit) { root.innerHTML = smEditHtml(s); return; }
             const cur = SMA.email && list.find(x => x.st.email === SMA.email);
@@ -6095,7 +6100,8 @@
             const ws = Object.values(weak).sort((a, b) => b.st - a.st || b.bad - a.bad).slice(0, 8);
             list.sort((a, b) => (b.c ? b.c.p : -1) - (a.c ? a.c.p : -1));
             root.innerHTML = smHead('Олимпиадын жишгийн хяналт', escH(smName(s)), "showScreen('teacher')", 'Хяналт') +
-                (SAMPLES.length > 1 ? `<div class="flex flex-wrap gap-2">${SAMPLES.map(x => `<button onclick="SMA.id='${x.id}'; renderSampleAdmin()" class="px-3 py-2 rounded-xl border text-sm font-bold ${x === s ? 'bg-indigo-600 text-white' : 'bg-white text-slate-600'}">${escH(smName(x))}</button>`).join('')}</div>` : '') +
+                `<div class="${smBox} p-4 space-y-3"><div class="flex flex-wrap gap-2" role="group" aria-label="Он">${smYears().map(y => `<button onclick="smAdminPick('${smOfYear(y)[0].id}')" aria-pressed="${y === s.y}" class="px-4 py-2 rounded-xl border text-sm font-extrabold ${y === s.y ? 'bg-slate-800 border-slate-800 text-white' : 'bg-white border-slate-200 text-slate-600'}">📅 ${y} он (${smOfYear(y).length})</button>`).join('')}</div>
+                <div class="flex flex-wrap gap-2 border-t border-slate-100 pt-3" role="group" aria-label="Хувилбар">${smOfYear(s.y).map(x => `<button onclick="smAdminPick('${x.id}')" aria-pressed="${x === s}" class="px-3 py-2 rounded-xl border text-sm font-bold ${x === s ? 'bg-indigo-600 border-indigo-600 text-white' : 'bg-white border-slate-200 text-slate-600'}">${escH(smName(x))}</button>`).join('')}</div></div>` +
                 `<button onclick="smEdit(true)" class="bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 font-bold px-4 py-2.5 rounded-xl text-sm">✏️ Нэр өөрчлөх</button>` +
                 `<div class="grid grid-cols-3 gap-3">${[['Ажилласан', did.length + ' / ' + list.length], ['Дундаж оноо', did.length ? avg : '—'], ['Одоо хийж байна', list.filter(x => smLive(x.d, s)).length]].map(x => `<div class="${smBox} p-4 text-center"><div class="text-xs sm:text-sm font-bold text-slate-500">${x[0]}</div><div class="text-xl sm:text-2xl font-extrabold text-slate-800 mt-1">${x[1]}</div></div>`).join('')}</div>` +
                 (ws.length ? `<div class="${smBox} p-5"><h3 class="font-extrabold text-slate-800 mb-3">Хамгийн их алдсан дүрэм <span class="font-semibold text-slate-500 text-sm">(сүүлийн оролдлогоор)</span></h3><div class="space-y-2">${ws.map(w => `<div class="flex justify-between gap-3 text-sm sm:text-base border-b border-slate-100 pb-2"><span class="font-semibold text-slate-700">${escH(w.t)}</span><span class="shrink-0 font-bold text-rose-700">${w.st} сурагч · ${w.bad} алдаа</span></div>`).join('')}</div></div>` : '') +
