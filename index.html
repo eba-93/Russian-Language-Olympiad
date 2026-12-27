@@ -5641,7 +5641,7 @@
         };
         // group.rule: асуулт бүрийн дүрмийн түлхүүр, group.why: яагаад ийм хариулттайг тайлбарлана
         const SAMPLES = [{
-            id: '2025-9-2', title: 'XXVIII Государственная олимпиада школьников по русскому языку', sub: '2025 г. · второй тур · 9 класс (обычный)', min: 90,
+            id: '2025-9-2', title: 'XXVIII Государственная олимпиада школьников по русскому языку', v: 'Вариант А', sub: '2025 г. · второй тур · 9 класс (обычный)', min: 90,
             groups: [
                 { tab: 1, h: 'I. Как вы умеете читать и понимать. А. Лексика. Грамматика', task: 'Прочитайте текст. Обратите внимание на логическую последовательность в тексте и выберите правильный вариант ответа.', pts: 2, title: 'Дом, в котором мы живём',
                     rule: 'gender dat adj past inst gen gen acc dat short conj adv genpl genpl genpl prep acc inf agree gen conj gen dat past conj'.split(' '),
@@ -5681,7 +5681,7 @@
                     items: [{ q: 'Где разговаривают эти люди?', re: /вокзал|касс/i, model: 'Эти люди разговаривают на вокзале.' }, { q: 'Когда Коля собирается поехать в Москву?', re: /суббот/i, model: 'Коля собирается поехать в Москву в субботу.' }] }
             ]
         }, {
-            id: '2025-9-b', title: 'Подготовительный тест к олимпиаде школьников по русскому языку', sub: 'Вариант Б · 9 класс (обычный) · по образцу 2025 г.', min: 90,
+            id: '2025-9-b', title: 'Подготовительный тест к олимпиаде школьников по русскому языку', v: 'Вариант Б', sub: '9 класс (обычный) · по образцу 2025 г.', min: 90,
             groups: [
                 { tab: 1, h: 'I. Как вы умеете читать и понимать. А. Лексика. Грамматика', task: 'Прочитайте текст. Обратите внимание на логическую последовательность в тексте и выберите правильный вариант ответа.', pts: 2, title: 'Город, в котором мы живём',
                     rule: 'gender dat adj past inst gen gen acc dat short conj adv genpl genpl genpl prep acc inf agree gen conj gen dat past conj'.split(' '),
@@ -5719,7 +5719,7 @@
                     items: [{ q: 'Где разговаривают эти люди?', re: /гостиниц|отел/i, model: 'Эти люди разговаривают в гостинице.' }, { q: 'Когда турист собирается приехать в гостиницу?', re: /пятниц/i, model: 'Турист собирается приехать в гостиницу в пятницу.' }] }
             ]
         }, {
-            id: '2025-9-v', title: 'Подготовительный тест к олимпиаде школьников по русскому языку', sub: 'Вариант В · 9 класс (обычный) · по образцу 2025 г.', min: 90,
+            id: '2025-9-v', title: 'Подготовительный тест к олимпиаде школьников по русскому языку', v: 'Вариант В', sub: '9 класс (обычный) · по образцу 2025 г.', min: 90,
             groups: [
                 { tab: 1, h: 'I. Как вы умеете читать и понимать. А. Лексика. Грамматика', task: 'Прочитайте текст. Обратите внимание на логическую последовательность в тексте и выберите правильный вариант ответа.', pts: 2, title: 'Школа, в которой мы учимся',
                     rule: 'gender dat adj past inst gen gen acc dat short conj adv genpl genpl genpl prep acc inf agree gen conj gen dat past conj'.split(' '),
@@ -5757,16 +5757,18 @@
                     items: [{ q: 'Где разговаривают эти люди?', re: /библиотек/i, model: 'Эти люди разговаривают в библиотеке.' }, { q: 'Когда ученик собирается прийти за романом?', re: /сред/i, model: 'Ученик собирается прийти за романом в среду.' }] }
             ]
         }];
-        // Багш нэрийг нь өөрчилж болно: { <жишгийн id>: { title, sub, g: [даалгавар бүрийн нэр] } }, хоосон бол анхны нэр
-        SAMPLES.forEach(s => { s.def = { title: s.title, sub: s.sub, g: s.groups.map(g => g.h) }; });
+        // Багш нэрийг нь өөрчилж болно: { <жишгийн id>: { title, v, sub, g: [даалгавар бүрийн нэр] } }, хоосон бол анхны нэр
+        SAMPLES.forEach(s => { s.def = { title: s.title, v: s.v, sub: s.sub, g: s.groups.map(g => g.h) }; });
         function smApplyNames(names) {
             SAMPLES.forEach(s => {
                 const n = (names && names[s.id]) || {}, g = n.g || [];
                 s.title = n.title || s.def.title;
+                s.v = n.v || s.def.v;
                 s.sub = n.sub || s.def.sub;
                 s.groups.forEach((x, i) => { x.h = g[i] || s.def.g[i]; });
             });
         }
+        const smName = s => s.v + ' · ' + s.sub;   // хувилбар үргэлж харагдана
         const SM = { s: null, tab: 1, ans: [], end: 0, start: 0, res: null, timer: null };
         const smFlat = s => s.groups.flatMap(g => g.items.map((it, n) => ({ g, it, n })));
         const smMax = s => smFlat(s).reduce((x, q) => x + q.g.pts, 0);
@@ -5794,7 +5796,7 @@
             // Багшийн сүүлд өөрчилсөн нэрийг харуулна
             if (!SM.s && !SM.res) Backend.getExams().then(() => { if (curScreen === 'sample' && !SM.s && !SM.res) renderSample(); }).catch(() => {});
         }
-        function smNow() { setNow({ k: 'sample', sid: SM.s.id, label: 'Олимпиадын жишиг · ' + SM.s.sub.split(' · ')[0], t: SM.start, i: SM.ans.filter(a => a !== null && a !== '').length, n: SM.ans.length }); }
+        function smNow() { setNow({ k: 'sample', sid: SM.s.id, label: 'Олимпиадын жишиг · ' + SM.s.v, t: SM.start, i: SM.ans.filter(a => a !== null && a !== '').length, n: SM.ans.length }); }
         function smStart(id) {
             const s = SAMPLES.find(x => x.id === id);
             if (!confirm(s.min + ' минутын хугацаа шууд эхэлж, хуудаснаас гарсан ч зогсохгүй. Эхлэх үү?')) return;
@@ -5845,7 +5847,7 @@
             if (!SM.s && !SM.res) {
                 root.innerHTML = smHead('Олимпиадын жишиг', 'Хугацаатай, төгсгөлд нь оноо, алдааг харуулна', "showScreen('home')", 'Буцах') + SAMPLES.map(s => {
                     const c = smRec(s.id);
-                    return `<div class="${smBox} p-5 sm:p-7 space-y-4"><div><h3 class="text-lg sm:text-xl font-extrabold text-slate-800">${escH(s.title)}</h3><p class="text-indigo-700 font-bold mt-1">${escH(s.sub)}</p></div>
+                    return `<div class="${smBox} p-5 sm:p-7 space-y-4"><div><h3 class="text-lg sm:text-xl font-extrabold text-slate-800">${escH(s.title)}</h3><p class="text-indigo-700 font-bold mt-1">${escH(smName(s))}</p></div>
                         <div class="flex flex-wrap gap-2 text-sm font-bold text-slate-600"><span class="bg-slate-100 rounded-full px-3 py-1">⏱ ${s.min} минут</span><span class="bg-slate-100 rounded-full px-3 py-1">🎯 ${smMax(s)} оноо</span><span class="bg-slate-100 rounded-full px-3 py-1">📝 ${s.groups[s.groups.length - 1].tab} даалгавар</span>${c ? `<span class="bg-emerald-100 text-emerald-700 rounded-full px-3 py-1">Шилдэг: ${c.best} оноо</span>` : ''}</div>
                         <div class="flex flex-col sm:flex-row gap-3"><button onclick="smStart('${s.id}')" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-7 py-3 rounded-xl">${c ? 'Дахин эхлэх' : 'Эхлэх'}</button>${c ? `<button onclick="smReview('${s.id}')" class="bg-white border-2 border-slate-200 text-slate-700 font-bold px-6 py-3 rounded-xl">Сүүлийн дүн, алдаа (${c.p})</button>` : ''}</div></div>`;
                 }).join('');
@@ -5881,7 +5883,7 @@
         function smTeacherHtml(d) {
             const list = SAMPLES.filter(s => d && d.samples && d.samples[s.id]);
             return list.length ? `<div class="bg-white rounded-3xl border border-slate-100 shadow-md p-6"><h4 class="font-bold text-slate-800 mb-3">🏆 Олимпиадын жишиг</h4>${list.map(s => { const c = d.samples[s.id];
-                return `<div class="text-sm text-slate-600"><b class="text-slate-800">${escH(s.sub)}</b> · шилдэг: <b class="text-emerald-700">${c.best} / ${smMax(s)}</b> · ${c.n} удаа<div class="flex flex-wrap gap-2 mt-2">${(c.h || []).slice().reverse().map(x => `<span class="bg-slate-100 rounded-lg px-2.5 py-1 text-xs font-semibold">${fmtDate(x.t)}: <b>${x.p}</b> оноо, ${fmtDur(x.sec)}</span>`).join('')}</div></div>`; }).join('')}</div>` : '';
+                return `<div class="text-sm text-slate-600"><b class="text-slate-800">${escH(smName(s))}</b> · шилдэг: <b class="text-emerald-700">${c.best} / ${smMax(s)}</b> · ${c.n} удаа<div class="flex flex-wrap gap-2 mt-2">${(c.h || []).slice().reverse().map(x => `<span class="bg-slate-100 rounded-lg px-2.5 py-1 text-xs font-semibold">${fmtDate(x.t)}: <b>${x.p}</b> оноо, ${fmtDur(x.sec)}</span>`).join('')}</div></div>`; }).join('')}</div>` : '';
         }
         const smScore = (s, ans) => smFlat(s).reduce((x, q, i) => x + (smOk(q.it, ans[i]) ? q.g.pts : 0), 0);
         function smFinish(auto) {
@@ -5950,7 +5952,7 @@
                     ${x.rule.quiz && !teacher ? `<button onclick="smPractice(${x.rule.quiz})" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-5 py-2.5 rounded-xl text-sm">Энэ дүрмээр дасгал хийх &rarr;</button>` : ''}</section>`).join('')}
                 ${good.length ? `<div class="${smBox} p-5"><h3 class="font-extrabold text-emerald-700 mb-3">✓ Алдаагүй сэдэв</h3><div class="flex flex-wrap gap-2">${good.map(x => `<span class="bg-emerald-50 text-emerald-800 border border-emerald-200 rounded-full px-3 py-1 text-sm font-semibold">${escH(x.rule.t)}</span>`).join('')}</div></div>` : ''}`;
         }
-        const smResult = R => smHead('Дүн', escH(R.s.sub), 'smClose()', 'Буцах') + smReport(R, false);
+        const smResult = R => smHead('Дүн', escH(smName(R.s)), 'smClose()', 'Буцах') + smReport(R, false);
 
         // --- Багш: олимпиадын жишгийн хяналт ---
         const SMA = { id: null, email: null, at: 0, edit: false };   // сонгосон жишиг, сурагч, оролдлого
@@ -5971,9 +5973,9 @@
         function smEditHtml(s) {
             const field = (id, label, val, def) => `<div><label for="${id}" class="block text-sm font-bold text-slate-600 mb-1.5">${label}</label><input id="${id}" maxlength="160" autocomplete="off" value="${escH(val)}" placeholder="${escH(def)}" class="w-full px-4 py-3 rounded-xl border-2 border-slate-200 focus:border-indigo-500 outline-none font-semibold text-slate-800"></div>`;
             const label = g => { const same = s.groups.filter(x => x.tab === g.tab); return 'Задание ' + g.tab + (same.length > 1 ? 'АБВГД'[same.indexOf(g)] : ''); };
-            return smHead('Нэр өөрчлөх', escH(s.sub), 'smEdit(false)', 'Болих') +
+            return smHead('Нэр өөрчлөх', escH(smName(s)), 'smEdit(false)', 'Болих') +
                 `<form onsubmit="event.preventDefault(); smSaveNames('${s.id}')" class="${smBox} p-5 sm:p-6 space-y-4"><p class="text-sm text-slate-500">Нүдийг хоосон үлдээвэл анхны нэр нь буцаж гарна.</p>
-                ${field('sm-n-title', 'Олимпиадын нэр', s.title, s.def.title)}${field('sm-n-sub', 'Он, тур, анги', s.sub, s.def.sub)}
+                ${field('sm-n-title', 'Олимпиадын нэр', s.title, s.def.title)}${field('sm-n-v', 'Хувилбар', s.v, s.def.v)}${field('sm-n-sub', 'Он, тур, анги', s.sub, s.def.sub)}
                 <h3 class="font-extrabold text-slate-800 pt-2">Даалгаврууд</h3>${s.groups.map((g, i) => field('sm-n-g' + i, label(g), g.h, s.def.g[i])).join('')}
                 <div id="sm-n-err" role="alert" class="hidden text-sm font-bold text-rose-700 bg-rose-50 border border-rose-200 rounded-xl p-3">Хадгалж чадсангүй. Интернэтээ шалгаад дахин оролдоно уу.</div>
                 <button id="sm-n-save" class="w-full sm:w-auto bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-7 py-3 rounded-xl">Хадгалах</button></form>`;
@@ -5982,7 +5984,7 @@
             const s = SAMPLES.find(x => x.id === id), btn = document.getElementById('sm-n-save');
             // Анхны нэртэй ижил бол хоосон хадгална
             const val = (k, def) => { const v = document.getElementById('sm-n-' + k).value.trim(); return v === def ? '' : v; };
-            const names = { title: val('title', s.def.title), sub: val('sub', s.def.sub), g: s.def.g.map((d, i) => val('g' + i, d)) };
+            const names = { title: val('title', s.def.title), v: val('v', s.def.v), sub: val('sub', s.def.sub), g: s.def.g.map((d, i) => val('g' + i, d)) };
             btn.disabled = true;
             if (!await Backend.saveSampleNames(id, names)) { btn.disabled = false; document.getElementById('sm-n-err').classList.remove('hidden'); return; }
             await Backend.getExams();
@@ -5995,7 +5997,7 @@
             const cur = SMA.email && list.find(x => x.st.email === SMA.email);
             if (cur && cur.c) {
                 const tries = smTries(cur.c), t = tries[SMA.at] || tries[0];
-                root.innerHTML = smHead(escH(cur.st.name), escH(s.sub), 'smAdminOpen(null)', 'Жагсаалт') +
+                root.innerHTML = smHead(escH(cur.st.name), escH(smName(s)), 'smAdminOpen(null)', 'Жагсаалт') +
                     `<div class="flex flex-wrap gap-2">${tries.map((x, i) => `<button onclick="smAdminOpen('${cur.st.email}', ${i})" aria-pressed="${x === t}" class="px-3 py-2 rounded-xl border text-sm font-bold ${x === t ? 'bg-indigo-600 border-indigo-600 text-white' : 'bg-white border-slate-200 text-slate-600'}">${fmtDate(x.t)} · ${x.p} оноо</button>`).join('')}</div>` +
                     (t.ans ? smReport({ s, ans: t.ans, sec: t.sec, p: t.p }, true) : `<div class="${smBox} p-6 text-slate-600">Энэ оролдлогын хариултууд хадгалагдаагүй, зөвхөн оноо үлдсэн.</div>`);
                 return;
@@ -6005,8 +6007,8 @@
             did.forEach(x => smByRule(s, x.c.ans).forEach(k => { if (k.bad.length) { const w = weak[k.key] || (weak[k.key] = { t: k.rule.t, st: 0, bad: 0 }); w.st++; w.bad += k.bad.length; } }));
             const ws = Object.values(weak).sort((a, b) => b.st - a.st || b.bad - a.bad).slice(0, 8);
             list.sort((a, b) => (b.c ? b.c.p : -1) - (a.c ? a.c.p : -1));
-            root.innerHTML = smHead('Олимпиадын жишгийн хяналт', escH(s.sub), "showScreen('teacher')", 'Хяналт') +
-                (SAMPLES.length > 1 ? `<div class="flex flex-wrap gap-2">${SAMPLES.map(x => `<button onclick="SMA.id='${x.id}'; renderSampleAdmin()" class="px-3 py-2 rounded-xl border text-sm font-bold ${x === s ? 'bg-indigo-600 text-white' : 'bg-white text-slate-600'}">${escH(x.sub)}</button>`).join('')}</div>` : '') +
+            root.innerHTML = smHead('Олимпиадын жишгийн хяналт', escH(smName(s)), "showScreen('teacher')", 'Хяналт') +
+                (SAMPLES.length > 1 ? `<div class="flex flex-wrap gap-2">${SAMPLES.map(x => `<button onclick="SMA.id='${x.id}'; renderSampleAdmin()" class="px-3 py-2 rounded-xl border text-sm font-bold ${x === s ? 'bg-indigo-600 text-white' : 'bg-white text-slate-600'}">${escH(smName(x))}</button>`).join('')}</div>` : '') +
                 `<button onclick="smEdit(true)" class="bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 font-bold px-4 py-2.5 rounded-xl text-sm">✏️ Нэр өөрчлөх</button>` +
                 `<div class="grid grid-cols-3 gap-3">${[['Ажилласан', did.length + ' / ' + list.length], ['Дундаж оноо', did.length ? avg : '—'], ['Одоо хийж байна', list.filter(x => smLive(x.d, s)).length]].map(x => `<div class="${smBox} p-4 text-center"><div class="text-xs sm:text-sm font-bold text-slate-500">${x[0]}</div><div class="text-xl sm:text-2xl font-extrabold text-slate-800 mt-1">${x[1]}</div></div>`).join('')}</div>` +
                 (ws.length ? `<div class="${smBox} p-5"><h3 class="font-extrabold text-slate-800 mb-3">Хамгийн их алдсан дүрэм <span class="font-semibold text-slate-500 text-sm">(сүүлийн оролдлогоор)</span></h3><div class="space-y-2">${ws.map(w => `<div class="flex justify-between gap-3 text-sm sm:text-base border-b border-slate-100 pb-2"><span class="font-semibold text-slate-700">${escH(w.t)}</span><span class="shrink-0 font-bold text-rose-700">${w.st} сурагч · ${w.bad} алдаа</span></div>`).join('')}</div></div>` : '') +
