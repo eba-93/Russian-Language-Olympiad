@@ -4384,9 +4384,9 @@
             else { lastInput = Date.now(); pushPresence(); }
         });
 
-        // ---------- Цонх солихыг хянах (тулаан, багшийн шалгалт) ----------
+        // ---------- Цонх солихыг хянах (тулаан, багшийн шалгалт, олимпиадын жишиг) ----------
         // 1 дэх удаа: сануулга · 2 дахь удаа: тулаанд хожигдсон / шалгалт дууссан гэж тооцно
-        const focusGuard = { cur: null, lastAt: 0 };
+        const focusGuard = { cur: null, away: false, lock: null };
         // opt: { strikes, isLive(), onWarn(), onFail(), warnText, failText }
         function guardStart(opt) { focusGuard.cur = Object.assign({ strikes: 0 }, opt); }
         function guardStop() { focusGuard.cur = null; }
@@ -4405,25 +4405,46 @@
             el.querySelector('button').onclick = () => el.remove();
             document.body.appendChild(el);
         }
-        function guardLeave() {
-            const g = focusGuard.cur;
-            if (!g) return;
-            if (!g.isLive()) { guardStop(); return; }
-            const now = Date.now();
-            if (now - focusGuard.lastAt < 2000) return;   // blur ба visibilitychange нэг үйлдлээр давхар ирнэ
-            focusGuard.lastAt = now;
-            g.strikes++;
-            if (g.strikes === 1) {
-                if (g.onWarn) g.onWarn();
-                guardModal('⚠️', 'Анхааруулга!', g.warnText, 'warn');
-            } else {
-                guardStop();
-                g.onFail();
-                guardModal('⛔', g.failTitle, g.failText, 'bad');
-            }
+        // Одоо хүчинтэй хяналтууд (тулаан/шалгалт ба олимпиадын жишиг зэрэг явж байж болно)
+        function guardLive() {
+            if (focusGuard.cur && !focusGuard.cur.isLive()) guardStop();
+            return [smGuard(), focusGuard.cur].filter(Boolean);
         }
-        document.addEventListener('visibilitychange', () => { if (document.hidden) guardLeave(); });
-        window.addEventListener('blur', () => guardLeave());
+        // Нэг удаа гараад буцаж ирэх хүртэл хэдэн ч дохио (blur, visibilitychange) ирсэн нэг л удаад тооцно
+        function guardLeave() {
+            if (focusGuard.away) return;
+            focusGuard.away = true;
+            guardLive().forEach(g => {
+                if (!g.strikes) {
+                    g.strikes = 1;
+                    if (g.onWarn) g.onWarn();
+                    guardModal('⚠️', 'Анхааруулга!', g.warnText, 'warn');
+                } else {
+                    if (g === focusGuard.cur) guardStop();
+                    g.onFail();
+                    guardModal('⛔', g.failTitle, g.failText, 'bad');
+                }
+            });
+        }
+        function guardBack() {
+            if (!focusGuard.away) return;
+            focusGuard.away = false;
+            smWarnSeen();
+        }
+        document.addEventListener('visibilitychange', () => { if (document.hidden) guardLeave(); else if (document.hasFocus()) guardBack(); });
+        // Аппын өөрийн confirm/alert цонх ч blur өгдөг тул фокус үнэхээр алдагдсан эсэхийг дахин шалгана
+        window.addEventListener('blur', () => setTimeout(() => { if (document.hidden || !document.hasFocus()) guardLeave(); }, 300));
+        window.addEventListener('focus', guardBack);
+        ['pointerdown', 'keydown'].forEach(ev => document.addEventListener(ev, guardBack, true));
+        // Хяналттай үед утасны дэлгэц өөрөө унтарч, гарсанд тооцогдохоос сэргийлнэ
+        setInterval(async () => {
+            if (!navigator.wakeLock || document.hidden) return;
+            const live = guardLive().length > 0, l = focusGuard.lock;
+            try {
+                if (live && (!l || l.released)) focusGuard.lock = await navigator.wakeLock.request('screen');
+                else if (!live && l) { focusGuard.lock = null; await l.release(); }
+            } catch (e) {}
+        }, 3000);
 
         // ---------- Апп-д зарцуулсан хугацаа + одоогийн төлөв ----------
         // appSec: апп нээлттэй, сурагч сүүлийн 3 минутад идэвхтэй байсан хугацаа (сек)
@@ -6233,19 +6254,35 @@
         const smMax = s => smFlat(s).reduce((x, q) => x + q.g.pts, 0);
         const smKey = () => 'ru_sample_' + (currentUser ? currentUser.email : '');
         const smOk = (it, a) => it.o ? a === it.a : typeof a === 'string' && it.re.test(a);
-        const smStore = () => { try { if (SM.s) localStorage.setItem(smKey(), JSON.stringify({ u: currentUser.email, id: SM.s.id, ans: SM.ans, start: SM.start, end: SM.end, tab: SM.tab, heard: SM.heard || {}, fin: SM.fin, at: Date.now() })); } catch (e) {} SM.dirty = true; };
+        const smStore = () => { try { if (SM.s) localStorage.setItem(smKey(), JSON.stringify({ u: currentUser.email, id: SM.s.id, ans: SM.ans, start: SM.start, end: SM.end, tab: SM.tab, heard: SM.heard || {}, warn: SM.warn || 0, fin: SM.fin, at: Date.now() })); } catch (e) {} SM.dirty = true; };
         // Сурагч жишиг бүрийг нэг л удаа ажиллана (багшид хязгааргүй). Эхэлсэн оролдлого userData.smOn-д хадгалагдаж, өөр төхөөрөмж дээр үргэлжилнэ
         const smStudent = () => !!(userData && currentUser && currentUser.role === 'student' && userData.email === currentUser.email);
         function smSync() {
             if (!SM.s || SM.fin || !smStudent()) return;
             SM.dirty = false; SM.syncAt = Date.now();
-            userData.smOn = { id: SM.s.id, ans: SM.ans, start: SM.start, end: SM.end, tab: SM.tab, heard: SM.heard || {}, at: Date.now() };
+            userData.smOn = { id: SM.s.id, ans: SM.ans, start: SM.start, end: SM.end, tab: SM.tab, heard: SM.heard || {}, warn: SM.warn || 0, at: Date.now() };
             Backend.patch(userData.email, { smOn: userData.smOn });
         }
         function smResume(d) {
-            Object.assign(SM, { s: SAMPLES.find(x => x.id === d.id), u: currentUser.email, ans: d.ans, start: d.start, end: d.end, tab: d.tab || 1, heard: d.heard || {}, saying: null, mute: false, fin: d.fin || null, res: null });
-            if (SM.fin) smSubmit(); else smRun();
+            Object.assign(SM, { s: SAMPLES.find(x => x.id === d.id), u: currentUser.email, ans: d.ans, start: d.start, end: d.end, tab: d.tab || 1, heard: d.heard || {}, saying: null, mute: false, warn: d.warn || 0, fin: d.fin || null, res: null });
+            if (SM.fin) { smSubmit(); return; }
+            smRun();
+            // Хуудсаа хаагаад буцаж ирсэн сурагчид сануулгыг одоо харуулна
+            if (SM.warn === 1 && smGuard()) { guardModal('⚠️', 'Анхааруулга!', SM_WARN, 'warn'); smWarnSeen(); }
         }
+        // Цонх солих хяналт. SM.warn: 0 — гараагүй, 1 — гарсан ч сануулгыг хараагүй, 2 — сануулга авсан (дараагийн удаад зогсоно)
+        const SM_WARN = 'Олимпиадын жишиг ажиллаж байхдаа өөр цонх, таб эсвэл апп руу шилжих, хуудсаа хаах, дахин ачаалах болохгүй. <b>Дахин шилжвэл ажил шууд зогсож</b>, хариулаагүй асуултууд буруу гэж тооцогдоно.';
+        function smGuard() {
+            if (!SM.s || SM.fin || !smStudent() || SM.u !== currentUser.email || Date.now() >= SM.end) return null;
+            return {
+                strikes: SM.warn === 2 ? 1 : 0, warnText: SM_WARN, failTitle: 'Ажил зогслоо',
+                failText: 'Та дахин өөр цонх руу шилжсэн тул олимпиадын жишиг зогслоо. Хариулаагүй асуултууд буруу гэж тооцогдсон бөгөөд багшид харагдана.',
+                onWarn: () => { SM.warn = 1; smStore(); smSync(); },
+                onFail: () => smFinish('left')
+            };
+        }
+        function smWarnSeen() { if (SM.warn === 1 && smGuard()) { SM.warn = 2; smStore(); smSync(); } }
+        const smFlag = c => c.left ? '<div class="text-sm font-bold text-rose-600">⛔ Цонх 2 удаа сольсон — ажил зогссон</div>' : c.warn ? '<div class="text-sm font-bold text-amber-700">⚠️ Цонх 1 удаа сольсон</div>' : '';
         const smRec = id => (userData && userData.samples && userData.samples[id]) || null;
         // Багш дахин ажиллах эрх нээвэл дүн дээр again: true тавина. Хуучин дүн, түүх үлдэнэ, дараагийн оролдлого дуусахад эрх хаагдана
         const smDone = c => !!(c && !c.again);
@@ -6266,7 +6303,7 @@
                 const ok = x => x && SAMPLES.some(y => y.id === x.id) && (!smStudent() || smLiveTry(x, smRec(x.id)));
                 if (!ok(d) || d.u !== currentUser.email) d = null;
                 const on = smStudent() && ok(userData.smOn) ? userData.smOn : null;
-                if (on && (!d || d.start !== on.start || (!d.fin && (d.at || 0) < on.at))) d = on;
+                if (on && (!d || d.start !== on.start || (!d.fin && (d.at || 0) < on.at))) d = Object.assign({}, on, { warn: Math.max(on.warn || 0, d && d.start === on.start ? d.warn || 0 : 0) });
                 if (d) smResume(d);
             }
             if (SM.s && !SM.fin) smNow();
@@ -6283,7 +6320,7 @@
         async function smStart(id) {
             const s = SAMPLES.find(x => x.id === id), me = currentUser.email, solo = smStudent();
             if (SM.busy || (solo && smDone(smRec(id)))) return;
-            if (!confirm((solo ? 'Энэ жишгийг зөвхөн НЭГ удаа ажиллана, дахин эхлэх боломжгүй. ' : '') + s.min + ' минутын хугацаа шууд эхэлж, хуудаснаас гарсан ч зогсохгүй. Эхлэх үү?')) return;
+            if (!confirm((solo ? 'Энэ жишгийг зөвхөн НЭГ удаа ажиллана, дахин эхлэх боломжгүй. ' : '') + s.min + ' минутын хугацаа шууд эхэлж, хуудаснаас гарсан ч зогсохгүй.' + (solo ? ' Өөр цонх, апп руу шилжвэл эхний удаад сануулж, дараагийн удаад ажлыг шууд зогсооно.' : '') + ' Эхлэх үү?')) return;
             let on = { id, ans: smFlat(s).map(() => null), start: Date.now(), end: Date.now() + s.min * 60000, tab: 1, at: Date.now() };
             if (solo) {
                 SM.busy = true;
@@ -6437,14 +6474,14 @@
         function smFinish(auto) {
             const s = SM.s;
             if (!s || SM.fin) return;
-            if (auto !== true) {
+            if (auto !== true && auto !== 'left') {
                 const left = SM.ans.filter((a, i) => !smAnswered(i)).length;
                 if (!confirm((left ? left + ' асуултад хариулаагүй байна. ' : '') + 'Дуусгаж, оноогоо харах уу?')) return;
                 if (SM.s !== s || SM.fin) return;
             }
             clearInterval(SM.timer);
             smHush();
-            SM.fin = { sec: Math.round((Math.min(Date.now(), SM.end) - SM.start) / 1000), auto: auto === true, t: Date.now() };
+            SM.fin = { sec: Math.round((Math.min(Date.now(), SM.end) - SM.start) / 1000), auto: auto === true, left: auto === 'left' ? 1 : 0, t: Date.now() };
             smStore();
             setNow(null);
             smSubmit();
@@ -6454,13 +6491,14 @@
             const s = SM.s, f = SM.fin, me = SM.u;
             if (!s || !f || f.busy) return;
             const p = smScore(s, SM.ans);
+            const left = f.left || 0, warn = SM.warn ? 1 : 0;
             let c = { p, sec: f.sec, ans: SM.ans, t: f.t };
             if (smStudent()) {
                 f.err = false; f.busy = true;
                 renderSample();
                 const start = SM.start, rec = o => ({
-                    best: Math.max(o ? o.best || 0 : 0, p), n: (o ? o.n || 0 : 0) + 1, p, sec: f.sec, t: f.t, ans: SM.ans, again: false,
-                    h: (o ? o.h || [] : []).map(x => !x.ans && x.t === o.t ? Object.assign({}, x, { ans: o.ans }) : x).concat({ t: f.t, p, sec: f.sec }).slice(-20)
+                    best: Math.max(o ? o.best || 0 : 0, p), n: (o ? o.n || 0 : 0) + 1, p, sec: f.sec, t: f.t, ans: SM.ans, again: false, left, warn,
+                    h: (o ? o.h || [] : []).map(x => !x.ans && x.t === o.t ? Object.assign({}, x, { ans: o.ans }) : x).concat({ t: f.t, p, sec: f.sec, left, warn }).slice(-20)
                 });
                 let r = null;
                 try { r = await Backend.sampleTx(me, d => { const o = d.samples && d.samples[s.id]; return smLiveTry({ start }, o) ? { samples: { [s.id]: rec(o) }, smOn: null, lastActive: f.t } : { smOn: null }; }); } catch (e) { console.warn(e); }
@@ -6472,12 +6510,12 @@
                 c = r.samples[s.id];
             }
             try { localStorage.removeItem(smKey()); } catch (e) {}
-            SM.res = { s, u: me, ans: c.ans, sec: c.sec, p: c.p, auto: f.auto && c.t === f.t };
+            SM.res = { s, u: me, ans: c.ans, sec: c.sec, p: c.p, left: c.left, warn: c.warn, auto: f.auto && c.t === f.t };
             SM.s = null; SM.fin = null;
             renderSample();
             if (curScreen === 'sample') window.scrollTo(0, 0);
         }
-        function smReview(id) { const c = smRec(id); SM.res = { s: SAMPLES.find(x => x.id === id), u: currentUser.email, ans: c.ans, sec: c.sec, p: c.p }; renderSample(); window.scrollTo(0, 0); }
+        function smReview(id) { const c = smRec(id); SM.res = { s: SAMPLES.find(x => x.id === id), u: currentUser.email, ans: c.ans, sec: c.sec, p: c.p, left: c.left, warn: c.warn }; renderSample(); window.scrollTo(0, 0); }
         function smClose() { SM.res = null; renderSample(); window.scrollTo(0, 0); }
         // Бичвэрийн нүхтэй асуултыг өгүүлбэрээр нь харуулна (бусад нүхийг зөв үгээр нөхнө)
         function smSentence(g, n) {
@@ -6509,7 +6547,7 @@
             const err = i => { const q = all[i]; return `<div class="border-l-4 border-rose-300 pl-4 py-1"><div class="text-slate-800"><span class="text-xs font-bold text-slate-500">Задание ${q.g.tab}, №${q.n + 1}</span><br>${q.g.text ? smSentence(q.g, q.n) : escH(q.it.q)}</div>
                 <div class="mt-1 font-bold"><span class="text-rose-600">✗ ${lab(q, R.ans[i])}</span></div><div class="font-bold text-emerald-700">✓ ${q.it.o ? lab(q, q.it.a) : escH(q.it.model)}</div>
                 ${q.g.pics ? `<img src="${q.g.pics[q.it.a]}" alt="" class="my-2 h-24 rounded-lg">` : ''}<div class="text-sm text-slate-600 mt-0.5">💡 ${escH(q.g.why[q.n])}</div></div>`; };
-            return `<div class="${smBox} p-6 sm:p-8 text-center space-y-2">${R.auto ? '<div class="text-rose-600 font-bold">⏰ Хугацаа дууссан тул автоматаар хураагдлаа.</div>' : ''}
+            return `<div class="${smBox} p-6 sm:p-8 text-center space-y-2">${R.auto ? '<div class="text-rose-600 font-bold">⏰ Хугацаа дууссан тул автоматаар хураагдлаа.</div>' : ''}${smFlag(R)}
                     <div class="text-5xl sm:text-6xl font-extrabold text-indigo-700">${R.p}<span class="text-2xl text-slate-400"> / ${max}</span></div>
                     <div class="text-slate-600 font-bold">Зөв: ${all.length - wrong} · Алдаа: ${wrong} · Хугацаа: ${smClock(R.sec * 1000)}</div>
                     <div class="flex flex-wrap justify-center gap-2 pt-2">${s.groups.map((g, gi) => { const got = all.reduce((x, q, i) => x + (q.g === g && smOk(q.it, R.ans[i]) ? g.pts : 0), 0), full = g.items.length * g.pts, two = s.groups.filter(y => y.tab === g.tab).length > 1; return `<span class="rounded-full px-3 py-1 text-sm font-bold ${got === full ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}">Задание ${g.tab}${two ? (s.groups[gi - 1].tab === g.tab ? 'Б' : 'А') : ''}: ${got}/${full}</span>`; }).join('')}</div></div>
@@ -6591,7 +6629,7 @@
                 const tries = smTries(cur.c), t = tries[SMA.at] || tries[0];
                 root.innerHTML = smHead(escH(cur.st.name), escH(smName(s)), 'smAdminOpen(null)', 'Жагсаалт') +
                     `<div class="flex flex-wrap gap-2">${tries.map((x, i) => `<button onclick="smAdminOpen('${cur.st.email}', ${i})" aria-pressed="${x === t}" class="px-3 py-2 rounded-xl border text-sm font-bold ${x === t ? 'bg-indigo-600 border-indigo-600 text-white' : 'bg-white border-slate-200 text-slate-600'}">${fmtDate(x.t)} · ${x.p} оноо</button>`).join('')}</div><div class="flex flex-wrap items-center gap-3">${smAgainBtn(cur.st.email, s.id, cur.c)}${cur.c.again ? SM_AGAIN : ''}</div>` +
-                    (t.ans ? smReport({ s, ans: t.ans, sec: t.sec, p: t.p }, true) : `<div class="${smBox} p-6 text-slate-600">Энэ оролдлогын хариултууд хадгалагдаагүй, зөвхөн оноо үлдсэн.</div>`);
+                    (t.ans ? smReport({ s, ans: t.ans, sec: t.sec, p: t.p, left: t.left, warn: t.warn }, true) : `<div class="${smBox} p-6 text-slate-600">Энэ оролдлогын хариултууд хадгалагдаагүй, зөвхөн оноо үлдсэн.</div>`);
                 return;
             }
             const did = list.filter(x => x.c), avg = did.length ? Math.round(did.reduce((a, x) => a + x.c.p, 0) / did.length) : 0;
@@ -6608,7 +6646,7 @@
                 `<div class="space-y-3">${list.map(x => { const live = smLive(x.d, s), top = x.c ? smByRule(s, x.c.ans).filter(k => k.bad.length).slice(0, 3) : [];
                     return `<div class="${smBox} p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-5"><div class="min-w-0 flex-1"><div class="font-extrabold text-slate-800">${escH(x.st.name)}</div>
                         ${live ? `<div class="text-sm font-bold text-emerald-700">🟢 Одоо хийж байна (${x.d.now.i || 0}/${x.d.now.n || 0}), ${fmtDur((Date.now() - x.d.now.t) / 1000)}</div>` : ''}
-                        ${x.c ? `<div class="text-sm text-slate-500">${fmtDate(x.c.t)} · ${fmtDur(x.c.sec)} · ${x.c.n} удаа · шилдэг ${x.c.best}</div>${top.length ? `<div class="text-sm text-rose-700 mt-1"><b>Сул:</b> ${top.map(k => escH(k.rule.t)).join(' · ')}</div>` : ''}${x.c.again ? SM_AGAIN : ''}` : live ? '' : '<div class="text-sm text-slate-400">Ажиллаагүй</div>'}</div>
+                        ${x.c ? `<div class="text-sm text-slate-500">${fmtDate(x.c.t)} · ${fmtDur(x.c.sec)} · ${x.c.n} удаа · шилдэг ${x.c.best}</div>${top.length ? `<div class="text-sm text-rose-700 mt-1"><b>Сул:</b> ${top.map(k => escH(k.rule.t)).join(' · ')}</div>` : ''}${smFlag(x.c)}${x.c.again ? SM_AGAIN : ''}` : live ? '' : '<div class="text-sm text-slate-400">Ажиллаагүй</div>'}</div>
                         ${x.c ? `<div class="flex flex-wrap items-center gap-3"><span class="text-2xl font-extrabold ${x.c.p >= 80 ? 'text-emerald-700' : x.c.p >= 60 ? 'text-amber-700' : 'text-rose-700'}">${x.c.p}<span class="text-sm text-slate-400"> / ${smMax(s)}</span></span><button onclick="smAdminOpen('${x.st.email}')" class="ml-auto bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-4 py-2 rounded-xl text-sm">Алдаа харах</button>${smAgainBtn(x.st.email, s.id, x.c)}</div>` : ''}</div>`; }).join('')}</div>`;
         }
 
@@ -8879,7 +8917,7 @@
             window.scrollTo({ top: 0, behavior: 'smooth' });
             return;
         }
-        if (id !== 'battle-play') { if (B.play) guardStop(); B.play = null; if (userData && userData.now && userData.now.k === 'b') setNow(null); }
+        if (id !== 'battle-play') { B.play = null; if (userData && userData.now && userData.now.k === 'b') setNow(null); }
         _show(id);
         if (id === 'battle' && isStudentView()) renderBattle();
         if (id === 'battle-play') renderPlay();
@@ -9221,13 +9259,14 @@
         const S = side.toUpperCase();
         if (d.status === 'active' && !d[doneKey(side)]) guardStart({
             strikes: d['warn' + S] || 0,
-            isLive: () => { const x = B.docs[id]; return !!(B.play && B.play.id === id && x && x.status === 'active' && !x[doneKey(side)]); },
+            isLive: () => { const x = B.docs[id]; return !!(x && x.status === 'active' && !x[doneKey(side)]); },
             warnText: 'Тулааны үеэр өөр цонх, таб эсвэл апп руу шилжиж болохгүй. <b>Дахин шилжвэл та шууд хожигдсон гэж тооцогдоно.</b>',
             failTitle: 'Та хожигдлоо',
             failText: 'Та тулааны үеэр дахин өөр цонх руу шилжсэн тул хожигдсон гэж тооцогдлоо.',
             onWarn: () => { B.docs[id]['warn' + S] = 1; bdoc(id).update({ ['warn' + S]: 1 }).catch(() => {}); },
             onFail: () => battleLoseByLeave(id, side)
         });
+        if (focusGuard.cur && focusGuard.cur.strikes && focusGuard.cur.isLive()) guardModal('⚠️', 'Анхааруулга!', focusGuard.cur.warnText, 'warn');
         setNow({ k: 'b', label: 'Тулаан: ' + (side === 'a' ? d.toName : d.fromName) + '-тай · ' + modeLabel(d), i: have, n: d.qs.length });
     }
 
