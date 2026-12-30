@@ -4747,21 +4747,24 @@
                 out.acts.push({ t: se.t, name: MODE_NAMES[se.m] || String(se.m), sec: se.sec || 0, c: se.c || 0, n: se.n || 0, tot: se.tot || se.n || 0, done: !!se.done });
                 out.answers += se.n || 0; out.correct += se.c || 0;
             });
+            // Шалгалт, жишиг, тулаан, даалгавар: хариулаагүй асуулт буруу гэж тооцогдоно. Дуусаагүй бол хувь бодохгүй
+            const addTest = a => {
+                a.pc = !a.done ? null : a.pc != null ? a.pc : pct(a.c, a.tot);
+                out.acts.push(a);
+                if (a.done) { out.answers += a.tot; out.correct += a.c; }
+            };
             Object.keys(d.exams || {}).forEach(id => {
                 const r = d.exams[id], ex = (examList || []).find(e => e.id === id);
                 const title = '📝 ' + (ex ? ex.title : 'Шалгалт');
                 const add = (a, kind) => {
                     if (!a || !inDay(a.t)) return;
-                    out.acts.push({ t: a.t, name: title + kind, sec: a.sec || 0, c: a.c || 0, n: a.k || 0, tot: a.n || 0, done: !!a.done, flag: a.left ? '⛔ цонх сольсон' : a.warned ? '⚠️ цонх 1 удаа сольсон' : '' });
-                    out.answers += a.k || 0; out.correct += a.c || 0;
+                    addTest({ t: a.t, name: title + kind, sec: a.sec || 0, c: a.c || 0, n: a.k || 0, tot: a.n || 0, done: !!a.done || !kind, flag: a.left ? '⛔ цонх сольсон' : a.warned ? '⚠️ цонх 1 удаа сольсон' : '' });
                 };
                 add(r.main, '');
                 (r.retakes || []).forEach(a => add(a, ' · дахин засах'));
             });
             // Олимпиадын жишиг, тулаан, багшийн даалгавар
-            sampleActs(d).concat(window.battleActs ? window.battleActs(d.email) : []).filter(a => inDay(a.t)).forEach(a => {
-                out.acts.push(a); out.answers += a.n; out.correct += a.c;
-            });
+            sampleActs(d).concat(window.battleActs ? window.battleActs(d.email) : []).filter(a => inDay(a.t)).forEach(addTest);
             out.acts.sort((a, b) => a.t - b.t);
             out.last = Math.max(0, inDay(d.lastActive || 0) ? d.lastActive : 0, ...out.logins, ...out.acts.map(a => Math.min(t1 - 1, a.t + a.sec * 1000)));
             if (!inDay(out.last)) out.last = 0;
@@ -4774,12 +4777,12 @@
             const flag = (left, warn) => left ? '⛔ цонх сольсон' : warn ? '⚠️ цонх 1 удаа сольсон' : '';
             const count = (s, ans) => {
                 const all = smFlat(s), has = i => ans && ans[i] !== null && ans[i] !== undefined && ans[i] !== '';
-                return { tot: all.length, n: all.filter((q, i) => has(i)).length, c: all.filter((q, i) => has(i) && smOk(q.it, ans[i])).length };
+                return { tot: ans ? all.length : 0, n: all.filter((q, i) => has(i)).length, c: all.filter((q, i) => has(i) && smOk(q.it, ans[i])).length };
             };
             SAMPLES.forEach(s => {
                 const c = done[s.id], name = '🏆 Олимпиадын жишиг · ' + smName(s);
                 if (c) smTries(c.h && c.h.length ? c : Object.assign({}, c, { h: [{ t: c.t, p: c.p, sec: c.sec, left: c.left, warn: c.warn }] })).forEach(x =>
-                    acts.push(Object.assign({ t: x.s0 || x.t - (x.sec || 0) * 1000, name: name + ` (${x.p} / ${smMax(s)} оноо)`, sec: x.sec || 0, done: true, flag: flag(x.left, x.warn) }, count(s, x.ans))));
+                    acts.push(Object.assign({ t: x.s0 || x.t - (x.sec || 0) * 1000, name: name + ` (${x.p} / ${smMax(s)} оноо)`, pc: pct(x.p, smMax(s)), sec: x.sec || 0, done: true, flag: flag(x.left, x.warn) }, count(s, x.ans))));
                 const o = d.smOn;
                 if (o && o.id === s.id && smLiveTry(o, c)) acts.push(Object.assign({ t: o.start, name, sec: Math.max(0, Math.round((Math.min(o.at || o.start, o.end) - o.start) / 1000)), done: false, flag: flag(0, o.warn) }, count(s, o.ans)));
             });
@@ -4834,8 +4837,8 @@
                             <td class="p-2.5 font-bold text-slate-700 whitespace-nowrap">${hm(a.t)}</td>
                             <td class="p-2.5 text-slate-700">${escH(a.name)}${a.done ? '' : ' <span class="text-xs text-slate-400">(дуусгаагүй)</span>'}${a.flag ? ` <span class="text-xs font-bold text-rose-600">${a.flag}</span>` : ''}</td>
                             <td class="p-2.5 text-center whitespace-nowrap">${fmtDur(a.sec)}</td>
-                            <td class="p-2.5 text-center whitespace-nowrap">${a.c} / ${a.tot || a.n}${a.n < a.tot ? `<div class="text-xs text-slate-400">хариулсан: ${a.n}</div>` : ''}</td>
-                            <td class="p-2.5 text-center font-extrabold ${pct(a.c, a.n) >= 70 ? 'text-emerald-600' : 'text-amber-600'}">${a.n ? pct(a.c, a.n) + '%' : '—'}</td></tr>`).join('')}</tbody></table></div>`
+                            <td class="p-2.5 text-center whitespace-nowrap">${a.tot || a.n ? a.c + ' / ' + (a.tot || a.n) : '—'}${a.n < a.tot ? `<div class="text-xs text-slate-400">хариулсан: ${a.n}</div>` : ''}</td>
+                            ${(v => `<td class="p-2.5 text-center font-extrabold ${v == null ? 'text-slate-400' : v >= 70 ? 'text-emerald-600' : 'text-amber-600'}">${v == null ? '—' : v + '%'}</td>`)('pc' in a ? a.pc : a.n ? pct(a.c, a.n) : null)}</tr>`).join('')}</tbody></table></div>`
                     : `<div class="text-sm text-slate-400 px-1">${dayWord} дасгал, жишиг, шалгалт, тулаан ажиллаагүй (зөвхөн нэвтэрсэн / үгсийн сан үзсэн)</div>`;
                 return `<div class="bg-white rounded-3xl border border-slate-100 shadow-md overflow-hidden">
                     <div class="p-4 sm:p-5 bg-slate-50/60 border-b border-slate-100 flex flex-wrap justify-between items-start gap-3">
