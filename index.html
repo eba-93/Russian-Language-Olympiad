@@ -4758,11 +4758,32 @@
                 add(r.main, '');
                 (r.retakes || []).forEach(a => add(a, ' · дахин засах'));
             });
+            // Олимпиадын жишиг, тулаан, багшийн даалгавар
+            sampleActs(d).concat(window.battleActs ? window.battleActs(d.email) : []).filter(a => inDay(a.t)).forEach(a => {
+                out.acts.push(a); out.answers += a.n; out.correct += a.c;
+            });
             out.acts.sort((a, b) => a.t - b.t);
             out.last = Math.max(0, inDay(d.lastActive || 0) ? d.lastActive : 0, ...out.logins, ...out.acts.map(a => Math.min(t1 - 1, a.t + a.sec * 1000)));
             if (!inDay(out.last)) out.last = 0;
             out.active = out.logins.length > 0 || out.acts.length > 0 || out.sec > 0;
             return out;
+        }
+        // Сурагчийн олимпиадын жишгийн бүх оролдлого (дуусаагүйг оруулаад) өдрийн явцад зориулсан хэлбэрээр
+        function sampleActs(d) {
+            const acts = [], done = d.samples || {};
+            const flag = (left, warn) => left ? '⛔ цонх сольсон' : warn ? '⚠️ цонх 1 удаа сольсон' : '';
+            const count = (s, ans) => {
+                const all = smFlat(s), has = i => ans && ans[i] !== null && ans[i] !== undefined && ans[i] !== '';
+                return { tot: all.length, n: all.filter((q, i) => has(i)).length, c: all.filter((q, i) => has(i) && smOk(q.it, ans[i])).length };
+            };
+            SAMPLES.forEach(s => {
+                const c = done[s.id], name = '🏆 Олимпиадын жишиг · ' + smName(s);
+                if (c) smTries(c.h && c.h.length ? c : Object.assign({}, c, { h: [{ t: c.t, p: c.p, sec: c.sec, left: c.left, warn: c.warn }] })).forEach(x =>
+                    acts.push(Object.assign({ t: x.s0 || x.t - (x.sec || 0) * 1000, name: name + ` (${x.p} / ${smMax(s)} оноо)`, sec: x.sec || 0, done: true, flag: flag(x.left, x.warn) }, count(s, x.ans))));
+                const o = d.smOn;
+                if (o && o.id === s.id && smLiveTry(o, c)) acts.push(Object.assign({ t: o.start, name, sec: Math.max(0, Math.round((Math.min(o.at || o.start, o.end) - o.start) / 1000)), done: false, flag: flag(0, o.warn) }, count(s, o.ans)));
+            });
+            return acts;
         }
         function todayCardStat(sums) {
             const t0 = dayStartOf(Date.now());
@@ -4813,9 +4834,9 @@
                             <td class="p-2.5 font-bold text-slate-700 whitespace-nowrap">${hm(a.t)}</td>
                             <td class="p-2.5 text-slate-700">${escH(a.name)}${a.done ? '' : ' <span class="text-xs text-slate-400">(дуусгаагүй)</span>'}${a.flag ? ` <span class="text-xs font-bold text-rose-600">${a.flag}</span>` : ''}</td>
                             <td class="p-2.5 text-center whitespace-nowrap">${fmtDur(a.sec)}</td>
-                            <td class="p-2.5 text-center whitespace-nowrap">${a.c} / ${a.tot || a.n}</td>
+                            <td class="p-2.5 text-center whitespace-nowrap">${a.c} / ${a.tot || a.n}${a.n < a.tot ? `<div class="text-xs text-slate-400">хариулсан: ${a.n}</div>` : ''}</td>
                             <td class="p-2.5 text-center font-extrabold ${pct(a.c, a.n) >= 70 ? 'text-emerald-600' : 'text-amber-600'}">${a.n ? pct(a.c, a.n) + '%' : '—'}</td></tr>`).join('')}</tbody></table></div>`
-                    : `<div class="text-sm text-slate-400 px-1">${dayWord} дасгал ажиллаагүй (зөвхөн нэвтэрсэн / үгсийн сан үзсэн)</div>`;
+                    : `<div class="text-sm text-slate-400 px-1">${dayWord} дасгал, жишиг, шалгалт, тулаан ажиллаагүй (зөвхөн нэвтэрсэн / үгсийн сан үзсэн)</div>`;
                 return `<div class="bg-white rounded-3xl border border-slate-100 shadow-md overflow-hidden">
                     <div class="p-4 sm:p-5 bg-slate-50/60 border-b border-slate-100 flex flex-wrap justify-between items-start gap-3">
                         <div><div class="font-extrabold text-slate-800 text-lg">${escH(r.st.name)}</div>
@@ -6867,7 +6888,7 @@
                 renderSample();
                 const start = SM.start, rec = o => ({
                     best: Math.max(o ? o.best || 0 : 0, p), n: (o ? o.n || 0 : 0) + 1, p, sec: f.sec, t: f.t, ans: SM.ans, again: false, left, warn,
-                    h: (o ? o.h || [] : []).map(x => !x.ans && x.t === o.t ? Object.assign({}, x, { ans: o.ans }) : x).concat({ t: f.t, p, sec: f.sec, left, warn }).slice(-20)
+                    h: (o ? o.h || [] : []).map(x => !x.ans && x.t === o.t ? Object.assign({}, x, { ans: o.ans }) : x).concat({ t: f.t, s0: start, p, sec: f.sec, left, warn }).slice(-20)
                 });
                 let r = null;
                 try { r = await Backend.sampleTx(me, d => { const o = d.samples && d.samples[s.id]; return smLiveTry({ start }, o) ? { samples: { [s.id]: rec(o) }, smOn: null, lastActive: f.t } : { smOn: null }; }); } catch (e) { console.warn(e); }
@@ -9715,7 +9736,10 @@
         const done = arr.length >= d.qs.length ? 1 : 0;
         d[doneKey(p.side)] = done;
         if (userData && userData.now && userData.now.k === 'b') { userData.now.i = arr.length; if (done) setNow(null); }
-        bdoc(p.id).update({ [keyOf(p.side)]: arr, [doneKey(p.side)]: done }).catch(e => console.warn(e));
+        const upd = { [keyOf(p.side)]: arr, [doneKey(p.side)]: done };
+        // Тухайн тал хэзээ эхэлснийг хадгална (өдрийн явцад хэрэглэнэ)
+        if (arr.length === 1) upd['at' + p.side.toUpperCase()] = d['at' + p.side.toUpperCase()] = Date.now() - ms;
+        bdoc(p.id).update(upd).catch(e => console.warn(e));
         const id = p.id;
         setTimeout(() => { if (B.play && B.play.id === id) { p.idx++; renderPlay(); } }, ok ? 700 : 1600);
     }
@@ -10271,8 +10295,10 @@
         const ms = Math.min(60000, Date.now() - TP.t0);
         const ans = (t.ans || []).concat([`${ok}:${ms}`]);
         t.ans = ans;
-        const upd = { ans };
-        if (ans.length >= t.qs.length) { t.done = 1; t.doneAt = Date.now(); upd.done = 1; upd.doneAt = t.doneAt; }
+        // doneAt: сүүлд хариулсан цаг (дуусаагүй даалгаврыг ч өдрийн явцад харуулна)
+        t.doneAt = Date.now();
+        const upd = { ans, doneAt: t.doneAt };
+        if (ans.length >= t.qs.length) { t.done = 1; upd.done = 1; }
         tdoc(t.id).update(upd).catch(e => console.warn(e));
         const id = TP.id;
         setTimeout(() => { if (TP.id === id) { TP.idx++; taskRender(); } }, ok ? 700 : 1600);
@@ -10604,6 +10630,23 @@
         try { await tdoc(id).delete(); delete B.tasks[id]; } catch (e) { return alert('Устгаж чадсангүй.'); }
         ltRefresh();
     }
+    // Багшийн «Өдрийн явц»: сурагчийн тулаан, багшийн даалгавар. '0:0' нь хариулаагүй асуулт
+    window.battleActs = email => {
+        const act = (t, name, arr, d, done, flag) => { const x = tally(arr); return { t, name, sec: Math.round(x.t / 1000), c: x.c, n: arr.filter(a => a !== '0:0').length, tot: d.qs.length, done: !!done, flag: flag || '' }; };
+        const out = [];
+        Object.values(B.docs).forEach(d => {
+            if (d.status !== 'active') return;
+            [['A', d.bFrom, d.toName], ['B', d.bTo, d.fromName]].forEach(([S, who, opp]) => {
+                const arr = d['ans' + S] || [];
+                if (who === email && arr.length) out.push(act(d['at' + S] || d.startAt || d.created, '⚔️ Тулаан: ' + opp + '-тай · ' + modeLabel(d), arr, d, d['done' + S], d['lost' + S] ? '⛔ цонх сольсон' : d['warn' + S] ? '⚠️ цонх 1 удаа сольсон' : ''));
+            });
+        });
+        Object.values(B.tasks).forEach(t => {
+            const arr = t.ans || [];
+            if (t.to === email && arr.length && t.doneAt) out.push(act(t.doneAt - tally(arr).t, '📌 Багшийн даалгавар · ' + modeLabel(t), arr, t, t.done));
+        });
+        return out;
+    };
     window.learnedTaskBoxHtml = learnedTaskBoxHtml;
     window.__lt = { buildLearnedTask, xPlural, ltPool, makeBattleQuestions, makeTopicQuestions };
     Object.assign(window, { learnedTaskToggle, learnedTaskCase, learnedTaskField, learnedTaskSend, learnedTaskDelete });
