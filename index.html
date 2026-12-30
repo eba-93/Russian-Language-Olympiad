@@ -3839,10 +3839,26 @@
             async save(email, data) {
                 try { localStorage.setItem('ru_user_' + email, JSON.stringify(data)); } catch (e) {}
                 if (this.mode === 'cloud') {
-                    try { await this.db.collection('students').doc(email).set(this.pack(data)); return true; }
+                    // Жишгийн дүн (samples), эхэлсэн оролдлогыг (smOn) энд бичихгүй: өөр цонхны хуучин хуулбар дарж устгахаас сэргийлнэ (sampleTx)
+                    const c = this.pack(data);
+                    delete c.samples; delete c.smOn;
+                    try { await this.db.collection('students').doc(email).set(c, { mergeFields: Object.keys(c) }); return true; }
                     catch (e) { console.warn('Хадгалах алдаа:', e); return false; }
                 }
                 return true;
+            },
+            // Олимпиадын жишгийг нэг л удаа ажиллуулах: серверийн хамгийн сүүлийн өгөгдлийг уншаад fn(өгөгдөл)-ийн буцаасан талбарыг нэгтгэж бичнэ.
+            // Буцаах утга: { samples, smOn }. Холбогдож чадаагүй бол алдаа өгнө
+            async sampleTx(email, fn) {
+                const out = (d, f) => ({ samples: Object.assign({}, d.samples, f && f.samples), smOn: (f && 'smOn' in f ? f.smOn : d.smOn) || null });
+                if (this.mode !== 'cloud') { const d = this.localGet(email) || {}; return out(d, fn(d)); }
+                const ref = this.db.collection('students').doc(email);
+                const run = this.db.runTransaction(async tx => {
+                    const x = await tx.get(ref), d = x.exists ? x.data() : {}, f = fn(d);
+                    if (f) tx.set(ref, JSON.parse(JSON.stringify(f)), { merge: true });
+                    return out(d, f);
+                });
+                return Promise.race([run, new Promise((res, rej) => setTimeout(() => rej(new Error('timeout')), 20000))]);
             },
             // Зөвхөн цөөн талбарыг (төлөв, хугацаа) шинэчилнэ — бүх баримтыг дахин бичихгүй
             async patch(email, fields) {
@@ -5912,12 +5928,24 @@
         const smYears = () => [...new Set(SAMPLES.map(s => s.y))].sort((a, b) => b - a);   // шинэ он эхэнд
         const smOfYear = y => SAMPLES.filter(s => s.y === y);
         const smOpen = {};   // сурагчийн дэлгэсэн он: анхдагчаар зөвхөн хамгийн шинэ нь
-        const SM = { s: null, tab: 1, ans: [], end: 0, start: 0, res: null, timer: null };
+        const SM = { s: null, tab: 1, ans: [], end: 0, start: 0, res: null, timer: null, fin: null };   // fin: дуусгасан, хадгалж буй оролдлого { sec, auto, t, err }
         const smFlat = s => s.groups.flatMap(g => g.items.map((it, n) => ({ g, it, n })));
         const smMax = s => smFlat(s).reduce((x, q) => x + q.g.pts, 0);
         const smKey = () => 'ru_sample_' + (currentUser ? currentUser.email : '');
         const smOk = (it, a) => it.o ? a === it.a : typeof a === 'string' && it.re.test(a);
-        const smStore = () => { try { if (SM.s) localStorage.setItem(smKey(), JSON.stringify({ u: currentUser.email, id: SM.s.id, ans: SM.ans, start: SM.start, end: SM.end, tab: SM.tab })); } catch (e) {} };
+        const smStore = () => { try { if (SM.s) localStorage.setItem(smKey(), JSON.stringify({ u: currentUser.email, id: SM.s.id, ans: SM.ans, start: SM.start, end: SM.end, tab: SM.tab, fin: SM.fin, at: Date.now() })); } catch (e) {} SM.dirty = true; };
+        // Сурагч жишиг бүрийг нэг л удаа ажиллана (багшид хязгааргүй). Эхэлсэн оролдлого userData.smOn-д хадгалагдаж, өөр төхөөрөмж дээр үргэлжилнэ
+        const smStudent = () => !!(userData && currentUser && currentUser.role === 'student' && userData.email === currentUser.email);
+        function smSync() {
+            if (!SM.s || SM.fin || !smStudent()) return;
+            SM.dirty = false; SM.syncAt = Date.now();
+            userData.smOn = { id: SM.s.id, ans: SM.ans, start: SM.start, end: SM.end, tab: SM.tab, at: Date.now() };
+            Backend.patch(userData.email, { smOn: userData.smOn });
+        }
+        function smResume(d) {
+            Object.assign(SM, { s: SAMPLES.find(x => x.id === d.id), u: currentUser.email, ans: d.ans, start: d.start, end: d.end, tab: d.tab || 1, fin: d.fin || null, res: null });
+            if (SM.fin) smSubmit(); else smRun();
+        }
         const smRec = id => (userData && userData.samples && userData.samples[id]) || null;
         const smBox = 'bg-white rounded-2xl border border-slate-200 shadow-sm';
         const smHead = (t, sub, js, label) => `<div class="flex justify-between items-center gap-3"><div class="min-w-0"><h2 class="text-2xl sm:text-3xl font-extrabold text-slate-900">${t}</h2><p class="text-sm text-slate-500 mt-1">${sub}</p></div><button onclick="${js}" class="shrink-0 whitespace-nowrap bg-white border border-slate-200 text-slate-600 px-4 py-2 rounded-xl text-sm font-bold hover:bg-slate-50 transition">&larr; ${label}</button></div>`;
@@ -5927,24 +5955,49 @@
             if (!SM.keep || (SM.res && SM.res.u !== currentUser.email)) SM.res = null;
             SM.keep = false;
             if (SM.s && SM.u !== currentUser.email) { clearInterval(SM.timer); SM.s = null; }
-            // Хуудас дахин ачаалсан бол үргэлжлүүлнэ (хугацаа зогсоогүй)
+            // Хуудас дахин ачаалсан эсвэл өөр төхөөрөмжөөс орсон бол үргэлжлүүлнэ (хугацаа зогсоогүй)
             if (!SM.s) {
                 let d = null;
                 try { d = JSON.parse(localStorage.getItem(smKey())); } catch (e) {}
-                const s = d && d.u === currentUser.email && SAMPLES.find(x => x.id === d.id);
-                if (s) { Object.assign(SM, { s, u: d.u, ans: d.ans, start: d.start, end: d.end, tab: d.tab }); smRun(); if (!SM.s) return; }
+                const ok = x => x && SAMPLES.some(y => y.id === x.id) && !(smStudent() && smRec(x.id));
+                if (!ok(d) || d.u !== currentUser.email) d = null;
+                const on = smStudent() && ok(userData.smOn) ? userData.smOn : null;
+                if (on && (!d || d.start !== on.start || (!d.fin && (d.at || 0) < on.at))) d = on;
+                if (d) smResume(d);
             }
-            if (SM.s) smNow();
+            if (SM.s && !SM.fin) smNow();
             renderSample();
             // Багшийн сүүлд өөрчилсөн нэрийг харуулна
             if (!SM.s && !SM.res) Backend.getExams().then(() => { if (curScreen === 'sample' && !SM.s && !SM.res) renderSample(); }).catch(() => {});
         }
         function smNow() { setNow({ k: 'sample', sid: SM.s.id, label: 'Олимпиадын жишиг · ' + SM.s.v, t: SM.start, i: SM.ans.filter(a => a !== null && a !== '').length, n: SM.ans.length }); }
-        function smStart(id) {
-            const s = SAMPLES.find(x => x.id === id);
-            if (!confirm(s.min + ' минутын хугацаа шууд эхэлж, хуудаснаас гарсан ч зогсохгүй. Эхлэх үү?')) return;
-            Object.assign(SM, { s, u: currentUser.email, tab: 1, ans: smFlat(s).map(() => null), start: Date.now(), end: Date.now() + s.min * 60000, res: null });
-            smStore(); smRun(); smNow(); renderSample(); window.scrollTo(0, 0);
+        async function smStart(id) {
+            const s = SAMPLES.find(x => x.id === id), me = currentUser.email, solo = smStudent();
+            if (SM.busy || (solo && smRec(id))) return;
+            if (!confirm((solo ? 'Энэ жишгийг зөвхөн НЭГ удаа ажиллана, дахин эхлэх боломжгүй. ' : '') + s.min + ' минутын хугацаа шууд эхэлж, хуудаснаас гарсан ч зогсохгүй. Эхлэх үү?')) return;
+            let on = { id, ans: smFlat(s).map(() => null), start: Date.now(), end: Date.now() + s.min * 60000, tab: 1, at: Date.now() };
+            if (solo) {
+                SM.busy = true;
+                let r = null;
+                try {
+                    // Өөр төхөөрөмж дээр ажилласан эсвэл эхэлсэн эсэхийг серверээс шалгана
+                    r = await Backend.sampleTx(me, d => {
+                        const done = d.samples || {};
+                        return done[id] || (d.smOn && !done[d.smOn.id] && SAMPLES.some(x => x.id === d.smOn.id)) ? null : { smOn: on };
+                    });
+                } catch (e) { console.warn(e); }
+                SM.busy = false;
+                if (!currentUser || currentUser.email !== me || !userData) return;
+                if (!r) { alert('Эхлүүлж чадсангүй. Интернэтээ шалгаад дахин оролдоно уу.'); return; }
+                userData.samples = r.samples; userData.smOn = r.smOn;
+                if (r.samples[id]) { alert('Та энэ жишгийг аль хэдийн ажилласан байна.'); renderSample(); return; }
+                if (r.smOn.start !== on.start) alert('Таны өмнө эхлүүлсэн жишиг дуусаагүй байна. Эхлээд түүнийг үргэлжлүүлнэ үү.');
+                on = r.smOn;
+            }
+            smResume(on);
+            if (SM.s && !SM.fin) { smStore(); SM.dirty = false; SM.syncAt = Date.now(); smNow(); }
+            renderSample();
+            if (curScreen === 'sample') window.scrollTo(0, 0);
         }
         function smRun() {
             clearInterval(SM.timer);
@@ -5953,11 +6006,12 @@
                 if (!currentUser || currentUser.email !== SM.u) { clearInterval(SM.timer); SM.s = null; return; }
                 const left = SM.end - Date.now(), el = document.getElementById('sm-clock');
                 if (left <= 0) return smFinish(true);
+                if (SM.dirty && Date.now() - (SM.syncAt || 0) > 60000) smSync();
                 if (el) { el.textContent = '⏱ ' + smClock(left); el.classList.toggle('text-rose-600', left < 5 * 60000); }
             };
             SM.timer = setInterval(tick, 1000); tick();
         }
-        function smTab(t) { SM.tab = t; smStore(); smNow(); renderSample(); window.scrollTo(0, 0); }
+        function smTab(t) { SM.tab = t; smStore(); smSync(); smNow(); renderSample(); window.scrollTo(0, 0); }
         const smAnswered = i => SM.ans[i] !== null && SM.ans[i] !== '';
         function smProgress() {
             const all = smFlat(SM.s), n = all.filter((q, i) => smAnswered(i)).length;
@@ -5988,15 +6042,19 @@
         function renderSample() {
             const root = document.getElementById('sample-root');
             if (!SM.s && !SM.res) {
-                root.innerHTML = smHead('Олимпиадын жишиг', 'Хугацаатай, төгсгөлд нь оноо, алдааг харуулна', "showScreen('home')", 'Буцах') + smYears().map((y, yi) => `<details ontoggle="smOpen[${y}] = this.open" ${(y in smOpen ? smOpen[y] : !yi) ? 'open' : ''}><summary class="${smBox} px-5 py-4 cursor-pointer text-xl font-extrabold text-slate-900">📅 ${y} он <span class="text-sm font-bold text-slate-500">· ${smOfYear(y).length} хувилбар</span></summary><div class="mt-3 space-y-4">${smOfYear(y).map(s => {
+                root.innerHTML = smHead('Олимпиадын жишиг', (smStudent() ? 'Жишиг бүрийг нэг л удаа ажиллана. ' : '') + 'Хугацаатай, төгсгөлд нь оноо, алдааг харуулна', "showScreen('home')", 'Буцах') + smYears().map((y, yi) => `<details ontoggle="smOpen[${y}] = this.open" ${(y in smOpen ? smOpen[y] : !yi) ? 'open' : ''}><summary class="${smBox} px-5 py-4 cursor-pointer text-xl font-extrabold text-slate-900">📅 ${y} он <span class="text-sm font-bold text-slate-500">· ${smOfYear(y).length} хувилбар</span></summary><div class="mt-3 space-y-4">${smOfYear(y).map(s => {
                     const c = smRec(s.id);
                     return `<div class="${smBox} p-5 sm:p-7 space-y-4"><div><h3 class="text-lg sm:text-xl font-extrabold text-slate-800">${escH(s.title)}</h3><p class="text-indigo-700 font-bold mt-1">${escH(smName(s))}</p></div>
-                        <div class="flex flex-wrap gap-2 text-sm font-bold text-slate-600"><span class="bg-slate-100 rounded-full px-3 py-1">⏱ ${s.min} минут</span><span class="bg-slate-100 rounded-full px-3 py-1">🎯 ${smMax(s)} оноо</span><span class="bg-slate-100 rounded-full px-3 py-1">📝 ${s.groups[s.groups.length - 1].tab} даалгавар</span>${c ? `<span class="bg-emerald-100 text-emerald-700 rounded-full px-3 py-1">Шилдэг: ${c.best} оноо</span>` : ''}</div>
-                        <div class="flex flex-col sm:flex-row gap-3"><button onclick="smStart('${s.id}')" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-7 py-3 rounded-xl">${c ? 'Дахин эхлэх' : 'Эхлэх'}</button>${c ? `<button onclick="smReview('${s.id}')" class="bg-white border-2 border-slate-200 text-slate-700 font-bold px-6 py-3 rounded-xl">Сүүлийн дүн, алдаа (${c.p})</button>` : ''}</div></div>`;
+                        <div class="flex flex-wrap gap-2 text-sm font-bold text-slate-600"><span class="bg-slate-100 rounded-full px-3 py-1">⏱ ${s.min} минут</span><span class="bg-slate-100 rounded-full px-3 py-1">🎯 ${smMax(s)} оноо</span><span class="bg-slate-100 rounded-full px-3 py-1">📝 ${s.groups[s.groups.length - 1].tab} даалгавар</span>${c ? `<span class="bg-emerald-100 text-emerald-700 rounded-full px-3 py-1">✓ Ажилласан · ${c.n > 1 ? 'шилдэг: ' : ''}${c.best} оноо</span>` : ''}</div>
+                        <div class="flex flex-col sm:flex-row gap-3">${c ? '' : `<button onclick="smStart('${s.id}')" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-7 py-3 rounded-xl">Эхлэх</button>`}${c ? `<button onclick="smReview('${s.id}')" class="bg-white border-2 border-slate-200 text-slate-700 font-bold px-6 py-3 rounded-xl">Дүн, алдаагаа харах (${c.p})</button>` : ''}</div></div>`;
                 }).join('')}</div></details>`).join('');
                 return;
             }
             if (SM.res) { root.innerHTML = smResult(SM.res); return; }
+            if (SM.fin) {
+                root.innerHTML = smHead('Олимпиадын жишиг', escH(smName(SM.s)), "showScreen('home')", 'Буцах') + `<div class="${smBox} p-6 sm:p-8 text-center space-y-4" role="status">${SM.fin.err ? '<p class="font-bold text-rose-700">Хариултыг илгээж чадсангүй. Интернэтээ шалгаад дахин илгээнэ үү. Хариулт энэ төхөөрөмж дээр хадгалагдсан байгаа.</p><button onclick="smSubmit()" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-7 py-3 rounded-xl">Дахин илгээх</button>' : '<p class="font-bold text-slate-700">Хариултыг хадгалж байна…</p>'}</div>`;
+                return;
+            }
             const s = SM.s, all = smFlat(s), tabs = [...new Set(s.groups.map(g => g.tab))], last = tabs[tabs.length - 1];
             const textHtml = (g, first) => g.text.map(p => (p[2] ? `<div class="flex flex-wrap gap-3 mb-3">${p[2].map(x => `<figure class="text-center"><img src="${x[0]}" alt="" class="h-36 sm:h-44 rounded-lg"><figcaption class="text-sm font-semibold text-slate-500 mt-1">${x[1]}</figcaption></figure>`).join('')}</div>` : '') +
                 `<p class="leading-loose text-slate-800 whitespace-pre-line">${p[0] ? `<b>${p[0]}:</b> ${smFill(p[1], first, all)}` : smFill(p[1], first, all).replace(/^([А-ЯЁ][а-яё]+:)/gm, '<b>$1</b>')}</p>`);
@@ -6032,26 +6090,42 @@
         const smScore = (s, ans) => smFlat(s).reduce((x, q, i) => x + (smOk(q.it, ans[i]) ? q.g.pts : 0), 0);
         function smFinish(auto) {
             const s = SM.s;
-            if (!s) return;
+            if (!s || SM.fin) return;
             if (auto !== true) {
                 const left = SM.ans.filter((a, i) => !smAnswered(i)).length;
                 if (!confirm((left ? left + ' асуултад хариулаагүй байна. ' : '') + 'Дуусгаж, оноогоо харах уу?')) return;
-                if (SM.s !== s) return;
+                if (SM.s !== s || SM.fin) return;
             }
             clearInterval(SM.timer);
-            const sec = Math.round((Math.min(Date.now(), SM.end) - SM.start) / 1000), p = smScore(s, SM.ans), t = Date.now();
-            if (userData && currentUser.role === 'student' && userData.email === SM.u) {
-                const old = smRec(s.id) || { best: 0, n: 0, h: [] };
-                userData.samples = Object.assign({}, userData.samples, { [s.id]: { best: Math.max(old.best, p), n: old.n + 1, p, sec, t, ans: SM.ans, h: (old.h || []).concat({ t, p, sec, ans: SM.ans }).slice(-20).map((x, i, a) => i < a.length - 10 ? { t: x.t, p: x.p, sec: x.sec } : x) } });
-                userData.lastActive = t;
+            SM.fin = { sec: Math.round((Math.min(Date.now(), SM.end) - SM.start) / 1000), auto: auto === true, t: Date.now() };
+            smStore();
+            setNow(null);
+            smSubmit();
+        }
+        // Хариултыг серверт хадгалсны дараа л дүн, зөв хариуг харуулна. Аль хэдийн хадгалагдсан дүн байвал тэр нь хүчинтэй
+        async function smSubmit() {
+            const s = SM.s, f = SM.fin, me = SM.u;
+            if (!s || !f || f.busy) return;
+            const p = smScore(s, SM.ans);
+            let c = { p, sec: f.sec, ans: SM.ans, t: f.t };
+            if (smStudent()) {
+                f.err = false; f.busy = true;
+                renderSample();
+                const rec = { best: p, n: 1, p, sec: f.sec, t: f.t, ans: SM.ans, h: [{ t: f.t, p, sec: f.sec }] };
+                let r = null;
+                try { r = await Backend.sampleTx(me, d => d.samples && d.samples[s.id] ? { smOn: null } : { samples: { [s.id]: rec }, smOn: null, lastActive: f.t }); } catch (e) { console.warn(e); }
+                f.busy = false;
+                if (SM.fin !== f || !currentUser || currentUser.email !== me || !userData) return;
+                if (!r) { f.err = true; renderSample(); return; }
+                userData.samples = r.samples; userData.smOn = null; userData.lastActive = f.t;
                 persistNow();
+                c = r.samples[s.id];
             }
             try { localStorage.removeItem(smKey()); } catch (e) {}
-            SM.res = { s, u: SM.u, ans: SM.ans, sec, p, auto: auto === true };
-            SM.s = null;
-            setNow(null);
+            SM.res = { s, u: me, ans: c.ans, sec: c.sec, p: c.p, auto: f.auto && c.t === f.t };
+            SM.s = null; SM.fin = null;
             renderSample();
-            if (!document.getElementById('screen-sample').classList.contains('hidden')) window.scrollTo(0, 0);
+            if (curScreen === 'sample') window.scrollTo(0, 0);
         }
         function smReview(id) { const c = smRec(id); SM.res = { s: SAMPLES.find(x => x.id === id), u: currentUser.email, ans: c.ans, sec: c.sec, p: c.p }; renderSample(); window.scrollTo(0, 0); }
         function smClose() { SM.res = null; renderSample(); window.scrollTo(0, 0); }
